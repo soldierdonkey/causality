@@ -33,8 +33,8 @@ Paths are repo-relative. **(planned)** marks paths that don't exist yet. Remove 
 
 | Feature | Path | What it does |
 | --- | --- | --- |
-| testing | `content/_feature-test/` | Graph that uses every feature (stub: overview and two nodes) |
-| testing | `content/_feature-test-undated/` | Free-mode test graph (stub) |
+| testing | `content/_feature-test/` | Graph that uses every feature |
+| testing | `content/_feature-test-undated/` | The same features with no dates (free mode) |
 | testing | `content/_stress/` (generated, not tracked) | 200-node performance graph from `cg stress` |
 | testing | `e2e/` (stub) | Playwright suite and its config |
 | testing | `crates/app/src/test_hooks.rs` (planned) | `window.__cgTest`, only with the `test-hooks` feature |
