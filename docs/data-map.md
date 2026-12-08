@@ -96,7 +96,7 @@ Each item in `leads_to` or `caused_by`:
 
 Merging rules:
 - A `leads_to` entry in A and a `caused_by` entry in B that both describe A→B become **one edge**.
-- If their labels differ, the linter warns and the `leads_to` label is used. The same rule applies to `strength`.
+- If their labels differ, the linter warns and the `leads_to` label is used. The same rule applies to `strength`. A label or strength given on only one side is used.
 - Cycles are allowed. Both A→B and B→A may exist.
 
 ## Dates

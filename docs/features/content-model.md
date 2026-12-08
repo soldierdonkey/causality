@@ -11,7 +11,7 @@ The `cg-content-model` crate. It reads a graph's Markdown files into a validated
 - `crates/content-model/src/frontmatter.rs`: splits the `---` block from the body, and parses the YAML into a small `Value` tree with file lines. This is the **only** module that uses the YAML crate. It also rephrases the YAML parser's messages in plain English.
 - `crates/content-model/src/read.rs`: reads one file's `Value` tree into a raw node or overview, with field-level diagnostics (types, allowed values, unknown fields).
 - `crates/content-model/src/date.rs`: `HistDate`, `Precision`, `DateError`; parsing, `display()`, `midpoint()`, `is_range()`, and the day-number conversions `days_from_civil()` / `civil_from_days()`.
-- `crates/content-model/src/edges.rs` (planned): merges `leads_to` and `caused_by`.
+- `crates/content-model/src/edges.rs`: `merge()` turns every node's `leads_to` and `caused_by` into one list of `Edge`s.
 - `crates/content-model/src/validate.rs`: checks that need the whole graph (duplicate ids, categories, `root`, timeline warnings), then builds the `Graph`.
 - `crates/content-model/src/suggest.rs`: did-you-mean (`closest()`, `did_you_mean()`), `is_kebab()`, `kebab()`.
 - `crates/content-model/src/tests.rs`: `parse_graph` tests, one or more per diagnostic.
@@ -28,7 +28,7 @@ The `cg-content-model` crate. It reads a graph's Markdown files into a validated
 4. Drop nodes whose id an earlier file already used (an error).
 5. Resolve each node's color: `color` if given, else its `category`'s color from `overview.md`, else `NEUTRAL_GREY`.
 6. Set `timeline = true` if any node has a date. In timeline mode a dated node's `x` is dropped (with a warning).
-7. Merge edges ([data-map rules](../data-map.md#edges)).
+7. Merge edges ([data-map rules](../data-map.md#edges)). Every mention of the edge source→target is grouped, whichever file and list it is in. The first `leads_to` mention wins over the first `caused_by` one for `label` and `strength`; a value given on only one side is used. Later mentions in the same list are ignored with a warning. Edges are ordered by their first mention (files in path order). An edge to an unknown node is reported and dropped; an edge from a node to itself is ignored with a warning.
 8. Return the `Graph` if there are no errors, and the diagnostics sorted by file and line.
 
 Text fields are trimmed, and an empty value counts as absent. Words with a fixed set of values (`kind`, `strength`) are matched ignoring case. Colors are stored lowercase.
@@ -67,6 +67,8 @@ Text fields are trimmed, and an empty value counts as absent. Words with a fixed
 | warning | id isn't kebab-case | Suggests the kebab-case file name or `id:` |
 | warning | node has both `category` and `color` | "It is drawn in `color`, but still counts as its category in filters." |
 | warning | graph has no nodes | "This graph has no nodes yet." |
+| warning | the same list names one target twice | "`leads_to` lists `b` more than once. Only the first one is used." |
+| warning | edge from a node to itself | "`leads_to` points to this node itself, so it is ignored." |
 
 A YAML syntax error is reported on the line the parser stopped at. Common parser messages are rephrased (`plain_yaml_error()` in `frontmatter.rs`): a colon in an unquoted value, a field written twice, tabs, and uneven indentation. Missing-field errors (`title`, `overview.md`) point at line 1.
 
@@ -90,6 +92,7 @@ None.
 
 ## Changes
 
+- 2026-12-08: Edge merging: `leads_to` and `caused_by` become one edge, with conflict warnings on the `caused_by` side; unknown targets get a did-you-mean ([M1](../todo/content-model-m1-parse-and-validate.md)).
 - 2026-12-08: `parse_graph()`: front matter with saphyr, the `Graph` types, ids from file names, category colors, the `timeline` flag, and every field and graph diagnostic except edges and links, with did-you-mean suggestions ([M1](../todo/content-model-m1-parse-and-validate.md)).
 - 2026-12-08: `HistDate`: every date form in data-map, BCE without a year 0, mixed-precision ranges, approximate dates, `display()`, `midpoint()`, and suggestions for unreadable dates ([M1](../todo/content-model-m1-parse-and-validate.md)).
 - 2026-12-08: Empty crate with `is_test_graph()` and one test ([M0](../roadmap.md)).

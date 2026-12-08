@@ -4,6 +4,7 @@
 
 pub mod date;
 mod diagnostic;
+mod edges;
 mod frontmatter;
 mod graph;
 mod read;

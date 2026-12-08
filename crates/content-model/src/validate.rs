@@ -31,6 +31,7 @@ pub(crate) fn build(
     }
 
     let nodes = unique_nodes(raw_nodes, diags);
+    let edges = crate::edges::merge(&nodes, diags);
     let timeline = nodes.iter().any(|n| n.date.is_some());
     let ids: Vec<&str> = nodes.iter().map(|n| n.id.value.as_str()).collect();
 
@@ -117,7 +118,7 @@ pub(crate) fn build(
         },
         timeline,
         nodes: out,
-        edges: Vec::new(),
+        edges,
     })
 }
 

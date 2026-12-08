@@ -243,3 +243,91 @@ fn bundle_serialization_shape() {
     let back: Graph = serde_json::from_value(json).unwrap();
     assert_eq!(back.nodes[0].id, "a");
 }
+
+fn edge<'g>(g: &'g Graph, source: &str, target: &str) -> &'g Edge {
+    g.edges.iter().find(|e| e.source == source && e.target == target).unwrap_or_else(|| panic!("no edge {source}→{target}"))
+}
+
+#[test]
+fn leads_to_and_caused_by_merge_into_one_edge() {
+    let (g, diags) = parse(&[
+        ("nodes/a.md", "---\ntitle: A\nleads_to:\n  - target: b\n    label: Reparations\n---\n"),
+        ("nodes/b.md", "---\ntitle: B\ncaused_by:\n  - target: a\n    strength: strong\n  - target: c\n---\n"),
+        ("nodes/c.md", "---\ntitle: C\n---\n"),
+    ]);
+    assert_eq!(diags, vec![]);
+    let g = g.unwrap();
+    assert_eq!(g.edges.len(), 2);
+    let ab = edge(&g, "a", "b");
+    assert_eq!((ab.label.as_deref(), ab.strength), (Some("Reparations"), Strength::Strong));
+    assert_eq!(edge(&g, "c", "b").strength, Strength::Moderate);
+}
+
+#[test]
+fn conflicting_labels_and_strengths_warn_and_leads_to_wins() {
+    let (g, diags) = parse(&[
+        // a.md sorts before z.md, which has the leads_to: file order must not matter.
+        ("nodes/a.md", "---\ntitle: A\ncaused_by:\n  - target: z\n    label: Second\n    strength: weak\n---\n"),
+        ("nodes/z.md", "---\ntitle: Z\nleads_to:\n  - target: a\n    label: First\n    strength: strong\n---\n"),
+    ]);
+    let g = g.unwrap();
+    let e = edge(&g, "z", "a");
+    assert_eq!((e.label.as_deref(), e.strength), (Some("First"), Strength::Strong));
+    assert_eq!(diags.len(), 2, "{diags:#?}");
+    assert!(diags.iter().all(|d| d.level == Level::Warning && d.file == "nodes/a.md" && d.line == 4));
+    assert!(diags[0].text().contains("also written in nodes/z.md (as `leads_to`), with a different label: `First` there, `Second` here. The `leads_to` label, `First`, is used."), "{}", diags[0]);
+    assert!(diags[1].text().contains("different strength: `strong` there, `weak` here"), "{}", diags[1]);
+}
+
+#[test]
+fn edge_target_does_not_exist() {
+    let (g, diags) = parse(&[
+        ("nodes/a.md", "---\ntitle: A\nleads_to:\n  - target: weimar-hyperinflaton\n---\n"),
+        ("nodes/weimar-hyperinflation.md", "---\ntitle: W\n---\n"),
+    ]);
+    assert!(g.is_none());
+    only(
+        &diags,
+        Level::Error,
+        "nodes/a.md",
+        4,
+        "`leads_to` points to `weimar-hyperinflaton`, which doesn't exist. Did you mean `weimar-hyperinflation`?",
+    );
+    let (_, diags) = parse(&[("nodes/a.md", "---\ntitle: A\ncaused_by:\n  - target: nowhere\n---\n")]);
+    only(&diags, Level::Error, "nodes/a.md", 4, "`caused_by` points to `nowhere`, which doesn't exist.");
+}
+
+#[test]
+fn cycles_and_both_directions_are_allowed() {
+    let (g, diags) = parse(&[
+        ("nodes/a.md", "---\ntitle: A\nleads_to:\n  - target: b\n---\n"),
+        ("nodes/b.md", "---\ntitle: B\nleads_to:\n  - target: a\n  - target: c\n---\n"),
+        ("nodes/c.md", "---\ntitle: C\nleads_to:\n  - target: a\n---\n"),
+    ]);
+    assert_eq!(diags, vec![]);
+    let pairs: Vec<(&str, &str)> = g.as_ref().unwrap().edges.iter().map(|e| (e.source.as_str(), e.target.as_str())).collect();
+    assert_eq!(pairs, [("a", "b"), ("b", "a"), ("b", "c"), ("c", "a")]);
+}
+
+#[test]
+fn duplicate_and_self_edges_warn() {
+    let (g, diags) = parse(&[
+        ("nodes/a.md", "---\ntitle: A\nleads_to:\n  - target: b\n    label: One\n  - target: b\n    label: Two\n  - target: a\n---\n"),
+        ("nodes/b.md", "---\ntitle: B\n---\n"),
+    ]);
+    let g = g.unwrap();
+    assert_eq!(g.edges.len(), 1);
+    assert_eq!(g.edges[0].label.as_deref(), Some("One"));
+    assert_eq!(diags.len(), 2, "{diags:#?}");
+    assert_eq!((diags[0].line, diags[1].line), (6, 8));
+    assert!(diags[0].message.contains("lists `b` more than once"));
+    assert!(diags[1].message.contains("points to this node itself"));
+}
+
+#[test]
+fn edge_items_need_a_target() {
+    let (_, diags) = parse(&[("nodes/a.md", "---\ntitle: A\nleads_to:\n  - b\n---\n"), ("nodes/b.md", "---\ntitle: B\n---\n")]);
+    only(&diags, Level::Error, "nodes/a.md", 4, "Write `- target: b`.");
+    let (_, diags) = parse(&[("nodes/a.md", "---\ntitle: A\nleads_to:\n  - label: x\n---\n")]);
+    only(&diags, Level::Error, "nodes/a.md", 4, "This item in `leads_to` has no `target:`.");
+}

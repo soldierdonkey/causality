@@ -6,7 +6,7 @@ Progress = done steps / total steps in the todo file (rough).
 
 | Todo | Added | Progress | File |
 | --- | --- | --- | --- |
-| M1: parse and validate content; `cg check` / `bundle` / `stress`; test graphs | 2026-12-08 | 4/12 | [todo/content-model-m1-parse-and-validate.md](todo/content-model-m1-parse-and-validate.md) |
+| M1: parse and validate content; `cg check` / `bundle` / `stress`; test graphs | 2026-12-08 | 5/12 | [todo/content-model-m1-parse-and-validate.md](todo/content-model-m1-parse-and-validate.md) |
 | M2: WebGL drawing, camera, picking, ruler; e2e harness | 2026-12-08 | 0/12 | [todo/renderer-m2-draw-graph.md](todo/renderer-m2-draw-graph.md) |
 | M3: timeline, grid, physics, drag; localStorage and write-back | 2026-12-08 | 0/11 | [todo/layout-m3-timeline-and-drag.md](todo/layout-m3-timeline-and-drag.md) |
 | M4: Markdown overlay with zoom transition | 2026-12-08 | 0/8 | [todo/viewer-m4-overlay.md](todo/viewer-m4-overlay.md) |
