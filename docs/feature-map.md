@@ -1,0 +1,56 @@
+# Feature map
+
+Every file and folder in this repo, grouped by feature. Each feature name below (kebab-case) is used for its doc (`docs/features/<feature-name>.md`), its CHANGELOG entries, and its commit prefix. See [AGENTS.md](../AGENTS.md).
+
+Paths are repo-relative. **(planned)** marks paths that don't exist yet. Remove the mark in the commit that creates the path. For what each file *contains* and its format, see [data-map.md](data-map.md).
+
+---
+
+## Crates
+
+| Feature | Path | What it does |
+| --- | --- | --- |
+| content-model | `crates/content-model/` (planned) | Parses and validates graph folders into `Graph`; `HistDate`; edge merging; position write-back |
+| layout | `crates/layout/` (planned) | Timeline mapping, grid, auto-placement, physics, drag rules |
+| renderer | `crates/renderer/` (planned) | wgpu/WebGL2 drawing of a `Scene`, camera, fly-to, picking, level of detail, bundled font |
+| cli | `crates/cli/` (planned) | `cg check`, `cg bundle`, `cg apply-layout`, `cg stress` |
+| app-shell | `Cargo.toml`, `rust-toolchain.toml` (planned) | Workspace and toolchain |
+
+## App (`crates/app/`)
+
+| Feature | Path | What it does |
+| --- | --- | --- |
+| app-shell | `crates/app/Cargo.toml`, `index.html`, `style.css`, `src/main.rs`, `src/state.rs`, `src/canvas.rs`, `src/ruler.rs`, `src/tooltip.rs`, `src/landing.rs` (planned) | Mount, app state, render loop, pointer routing, time ruler, tooltips, landing page |
+| app-shell | `crates/app/graphs/` (generated, not tracked) | `cg bundle` output; Trunk copies it into `dist/` |
+| viewer | `crates/app/src/overlay.rs`, `crates/app/src/markdown.rs` (planned) | Overlay panel, open and close animation, Markdown rendering, wiki links, images |
+| navigation | `crates/app/src/nav.rs`, `crates/app/src/router.rs` (planned) | Arrow clicks, in-overlay links, fly-to requests, URL hash routing |
+| sidebar | `crates/app/src/sidebar.rs`, `crates/app/src/node_index.rs` (planned) | Thesis, essay, legend, collapsible index |
+| filters | `crates/app/src/filters.rs` (planned) | Filter state and greying |
+| persistence | `crates/app/src/persistence.rs` (planned) | localStorage, Reset layout, Download layout |
+
+## Content and tests
+
+| Feature | Path | What it does |
+| --- | --- | --- |
+| testing | `content/_feature-test/` | Graph that uses every feature (stub: folders only) |
+| testing | `content/_feature-test-undated/` | Free-mode test graph (stub) |
+| testing | `content/_stress/` (generated, not tracked) | 200-node performance graph from `cg stress` |
+| testing | `e2e/` (stub) | Playwright suite and its config |
+| testing | `crates/app/src/test_hooks.rs` (planned) | `window.__cgTest`, only with the `test-hooks` feature |
+| publishing | `content/assignment/` (stub) | The assignment graph |
+| publishing | `content/README.md` | What each graph folder is |
+
+## Tooling and docs
+
+| Feature | Path | What it does |
+| --- | --- | --- |
+| publishing | `.github/workflows/pages.yml` (planned) | Test → check → bundle → build → deploy to GitHub Pages |
+| publishing | `.github/workflows/release.yml` (planned, M8) | Prebuilt app and `cg` releases for the author template |
+| agent-commands | `AGENTS.md`, `CLAUDE.md`, `.claude/commands/resolve.md` | Contributor rules and the `/resolve` slash command |
+| (repo-wide) | `README.md`, `CHANGELOG.md`, `.gitignore` | Project overview, changes, ignore rules |
+| (repo-wide) | `docs/` | These docs: [README.md](README.md) is the index |
+| renderer | `THIRD_PARTY_NOTICES.md` (planned, M2) | License of the bundled font |
+
+## Research notes
+
+None yet. Notes go in `audits/`, with one line each here.
