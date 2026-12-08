@@ -5,7 +5,9 @@ use std::collections::HashMap;
 use crate::diagnostic::Diagnostic;
 use crate::graph::{BUNDLE_VERSION, Graph, NEUTRAL_GREY, Node, Overview};
 use crate::read::{RawNode, RawOverview};
-use crate::suggest::{did_you_mean, is_kebab, kebab};
+use crate::images::{self, Target};
+use crate::suggest::{closest, did_you_mean, is_kebab, kebab};
+use crate::wikilink;
 
 pub(crate) const OVERVIEW_PATH: &str = "overview.md";
 
@@ -14,6 +16,7 @@ pub(crate) fn build(
     graph_id: &str,
     overview: Option<RawOverview>,
     raw_nodes: Vec<RawNode>,
+    assets: &[&str],
     diags: &mut Vec<Diagnostic>,
 ) -> Option<Graph> {
     let Some(overview) = overview else {
@@ -64,6 +67,11 @@ pub(crate) fn build(
                 .with_suggestion(did_you_mean(&root.value, ids.iter().copied())),
             );
         }
+
+    check_body(OVERVIEW_PATH, &overview.body, overview.body_line, &ids, assets, diags);
+    for n in &nodes {
+        check_body(&n.path, &n.body, n.body_line, &ids, assets, diags);
+    }
 
     let mut out = Vec::with_capacity(nodes.len());
     for n in nodes {
@@ -184,4 +192,50 @@ fn resolve_color(n: &RawNode, overview: &RawOverview, diags: &mut Vec<Diagnostic
         return color.value.clone();
     }
     from_category.unwrap_or_else(|| NEUTRAL_GREY.to_string())
+}
+
+/// Checks the wiki links and images in one body. `body_line` is the file line
+/// the body starts on.
+fn check_body(path: &str, body: &str, body_line: usize, ids: &[&str], assets: &[&str], diags: &mut Vec<Diagnostic>) {
+    for link in wikilink::extract(body) {
+        if !ids.contains(&link.id.as_str()) {
+            diags.push(
+                Diagnostic::warning(
+                    path,
+                    body_line + link.line - 1,
+                    format!("The link `[[{}]]` points to a node that doesn't exist.", link.id),
+                )
+                .with_suggestion(did_you_mean(&link.id, ids.iter().copied())),
+            );
+        }
+    }
+    let example = images::relative(path, "images/picture.jpg");
+    for img in images::extract(body) {
+        let line = body_line + img.line - 1;
+        let url = &img.url;
+        match images::resolve(path, url) {
+            Target::External => {}
+            Target::Local(p) if assets.contains(&p.as_str()) => {}
+            Target::Local(p) => {
+                let suggestion = match closest(&p, assets.iter().copied()) {
+                    Some(found) => format!("Did you mean `{}`?", images::relative(path, found)),
+                    None => format!(
+                        "Put the image in this graph's `images` folder, and write its path relative to this file, such as `{example}`."
+                    ),
+                };
+                diags.push(
+                    Diagnostic::error(path, line, format!("The image `{url}` doesn't exist."))
+                        .with_suggestion(Some(suggestion)),
+                );
+            }
+            Target::Outside => diags.push(
+                Diagnostic::error(path, line, format!("The image `{url}` is outside this graph's folder. Each graph is self-contained."))
+                    .with_suggestion(Some("Copy the image into this graph's `images` folder.".into())),
+            ),
+            Target::Absolute => diags.push(
+                Diagnostic::error(path, line, format!("The image `{url}` starts with `/`, so it won't be found once the site is published."))
+                    .with_suggestion(Some(format!("Write the path relative to this file, such as `{example}`."))),
+            ),
+        }
+    }
 }

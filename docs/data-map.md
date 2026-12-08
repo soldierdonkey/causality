@@ -82,7 +82,7 @@ See also [[league-of-nations]].
 
 The body is CommonMark. It also supports:
 - **Wiki links** `[[node-id]]` and `[[node-id|shown text]]`, which fly to that node and open it.
-- **Images**, with paths relative to the node file. `cg bundle` copies them.
+- **Images**, with paths relative to the node file. `cg bundle` copies them. The image must be inside the graph folder; web addresses are left as they are.
 
 ## Edges
 

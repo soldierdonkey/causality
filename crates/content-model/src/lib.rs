@@ -7,9 +7,12 @@ mod diagnostic;
 mod edges;
 mod frontmatter;
 mod graph;
+pub mod images;
 mod read;
+mod scan;
 pub mod suggest;
 mod validate;
+pub mod wikilink;
 
 pub use date::{HistDate, Precision};
 pub use diagnostic::{Diagnostic, Level};
@@ -25,9 +28,10 @@ pub fn is_test_graph(graph_id: &str) -> bool {
 ///
 /// `files` are `(path, text)` pairs, with paths relative to the graph folder
 /// and `/` separators. `overview.md` and every `.md` under `nodes/` are read;
-/// other paths are ignored. Returns the graph if there are no errors, and
-/// every diagnostic, sorted by file and line.
-pub fn parse_graph(graph_id: &str, files: &[(&str, &str)]) -> (Option<Graph>, Vec<Diagnostic>) {
+/// other paths are ignored. `assets` lists every other file in the folder
+/// (graph-relative), so image paths can be checked. Returns the graph if there
+/// are no errors, and every diagnostic, sorted by file and line.
+pub fn parse_graph(graph_id: &str, files: &[(&str, &str)], assets: &[&str]) -> (Option<Graph>, Vec<Diagnostic>) {
     let mut files: Vec<(&str, &str)> = files.to_vec();
     files.sort_by(|a, b| a.0.cmp(b.0));
     let mut diags = Vec::new();
@@ -40,7 +44,7 @@ pub fn parse_graph(graph_id: &str, files: &[(&str, &str)]) -> (Option<Graph>, Ve
             nodes.push(read::read_node(path, text, &mut diags));
         }
     }
-    let graph = validate::build(graph_id, overview, nodes, &mut diags);
+    let graph = validate::build(graph_id, overview, nodes, assets, &mut diags);
     sort_diagnostics(&mut diags);
     (graph, diags)
 }

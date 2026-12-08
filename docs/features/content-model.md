@@ -15,12 +15,14 @@ The `cg-content-model` crate. It reads a graph's Markdown files into a validated
 - `crates/content-model/src/validate.rs`: checks that need the whole graph (duplicate ids, categories, `root`, timeline warnings), then builds the `Graph`.
 - `crates/content-model/src/suggest.rs`: did-you-mean (`closest()`, `did_you_mean()`), `is_kebab()`, `kebab()`.
 - `crates/content-model/src/tests.rs`: `parse_graph` tests, one or more per diagnostic.
-- `crates/content-model/src/wikilink.rs` (planned): extracts `[[id]]` and `[[id|text]]`.
+- `crates/content-model/src/scan.rs`: finds the parts of a body outside code (fenced blocks and inline code spans), where links and images count.
+- `crates/content-model/src/wikilink.rs`: `extract()` finds `[[id]]` and `[[id|text]]`, as `WikiLink { id, text, range, line }`. Public, so the app's Markdown pass can reuse it.
+- `crates/content-model/src/images.rs`: `extract()` finds `![alt](path)`; `resolve()` turns a path into a graph-relative `Target`; `rewrite()` and `percent_encode()` are for `cg bundle`; `relative()` writes suggestions.
 - `crates/content-model/src/writeback.rs` (planned): targeted edits of `position:`.
 
 ## How it works
 
-`parse_graph(graph_id: &str, files: &[(&str, &str)]) -> (Option<Graph>, Vec<Diagnostic>)` works on in-memory files: `(path, text)` pairs with paths relative to the graph folder (`overview.md`, `nodes/sub/a.md`). The CLI reads them from disk, and tests pass them in directly. The app never parses Markdown files; it deserializes the bundle ([data-map](../data-map.md#graph-bundle)).
+`parse_graph(graph_id: &str, files: &[(&str, &str)], assets: &[&str]) -> (Option<Graph>, Vec<Diagnostic>)` works on in-memory files: `(path, text)` pairs with paths relative to the graph folder (`overview.md`, `nodes/sub/a.md`). `assets` lists every other file in the folder, graph-relative, so that image paths can be checked without reading the images. The CLI reads them from disk, and tests pass them in directly. The app never parses Markdown files; it deserializes the bundle ([data-map](../data-map.md#graph-bundle)).
 
 1. Sort the files by path. Read `overview.md` and every `.md` under `nodes/`; ignore other paths.
 2. Split each file into front matter and body. Keep the raw front matter text, byte for byte, which write-back needs.
@@ -29,7 +31,10 @@ The `cg-content-model` crate. It reads a graph's Markdown files into a validated
 5. Resolve each node's color: `color` if given, else its `category`'s color from `overview.md`, else `NEUTRAL_GREY`.
 6. Set `timeline = true` if any node has a date. In timeline mode a dated node's `x` is dropped (with a warning).
 7. Merge edges ([data-map rules](../data-map.md#edges)). Every mention of the edge source→target is grouped, whichever file and list it is in. The first `leads_to` mention wins over the first `caused_by` one for `label` and `strength`; a value given on only one side is used. Later mentions in the same list are ignored with a warning. Edges are ordered by their first mention (files in path order). An edge to an unknown node is reported and dropped; an edge from a node to itself is ignored with a warning.
-8. Return the `Graph` if there are no errors, and the diagnostics sorted by file and line.
+8. Check the wiki links and images in each body, the overview's included. Code blocks and inline code are skipped. A link must open and close on one line.
+9. Return the `Graph` if there are no errors, and the diagnostics sorted by file and line.
+
+**Images.** A path is relative to the file it is written in (`../images/a.jpg` in `nodes/a.md`, `images/a.jpg` in `overview.md`), and resolves to a graph-relative path (`images/a.jpg`). `%20`-style escapes are decoded, and `<…>` allows spaces. Web addresses (`https://…`, `data:…`) are left alone. The resolved path must be one of `assets`, matched exactly, so a wrong upper or lower case is caught even on case-insensitive disks.
 
 Text fields are trimmed, and an empty value counts as absent. Words with a fixed set of values (`kind`, `strength`) are matched ignoring case. Colors are stored lowercase.
 
@@ -69,6 +74,8 @@ Text fields are trimmed, and an empty value counts as absent. Words with a fixed
 | warning | graph has no nodes | "This graph has no nodes yet." |
 | warning | the same list names one target twice | "`leads_to` lists `b` more than once. Only the first one is used." |
 | warning | edge from a node to itself | "`leads_to` points to this node itself, so it is ignored." |
+| error | image file doesn't exist | "The image `../images/b.jpeg` doesn't exist. Did you mean `../images/b.jpg`?" |
+| error | image path leaves the graph folder, or starts with `/` | "The image `../../x.png` is outside this graph's folder. Each graph is self-contained." |
 
 A YAML syntax error is reported on the line the parser stopped at. Common parser messages are rephrased (`plain_yaml_error()` in `frontmatter.rs`): a colon in an unquoted value, a field written twice, tabs, and uneven indentation. Missing-field errors (`title`, `overview.md`) point at line 1.
 
@@ -92,6 +99,7 @@ None.
 
 ## Changes
 
+- 2026-12-08: Wiki links and images: `wikilink::extract()`, `images::extract()`/`resolve()`/`rewrite()`; unknown links warn and missing or misplaced images are errors, both with did-you-mean. `parse_graph()` takes `assets` ([M1](../todo/content-model-m1-parse-and-validate.md)).
 - 2026-12-08: Edge merging: `leads_to` and `caused_by` become one edge, with conflict warnings on the `caused_by` side; unknown targets get a did-you-mean ([M1](../todo/content-model-m1-parse-and-validate.md)).
 - 2026-12-08: `parse_graph()`: front matter with saphyr, the `Graph` types, ids from file names, category colors, the `timeline` flag, and every field and graph diagnostic except edges and links, with did-you-mean suggestions ([M1](../todo/content-model-m1-parse-and-validate.md)).
 - 2026-12-08: `HistDate`: every date form in data-map, BCE without a year 0, mixed-precision ranges, approximate dates, `display()`, `midpoint()`, and suggestions for unreadable dates ([M1](../todo/content-model-m1-parse-and-validate.md)).
@@ -104,4 +112,5 @@ None.
 - YAML 1.2 reads `#` after a space as the start of a comment, so an unquoted `color: #b03a2e` arrives as an empty value. `read.rs` looks at the source line to explain this.
 - YAML 1.2 has no date type: `1919-06-28` is a string and `1933` an integer. Both reach `HistDate::parse` as text.
 - Renaming a node file changes its id and breaks links to it. The linter's did-you-mean suggestion is the safety net.
+- Wiki links and images inside indented (four-space) code blocks are still counted, because `scan.rs` only recognizes fenced code.
 - Write-back must never reserialize YAML, because that would drop authors' comments and formatting.

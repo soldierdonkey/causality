@@ -8,7 +8,12 @@ const OVERVIEW: &str = "---\ntitle: Test graph\nroot: a\ncategories:\n  politica
 fn parse(nodes: &[(&str, &str)]) -> (Option<Graph>, Vec<Diagnostic>) {
     let mut files = vec![("overview.md", OVERVIEW)];
     files.extend_from_slice(nodes);
-    parse_graph("test", &files)
+    parse_graph("test", &files, &[])
+}
+
+/// A graph from just these files, with no images.
+fn graph(files: &[(&str, &str)]) -> (Option<Graph>, Vec<Diagnostic>) {
+    parse_graph("t", files, &[])
 }
 
 /// The only diagnostic, which must be at `file:line` and contain `needle`.
@@ -90,7 +95,7 @@ fn missing_title() {
     only(&diags, Level::Error, "nodes/a.md", 1, "This node has no `title:`.");
     let (_, diags) = parse(&[("nodes/a.md", "---\nkind: minor\ntitle:\n---\n")]);
     only(&diags, Level::Error, "nodes/a.md", 3, "This node has no `title:`.");
-    let (_, diags) = parse_graph("t", &[("overview.md", "---\nroot: x\n---\n")]);
+    let (_, diags) = graph(&[("overview.md", "---\nroot: x\n---\n")]);
     assert!(diags.iter().any(|d| d.file == "overview.md" && d.line == 1 && d.message.contains("no `title:`")));
 }
 
@@ -135,7 +140,7 @@ fn invalid_kind_strength_and_color() {
     // Unquoted: YAML reads `#…` as a comment.
     let (_, diags) = parse(&[("nodes/a.md", "---\ntitle: A\ncolor: #b03a2e\n---\n")]);
     only(&diags, Level::Error, "nodes/a.md", 3, "Put the color in double quotes: `color: \"#b03a2e\"`.");
-    let (_, diags) = parse_graph("t", &[("overview.md", "---\ntitle: T\ncategories:\n  war: #566573\n---\n")]);
+    let (_, diags) = graph(&[("overview.md", "---\ntitle: T\ncategories:\n  war: #566573\n---\n")]);
     assert!(diags.iter().any(|d| d.is_error() && d.line == 4 && d.text().contains("`war: \"#566573\"`")), "{diags:#?}");
 }
 
@@ -150,7 +155,7 @@ fn undefined_category() {
         3,
         "`category: politcal` isn't defined in overview.md. The categories are: `political`, `economic`. Did you mean `political`?",
     );
-    let (_, diags) = parse_graph("t", &[("overview.md", "---\ntitle: T\n---\n"), ("nodes/a.md", "---\ntitle: A\ncategory: x\n---\n")]);
+    let (_, diags) = graph(&[("overview.md", "---\ntitle: T\n---\n"), ("nodes/a.md", "---\ntitle: A\ncategory: x\n---\n")]);
     only(&diags, Level::Error, "nodes/a.md", 3, "overview.md defines no categories");
 }
 
@@ -159,7 +164,7 @@ fn missing_root_and_missing_overview() {
     let (g, diags) = parse(&[("nodes/ab.md", "---\ntitle: AB\n---\n")]);
     assert!(g.is_none());
     only(&diags, Level::Error, "overview.md", 3, "`root: a` names a node that doesn't exist. Did you mean `ab`?");
-    let (g, diags) = parse_graph("t", &[("nodes/a.md", "---\ntitle: A\n---\n")]);
+    let (g, diags) = graph(&[("nodes/a.md", "---\ntitle: A\n---\n")]);
     assert!(g.is_none());
     only(&diags, Level::Error, "overview.md", 1, "This graph has no `overview.md`.");
 }
@@ -201,10 +206,10 @@ fn unknown_fields_and_wrong_shapes() {
 #[test]
 fn non_kebab_ids_and_empty_graphs_warn() {
     let (g, diags) =
-        parse_graph("t", &[("overview.md", "---\ntitle: T\n---\n"), ("nodes/Treaty of Versailles.md", "---\ntitle: T\n---\n")]);
+        graph(&[("overview.md", "---\ntitle: T\n---\n"), ("nodes/Treaty of Versailles.md", "---\ntitle: T\n---\n")]);
     assert!(g.is_some());
     only(&diags, Level::Warning, "nodes/Treaty of Versailles.md", 1, "Rename the file to `treaty-of-versailles`.");
-    let (g, diags) = parse_graph("t", &[("overview.md", "---\ntitle: T\n---\n")]);
+    let (g, diags) = graph(&[("overview.md", "---\ntitle: T\n---\n")]);
     assert!(g.is_some());
     only(&diags, Level::Warning, "overview.md", 1, "This graph has no nodes yet.");
 }
@@ -218,8 +223,7 @@ fn category_and_color_together() {
 
 #[test]
 fn relation_and_thesis() {
-    let (g, diags) = parse_graph(
-        "t",
+    let (g, diags) = graph(
         &[("overview.md", "---\ntitle: Battles\nthesis: >\n  One\n  two.\nrelation:\n  outgoing: Followed by\n  incoming: Preceded by\n---\n")],
     );
     assert_eq!(diags.len(), 1); // no nodes yet
@@ -330,4 +334,45 @@ fn edge_items_need_a_target() {
     only(&diags, Level::Error, "nodes/a.md", 4, "Write `- target: b`.");
     let (_, diags) = parse(&[("nodes/a.md", "---\ntitle: A\nleads_to:\n  - label: x\n---\n")]);
     only(&diags, Level::Error, "nodes/a.md", 4, "This item in `leads_to` has no `target:`.");
+}
+
+#[test]
+fn wiki_link_to_unknown_node() {
+    let (g, diags) = parse(&[
+        ("nodes/a.md", "---\ntitle: A\n---\n\nSee [[b]] and [[weimar-hyperinflaton|the crisis]].\n`[[in-code]]`\n"),
+        ("nodes/b.md", "---\ntitle: B\n---\n"),
+        ("nodes/weimar-hyperinflation.md", "---\ntitle: W\n---\n"),
+    ]);
+    assert!(g.is_some());
+    only(
+        &diags,
+        Level::Warning,
+        "nodes/a.md",
+        5,
+        "The link `[[weimar-hyperinflaton]]` points to a node that doesn't exist. Did you mean `weimar-hyperinflation`?",
+    );
+    // The overview's essay is checked too.
+    let (_, diags) = parse_graph("t", &[("overview.md", "---\ntitle: T\n---\nSee [[nobody]].\n")], &[]);
+    assert!(diags.iter().any(|d| d.file == "overview.md" && d.line == 4 && d.message.contains("[[nobody]]")), "{diags:#?}");
+}
+
+#[test]
+fn images_must_exist_inside_the_graph() {
+    let files = [
+        ("overview.md", "---\ntitle: T\n---\n![ok](images/a.png) ![web](https://e.org/x.png)\n"),
+        ("nodes/a.md", "---\ntitle: A\n---\n![ok](../images/a.png)\n![typo](../images/b.jpeg)\n![out](../../x.png)\n![abs](/images/a.png)\n![none](../images/zzz-nothing-like-it.gif)\n"),
+    ];
+    let (g, diags) = parse_graph("t", &files, &["images/a.png", "images/b.jpg"]);
+    assert!(g.is_none());
+    let got: Vec<(usize, String)> = diags.iter().map(|d| (d.line, d.text())).collect();
+    assert_eq!(got.len(), 4, "{got:#?}");
+    assert!(diags.iter().all(|d| d.is_error() && d.file == "nodes/a.md"));
+    assert_eq!(got[0].0, 5);
+    assert!(got[0].1.contains("The image `../images/b.jpeg` doesn't exist. Did you mean `../images/b.jpg`?"), "{}", got[0].1);
+    assert_eq!(got[1].0, 6);
+    assert!(got[1].1.contains("outside this graph's folder"));
+    assert_eq!(got[2].0, 7);
+    assert!(got[2].1.contains("starts with `/`") && got[2].1.contains("`../images/picture.jpg`"));
+    assert_eq!(got[3].0, 8);
+    assert!(got[3].1.contains("Put the image in this graph's `images` folder"));
 }
