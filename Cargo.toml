@@ -5,6 +5,7 @@ members = [
     "crates/layout",
     "crates/cli",
     "crates/renderer",
+    "crates/app",
 ]
 
 [workspace.package]

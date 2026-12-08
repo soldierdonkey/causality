@@ -1,0 +1,16 @@
+[package]
+name = "cg-app"
+description = "The Leptos web app: canvas, overlay, sidebar, filters, routing"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+cg-layout.workspace = true
+cg-renderer.workspace = true
+console_error_panic_hook = "0.1"
+leptos = { version = "0.8", features = ["csr"] }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["Element", "EventTarget", "HtmlCanvasElement", "Window"] }
+wgpu = { version = "31", default-features = false, features = ["webgl", "wgsl", "std"] }

@@ -5,12 +5,12 @@ The `cg-app` crate's frame. It mounts the Leptos app and holds the app state. It
 ## Files
 
 - `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`: the workspace (edition 2024, shared `[workspace.dependencies]`, a size-optimized release profile), and the stable toolchain with the `wasm32-unknown-unknown` target.
-- `crates/app/Cargo.toml` (planned): leptos (client-side rendering), the other `cg-*` crates, pulldown-cmark, zip, web-sys.
-- `crates/app/index.html` (planned): the Trunk entry point. `<link data-trunk rel="copy-dir" href="graphs">` copies the bundle into `dist/`.
-- `crates/app/style.css` (planned): page layout, overlay and sidebar styles, transitions.
-- `crates/app/src/main.rs` (planned): mounts the app, fetches `graphs/index.json`.
+- `crates/app/Cargo.toml`: leptos 0.8 (`csr`), `cg-layout`, `cg-renderer`, wgpu (for `SurfaceTarget::Canvas`), web-sys, wasm-bindgen. pulldown-cmark and zip arrive with their features.
+- `crates/app/index.html`: the Trunk entry point (`data-wasm-opt="z"` in release builds). M1 adds `<link data-trunk rel="copy-dir" href="graphs">` to copy the bundle into `dist/`; Trunk fails if the folder is missing, so it waits for `cg bundle`.
+- `crates/app/style.css`: page layout (full-window `.graph-canvas`, `.canvas-error`); later overlay and sidebar styles, transitions.
+- `crates/app/src/main.rs`: mounts the app and the canvas, and shows a message if the renderer can't start. Fetching `graphs/index.json` arrives in M2.
 - `crates/app/src/state.rs` (planned): `AppState`.
-- `crates/app/src/canvas.rs` (planned): canvas element, renderer setup, the `requestAnimationFrame` loop, pointer routing, building the `Scene`.
+- `crates/app/src/canvas.rs`: renderer setup, sizing the canvas to the window and the device pixel ratio, `request_redraw()`. Pointer routing and building the `Scene` from a graph arrive in M2; M0 draws one fixed node box.
 - `crates/app/src/ruler.rs` (planned): sticky time ruler.
 - `crates/app/src/tooltip.rs` (planned): DOM tooltips (full node title, edge label).
 - `crates/app/src/landing.rs` (planned): the graph list at `#/`.
@@ -34,6 +34,7 @@ struct AppState {
 ```
 
 **Render loop.**
+- M0: `request_redraw()` schedules at most one `requestAnimationFrame`; the first frame and each window resize call it. The steps below arrive with the layout and camera.
 - `requestAnimationFrame` is driven from Rust.
 - Each frame, it advances the layout simulation (if awake) and any camera animation. It then rebuilds the parts of the `Scene` that changed and calls `render()`.
 - A frame is drawn **only when something changed**: the camera moved, the simulation is awake, hover or filter changed, or an animation is running. When nothing changes, the loop does no work.
@@ -74,9 +75,11 @@ The wheel and pinch zoom. The DOM layers (sidebar, overlay) sit above the canvas
 
 ## Changes
 
+- 2026-12-08: Leptos app with a full-window canvas that draws one node box and redraws only on resize. Checked by hand: a release build served under `/causality/` in headless Chrome, at 1× and 2× ([M0](../todo/general-m0-scaffold.md)).
 - 2026-12-08: Planned. Not yet built ([M0](../todo/general-m0-scaffold.md) and [M2](../todo/renderer-m2-draw-graph.md)).
 
 ## Gotchas
 
+- `cargo test --workspace` builds `cg-app` natively too. Code that only exists on wasm (such as `wgpu::SurfaceTarget::Canvas`) needs a `cfg(target_arch = "wasm32")` gate with a native stub, as in `canvas.rs`.
 - Run `trunk` from `crates/app/`. Run `cg bundle … --out crates/app/graphs` first, or the app has nothing to load.
 - Routing uses the URL hash (`#/…`), so GitHub Pages never needs to serve unknown paths ([publishing](publishing.md#gotchas)).
