@@ -15,7 +15,7 @@ The `cg` binary (`crates/cli/`). It has the commands that authors' CI and develo
 - `crates/cli/tests/bundle.rs`: runs `cg bundle` on `tests/fixtures/bundle/content/` and on the broken check fixtures.
 - `crates/cli/tests/fixtures/bundle/content/`: a `history` graph with images (one in a subfolder with a space in its name, one unused, one in inline code) and a hidden `_hidden` graph.
 - `crates/cli/src/apply_layout.rs` (planned): `cg apply-layout`.
-- `crates/cli/src/stress.rs` (planned): `cg stress`.
+- `crates/cli/src/stress.rs`: `cg stress`: `generate()` (a pure function of the parameters) and its SplitMix64 generator.
 
 ## How it works
 
@@ -38,7 +38,15 @@ cg stress [--nodes 200] [--minor-ratio 0.8] [--seed 1] --out content/_stress
 
   `_`-prefixed graphs are included only with `--include-tests`, and are marked `hidden`. The formats are in [data-map](../data-map.md#graph-bundle).
 - **`apply-layout`:** reads `layout.json` from a [layout download](../data-map.md#layout-download) and applies [content-model write-back](content-model.md#how-it-works) to each listed node's file. It prints each file it changed.
-- **`stress`:** generates a deterministic (seeded) dated graph with the given node count and minor ratio. It includes random edges, ranges, categories, and some missing positions. It is used by [testing](testing.md).
+- **`stress`:** generates a deterministic (seeded) dated graph with the given node count and minor ratio, and writes it to `--out` (`overview.md` and `nodes/node-001.md`…). It is used by [testing](testing.md). The graph has:
+  - dates from 1800 to 2000, sorted so that node numbers run forward in time: half at year precision, the rest month or day; 15% ranges (mostly 1–2 years, some 5–30); 10% approximate;
+  - exactly `round(nodes × minor-ratio)` minor nodes; half of the minor nodes have no body;
+  - five categories, with 5% raw colors and 10% neither;
+  - `{ y }` positions on 24 rows for 75% of nodes, none for the rest;
+  - 0–3 forward edges per node, to one of the next 30 nodes, with random labels and strengths; one in ten is written as `caused_by` in the effect's file, to exercise merging;
+  - sources and wiki links on major nodes, and some very long titles.
+
+  The same seed always gives the same files: the generator is a local SplitMix64, not a crate whose output could change. `cg stress` replaces `<out>/nodes/` only if `<out>` is empty or its `overview.md` says it was generated (`MARKER`), so it can't overwrite a real graph.
 
 ## Config / tunables
 
@@ -52,12 +60,14 @@ cg stress [--nodes 200] [--minor-ratio 0.8] [--seed 1] --out content/_stress
 
 - `main.rs`: `Cli::command().debug_assert()` checks that the arguments are well formed.
 - `check.rs`: escaping and count phrases.
+- `stress.rs`: the default graph (200 nodes, 0.8) parses with no errors and has the promised shape; the same seed gives the same files and another seed doesn't; 1 and 1000 nodes parse.
 - `tests/bundle.rs`: JSON and `index.json` contents, image copying (only referenced images, stale ones removed, names with spaces), path rewriting (code left alone), `--include-tests`, and that an error writes nothing.
 - `tests/check.rs`: `cg check` in both formats on the fixtures, compared with golden files, including the step summary (appended, never overwritten); files skipped; a missing folder fails.
 - `apply-layout` is tested on a copy of `_feature-test`. Only the position lines may change.
 
 ## Changes
 
+- 2026-12-08: `cg stress`: seeded dated graph with ranges, approximate dates, categories, missing positions and both edge directions ([M1](../todo/content-model-m1-parse-and-validate.md)).
 - 2026-12-08: `cg bundle`: graph JSON, referenced images copied and rewritten, `index.json`, `--include-tests` ([M1](../todo/content-model-m1-parse-and-validate.md)).
 - 2026-12-08: `cg check` with text and GitHub output, and a step summary written for authors ([M1](../todo/content-model-m1-parse-and-validate.md)).
 - 2026-12-08: `cg --help` lists `check`, `bundle`, `apply-layout` and `stress` with their arguments; each is a stub ([M0](../roadmap.md)).

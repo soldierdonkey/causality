@@ -3,6 +3,7 @@
 mod bundle;
 mod check;
 mod load;
+mod stress;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -73,7 +74,9 @@ fn main() -> ExitCode {
         Command::Check { graphs, format } => return check::run(&graphs, format),
         Command::Bundle { content, out, include_tests } => return bundle::run(&content, &out, include_tests),
         Command::ApplyLayout { .. } => "apply-layout",
-        Command::Stress { .. } => "stress",
+        Command::Stress { nodes, minor_ratio, seed, out } => {
+            return stress::run(&stress::Params { nodes, minor_ratio, seed }, &out);
+        }
     };
     eprintln!("cg {name}: not yet implemented");
     ExitCode::FAILURE
