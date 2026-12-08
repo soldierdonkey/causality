@@ -4,9 +4,9 @@ How a graph gets from Markdown to a public link without the author installing an
 
 ## Files
 
-- `.github/workflows/pages.yml`: test → check → bundle → build → deploy. In M0 the stress, check, bundle and e2e steps are `echo` placeholders.
+- `.github/workflows/pages.yml`: test → stress → check → bundle → build → deploy. The e2e step is an `echo` placeholder until M2.
 - `.github/workflows/release.yml` (planned, M8): prebuilt app and `cg` releases.
-- `content/assignment/`: the assignment graph (placeholder until the topic is known; see [testing](testing.md)).
+- `content/assignment/`: the assignment graph. Until M6 it holds only a placeholder `overview.md`, so that `cg check content/*` passes (it warns that the graph has no nodes); see [testing](testing.md).
 - `content/README.md`: what each graph folder is.
 
 ## How it works
@@ -14,8 +14,8 @@ How a graph gets from Markdown to a public link without the author installing an
 **`pages.yml`** runs on a push to `main`:
 1. Check out the repo. `rustup toolchain install` reads `rust-toolchain.toml` (stable + `wasm32-unknown-unknown`); `Swatinem/rust-cache` caches the build. Trunk is the prebuilt release binary, pinned by `TRUNK_VERSION`.
 2. `cargo test --workspace`.
-3. `cg stress --out content/_stress`.
-4. `cg check --format github content/*`. Problems appear as annotations on the files and as a plain-English table on the run page ([cli](cli.md)).
+3. `cg stress --out content/_stress`. Each `cg` step is `cargo run -q -p cg -- …`, which reuses the binary built for the tests.
+4. `cg check --format github content/*`. Problems appear as annotations on the files and as a plain-English table on the run page ([cli](cli.md)). Any error fails the run here; warnings don't.
 5. `cg bundle content --out crates/app/graphs --include-tests` (test graphs are bundled, but hidden).
 6. Run the e2e suite against `trunk serve` ([testing](testing.md)).
 7. `trunk build --release --public-url /<repo-name>/` in `crates/app/` (the repo name comes from `github.event.repository.name`).
@@ -41,9 +41,11 @@ If any step fails, nothing is deployed, and the last good version stays online.
 ## Tests
 
 - The workflow itself is the test: a push must deploy, and a broken link in content must fail at step 4 with a readable message.
+- Before pushing, the content steps can be run locally from the repo root, in the same order: `cargo run -p cg -- stress --out content/_stress`, then `check --format github content/*` (set `GITHUB_STEP_SUMMARY` to a file to see the summary), then `bundle content --out crates/app/graphs --include-tests`.
 
 ## Changes
 
+- 2026-12-08: The stress, check and bundle steps run `cg` for real; `content/assignment/` gets a placeholder `overview.md` so that the check passes ([M1](../todo/content-model-m1-parse-and-validate.md)).
 - 2026-12-08: `pages.yml` runs unit tests, builds with Trunk and deploys to Pages; the steps for `cg stress`, `cg check`, `cg bundle` and e2e are placeholders until M1 and M2. The first run (push of M0) deployed in about 3 minutes, and the live page draws the box ([M0](../roadmap.md)).
 - 2026-12-08: Planned. Not yet built ([M0](../roadmap.md); template repo in [M8](../todo/publishing-m8-author-template.md)).
 

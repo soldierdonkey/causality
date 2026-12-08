@@ -28,3 +28,4 @@ The last milestone before the assignment: the sidebar (thesis, essay, legend, in
 ## Notes
 
 - 2026-12-08: The assignment topic is unknown, so the placeholder step keeps the pipeline testable until the real content exists.
+- 2026-12-08: M1 added a minimal `content/assignment/overview.md` (title and thesis only), because CI's `cg check content/*` needs every graph folder to have one. The placeholder step replaces it.
