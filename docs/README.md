@@ -49,4 +49,4 @@ One row per feature. Name = doc filename = CHANGELOG and commit prefix. Paths an
 | testing | [features/testing.md](features/testing.md) | `content/_feature-test*/`, `e2e/` |
 | agent-commands | [features/agent-commands.md](features/agent-commands.md) | `AGENTS.md`, `.claude/commands/` |
 
-Every feature is **planned**: nothing beyond the docs exists yet. Each doc's Changes section records when its feature was first built.
+M0 built the first pieces of content-model, layout, renderer, cli, app-shell, testing and publishing; the other features are still **planned**. Each doc's Changes section records when its feature was first built.
