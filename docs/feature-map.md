@@ -10,11 +10,11 @@ Paths are repo-relative. **(planned)** marks paths that don't exist yet. Remove 
 
 | Feature | Path | What it does |
 | --- | --- | --- |
-| content-model | `crates/content-model/` (planned) | Parses and validates graph folders into `Graph`; `HistDate`; edge merging; position write-back |
-| layout | `crates/layout/` (planned) | Timeline mapping, grid, auto-placement, physics, drag rules |
+| content-model | `crates/content-model/` | Parses and validates graph folders into `Graph`; `HistDate`; edge merging; position write-back |
+| layout | `crates/layout/` | Timeline mapping, grid, auto-placement, physics, drag rules |
 | renderer | `crates/renderer/` (planned) | wgpu/WebGL2 drawing of a `Scene`, camera, fly-to, picking, level of detail, bundled font |
 | cli | `crates/cli/` (planned) | `cg check`, `cg bundle`, `cg apply-layout`, `cg stress` |
-| app-shell | `Cargo.toml`, `rust-toolchain.toml` (planned) | Workspace and toolchain |
+| app-shell | `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` | Workspace and toolchain |
 
 ## App (`crates/app/`)
 

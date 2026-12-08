@@ -4,8 +4,8 @@ The `cg-content-model` crate. It reads a graph's Markdown files into a validated
 
 ## Files
 
-- `crates/content-model/Cargo.toml` (planned): no web dependencies ([AGENTS.md](../../AGENTS.md#conventions)).
-- `crates/content-model/src/lib.rs` (planned): the `Graph`, `Node`, `Edge`, `Overview`, and `Diagnostic` types; `parse_graph()`.
+- `crates/content-model/Cargo.toml`: no web dependencies ([AGENTS.md](../../AGENTS.md#conventions)).
+- `crates/content-model/src/lib.rs`: `is_test_graph()` (M0). Planned for M1: the `Graph`, `Node`, `Edge`, `Overview`, and `Diagnostic` types; `parse_graph()`.
 - `crates/content-model/src/frontmatter.rs` (planned): splits the `---` block and parses YAML into structs. This is the **only** module that uses the YAML crate.
 - `crates/content-model/src/date.rs` (planned): `HistDate`, its parsing, display and midpoint.
 - `crates/content-model/src/edges.rs` (planned): merges `leads_to` and `caused_by`.
@@ -67,6 +67,7 @@ None.
 
 ## Changes
 
+- 2026-12-08: Empty crate with `is_test_graph()` and one test ([M0](../todo/general-m0-scaffold.md)).
 - 2026-12-08: Planned. Not yet built ([M1](../todo/content-model-m1-parse-and-validate.md); write-back in [M3](../todo/layout-m3-timeline-and-drag.md)).
 
 ## Gotchas

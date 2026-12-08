@@ -4,8 +4,8 @@ The `cg-layout` crate. It turns a `Graph` into node positions and keeps them mov
 
 ## Files
 
-- `crates/layout/Cargo.toml` (planned)
-- `crates/layout/src/lib.rs` (planned): `LayoutState`, the public API (`new`, `step`, `drag_start`, `drag_move`, `drag_end`, `positions`, `whiskers`, `is_asleep`).
+- `crates/layout/Cargo.toml`: depends only on `cg-content-model`.
+- `crates/layout/src/lib.rs`: the grid sizes `CELL_W`, `CELL_H`, `NODE_W`, `NODE_H` (M0). Planned for M3: `LayoutState`, the public API (`new`, `step`, `drag_start`, `drag_move`, `drag_end`, `positions`, `whiskers`, `is_asleep`).
 - `crates/layout/src/timeline.rs` (planned): date → x, and the automatic scale.
 - `crates/layout/src/grid.rs` (planned): converts between cells and world units; nearest-free-cell search.
 - `crates/layout/src/place.rs` (planned): auto-placement of nodes with no position.
@@ -77,6 +77,7 @@ These are constants in `crates/layout/src/lib.rs`, tuned by feel during M3.
 
 ## Changes
 
+- 2026-12-08: Empty crate with the grid sizes and one test ([M0](../todo/general-m0-scaffold.md)).
 - 2026-12-08: Planned. Not yet built ([M3](../todo/layout-m3-timeline-and-drag.md)).
 
 ## Gotchas

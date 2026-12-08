@@ -1,0 +1,21 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/content-model",
+    "crates/layout",
+]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+publish = false
+
+[workspace.dependencies]
+cg-content-model = { path = "crates/content-model" }
+cg-layout = { path = "crates/layout" }
+
+[profile.release]
+# Smaller WASM for the deployed app (see docs/features/renderer.md, Gotchas).
+opt-level = "z"
+lto = true
+codegen-units = 1

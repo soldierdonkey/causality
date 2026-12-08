@@ -4,14 +4,14 @@ Set up the workspace, an app that draws one rectangle, and deployment to GitHub 
 
 - **Feature:** `general` (touches [app-shell](../features/app-shell.md), [renderer](../features/renderer.md), [cli](../features/cli.md), [publishing](../features/publishing.md), [testing](../features/testing.md))
 - **Added:** 2026-12-08
-- **Progress:** 0/10 (keep in sync with the row in [../TODO.md](../TODO.md))
+- **Progress:** 3/10 (keep in sync with the row in [../TODO.md](../TODO.md))
 - **Done when:** pushing to `main` deploys a page that draws a rounded rectangle.
 
 ## Steps
 
-- [ ] `git init` and commit the docs and skeleton as they are (user approval)
-- [ ] Workspace `Cargo.toml` with the five crates; `rust-toolchain.toml` (stable + `wasm32-unknown-unknown`)
-- [ ] `cg-content-model` and `cg-layout`: empty libraries with one passing test each
+- [x] `git init` and commit the docs and skeleton as they are (user approval)
+- [x] Workspace `Cargo.toml` with the five crates; `rust-toolchain.toml` (stable + `wasm32-unknown-unknown`)
+- [x] `cg-content-model` and `cg-layout`: empty libraries with one passing test each
 - [ ] `cg` binary: `--help` lists `check`, `bundle`, `apply-layout`, `stress` (stubs that exit with "not yet implemented")
 - [ ] `crates/app`: Trunk `index.html`, Leptos client-side mount, full-window canvas
 - [ ] `crates/renderer`: wgpu on WebGL2 clears the canvas and draws one SDF rounded rectangle

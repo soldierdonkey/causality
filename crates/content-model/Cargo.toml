@@ -1,0 +1,8 @@
+[package]
+name = "cg-content-model"
+description = "Parses and validates graph folders (no web dependencies)"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]

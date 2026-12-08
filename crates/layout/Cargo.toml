@@ -1,0 +1,9 @@
+[package]
+name = "cg-layout"
+description = "Timeline mapping, grid, auto-placement and physics (no web dependencies)"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+cg-content-model.workspace = true

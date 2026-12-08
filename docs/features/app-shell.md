@@ -4,7 +4,7 @@ The `cg-app` crate's frame. It mounts the Leptos app and holds the app state. It
 
 ## Files
 
-- `Cargo.toml`, `rust-toolchain.toml` (planned): the workspace, and the stable toolchain with the `wasm32-unknown-unknown` target.
+- `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`: the workspace (edition 2024, shared `[workspace.dependencies]`, a size-optimized release profile), and the stable toolchain with the `wasm32-unknown-unknown` target.
 - `crates/app/Cargo.toml` (planned): leptos (client-side rendering), the other `cg-*` crates, pulldown-cmark, zip, web-sys.
 - `crates/app/index.html` (planned): the Trunk entry point. `<link data-trunk rel="copy-dir" href="graphs">` copies the bundle into `dist/`.
 - `crates/app/style.css` (planned): page layout, overlay and sidebar styles, transitions.
