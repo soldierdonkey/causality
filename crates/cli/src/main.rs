@@ -1,5 +1,6 @@
 //! The `cg` command. See `docs/features/cli.md`.
 
+mod bundle;
 mod check;
 mod load;
 
@@ -70,7 +71,7 @@ enum Format {
 fn main() -> ExitCode {
     let name = match Cli::parse().command {
         Command::Check { graphs, format } => return check::run(&graphs, format),
-        Command::Bundle { .. } => "bundle",
+        Command::Bundle { content, out, include_tests } => return bundle::run(&content, &out, include_tests),
         Command::ApplyLayout { .. } => "apply-layout",
         Command::Stress { .. } => "stress",
     };

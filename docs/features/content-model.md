@@ -6,7 +6,7 @@ The `cg-content-model` crate. It reads a graph's Markdown files into a validated
 
 - `crates/content-model/Cargo.toml`: no web dependencies ([AGENTS.md](../../AGENTS.md#conventions)). Depends on `saphyr` (YAML), `serde`, and `indexmap` (category order).
 - `crates/content-model/src/lib.rs`: `parse_graph()`, `is_test_graph()`, and the public re-exports.
-- `crates/content-model/src/graph.rs`: `Graph`, `Overview`, `Relation`, `Node`, `Kind`, `Position`, `Edge`, `Strength`; `BUNDLE_VERSION`, `NEUTRAL_GREY`. These serialize to the bundle as is.
+- `crates/content-model/src/graph.rs`: `Graph`, `Overview`, `Relation`, `Node`, `Kind`, `Position`, `Edge`, `Strength`; `BUNDLE_VERSION`, `NEUTRAL_GREY`. These serialize to the bundle as is. Also `GraphIndex` and `GraphIndexEntry`, the shape of the bundle's `index.json`.
 - `crates/content-model/src/diagnostic.rs`: `Diagnostic` and `Level`.
 - `crates/content-model/src/frontmatter.rs`: splits the `---` block from the body, and parses the YAML into a small `Value` tree with file lines. This is the **only** module that uses the YAML crate. It also rephrases the YAML parser's messages in plain English.
 - `crates/content-model/src/read.rs`: reads one file's `Value` tree into a raw node or overview, with field-level diagnostics (types, allowed values, unknown fields).

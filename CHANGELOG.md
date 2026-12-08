@@ -6,6 +6,7 @@ Newest first. One line per change that a reader or author would notice, starting
 
 ### Features:
 
+- cli: `cg bundle` turns every graph into the JSON the app reads, copies the images the text refers to, and refuses to bundle anything while a graph has errors.
 - cli: `cg check` lists each problem in a graph with its file, line and a plain-English message, often with a suggested fix ("Did you mean `weimar-hyperinflation`?"). With `--format github` the problems appear on the files in GitHub and as a readable table on the workflow run page.
 - publishing: every push to `main` deploys the app to GitHub Pages (<https://soldierdonkey.github.io/causality/>).
 - app-shell: the app opens as a full-window canvas, sharp on high-DPI screens.

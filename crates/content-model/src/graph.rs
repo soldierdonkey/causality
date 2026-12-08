@@ -109,3 +109,17 @@ pub enum Strength {
     Moderate,
     Strong,
 }
+
+/// `index.json` in the bundle folder: every bundled graph, for the landing page.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GraphIndex {
+    pub graphs: Vec<GraphIndexEntry>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GraphIndexEntry {
+    pub id: String,
+    pub title: String,
+    /// True for test graphs (`_`-prefixed), shown only with `?debug`.
+    pub hidden: bool,
+}

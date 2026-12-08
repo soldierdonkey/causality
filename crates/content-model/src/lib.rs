@@ -16,7 +16,9 @@ pub mod wikilink;
 
 pub use date::{HistDate, Precision};
 pub use diagnostic::{Diagnostic, Level};
-pub use graph::{BUNDLE_VERSION, Edge, Graph, Kind, NEUTRAL_GREY, Node, Overview, Position, Relation, Strength};
+pub use graph::{
+    BUNDLE_VERSION, Edge, Graph, GraphIndex, GraphIndexEntry, Kind, NEUTRAL_GREY, Node, Overview, Position, Relation, Strength,
+};
 
 /// Whether a graph id names a test graph: folders whose names start with `_`
 /// are hidden from the landing page unless `?debug` is set (docs/data-map.md).

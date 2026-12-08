@@ -196,7 +196,7 @@ Essay: context, argument, reading guide, bibliography. Wiki links work here too.
 }
 ```
 
-Image paths in `body_md` are rewritten to `graphs/<graph-id>/images/...`.
+Image paths in `body_md` are rewritten to `graphs/<graph-id>/<path in the graph folder>`, URL-encoded: `graphs/<graph-id>/images/...` for the usual `images/` folder. Only images that a body refers to are copied, to `crates/app/graphs/<graph-id>/` at the same path.
 
 `crates/app/graphs/index.json`: `{ "graphs": [ { "id", "title", "hidden" } ] }`. `hidden` is true for `_`-prefixed graphs.
 

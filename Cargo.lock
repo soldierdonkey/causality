@@ -252,6 +252,8 @@ dependencies = [
  "cg-content-model",
  "cg-layout",
  "clap",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
