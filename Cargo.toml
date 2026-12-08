@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "crates/content-model",
     "crates/layout",
+    "crates/cli",
 ]
 
 [workspace.package]

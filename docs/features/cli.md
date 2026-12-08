@@ -4,8 +4,8 @@ The `cg` binary (`crates/cli/`). It has the commands that authors' CI and develo
 
 ## Files
 
-- `crates/cli/Cargo.toml` (planned): package `cg`.
-- `crates/cli/src/main.rs` (planned): argument parsing (clap).
+- `crates/cli/Cargo.toml`: package `cg`.
+- `crates/cli/src/main.rs`: argument parsing (clap derive). In M0 every subcommand prints `cg <command>: not yet implemented` and exits with 1.
 - `crates/cli/src/check.rs` (planned): `cg check`, with text and GitHub output.
 - `crates/cli/src/bundle.rs` (planned): `cg bundle`.
 - `crates/cli/src/apply_layout.rs` (planned): `cg apply-layout`.
@@ -42,11 +42,13 @@ cg stress [--nodes 200] [--minor-ratio 0.8] [--seed 1] --out content/_stress
 
 ## Tests
 
+- `main.rs`: `Cli::command().debug_assert()` checks that the arguments are well formed.
 - Integration tests run `cg check` and `cg bundle` on small fixture folders and compare their output with golden files.
 - `apply-layout` is tested on a copy of `_feature-test`. Only the position lines may change.
 
 ## Changes
 
+- 2026-12-08: `cg --help` lists `check`, `bundle`, `apply-layout` and `stress` with their arguments; each is a stub ([M0](../todo/general-m0-scaffold.md)).
 - 2026-12-08: Planned. Not yet built ([M1](../todo/content-model-m1-parse-and-validate.md); `apply-layout` in [M3](../todo/layout-m3-timeline-and-drag.md)).
 
 ## Gotchas
