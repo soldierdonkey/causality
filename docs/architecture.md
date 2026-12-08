@@ -16,7 +16,7 @@ All logic is in Rust (a hard requirement, see [decisions](decisions.md)). HTML a
 | Picking | A Rust spatial grid over node rectangles and sampled edge curves | WebGL has no built-in hit-testing |
 | Layout and physics | A custom pure-Rust crate | Deterministic and unit-testable |
 | Markdown | `pulldown-cmark`, plus a wiki-link pass | The standard parser |
-| Front matter | A maintained serde YAML crate (pinned in M1) | Matches Obsidian conventions |
+| Front matter | **saphyr** 0.4 (YAML 1.2), read into a tree with line numbers ([content-model](features/content-model.md#gotchas)) | Matches Obsidian conventions; every diagnostic needs a line |
 | Layout export | The `zip` crate (compiled to WASM) | Builds the "Download layout" file |
 | Build | **Trunk** | The standard Leptos build tool |
 | Hosting | **GitHub Pages** through GitHub Actions | Free, and authors need no setup |
@@ -34,7 +34,7 @@ All logic is in Rust (a hard requirement, see [decisions](decisions.md)). HTML a
 
 | Crate | Package | Targets | Depends on | Doc |
 | --- | --- | --- | --- | --- |
-| `crates/content-model/` | `cg-content-model` | native + wasm | serde, YAML crate | [content-model](features/content-model.md) |
+| `crates/content-model/` | `cg-content-model` | native + wasm | serde, saphyr, indexmap | [content-model](features/content-model.md) |
 | `crates/layout/` | `cg-layout` | native + wasm | `cg-content-model` | [layout](features/layout.md) |
 | `crates/renderer/` | `cg-renderer` | wasm (camera and picking math also native, for tests) | wgpu, glyphon, lyon | [renderer](features/renderer.md) |
 | `crates/cli/` | `cg` | native | `cg-content-model`, `cg-layout` | [cli](features/cli.md) |

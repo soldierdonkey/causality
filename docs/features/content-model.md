@@ -4,25 +4,34 @@ The `cg-content-model` crate. It reads a graph's Markdown files into a validated
 
 ## Files
 
-- `crates/content-model/Cargo.toml`: no web dependencies ([AGENTS.md](../../AGENTS.md#conventions)).
-- `crates/content-model/src/lib.rs`: `is_test_graph()` (M0). Planned for M1: the `Graph`, `Node`, `Edge`, `Overview`, and `Diagnostic` types; `parse_graph()`.
-- `crates/content-model/src/frontmatter.rs` (planned): splits the `---` block and parses YAML into structs. This is the **only** module that uses the YAML crate.
+- `crates/content-model/Cargo.toml`: no web dependencies ([AGENTS.md](../../AGENTS.md#conventions)). Depends on `saphyr` (YAML), `serde`, and `indexmap` (category order).
+- `crates/content-model/src/lib.rs`: `parse_graph()`, `is_test_graph()`, and the public re-exports.
+- `crates/content-model/src/graph.rs`: `Graph`, `Overview`, `Relation`, `Node`, `Kind`, `Position`, `Edge`, `Strength`; `BUNDLE_VERSION`, `NEUTRAL_GREY`. These serialize to the bundle as is.
+- `crates/content-model/src/diagnostic.rs`: `Diagnostic` and `Level`.
+- `crates/content-model/src/frontmatter.rs`: splits the `---` block from the body, and parses the YAML into a small `Value` tree with file lines. This is the **only** module that uses the YAML crate. It also rephrases the YAML parser's messages in plain English.
+- `crates/content-model/src/read.rs`: reads one file's `Value` tree into a raw node or overview, with field-level diagnostics (types, allowed values, unknown fields).
 - `crates/content-model/src/date.rs`: `HistDate`, `Precision`, `DateError`; parsing, `display()`, `midpoint()`, `is_range()`, and the day-number conversions `days_from_civil()` / `civil_from_days()`.
 - `crates/content-model/src/edges.rs` (planned): merges `leads_to` and `caused_by`.
-- `crates/content-model/src/validate.rs` (planned): errors and warnings.
+- `crates/content-model/src/validate.rs`: checks that need the whole graph (duplicate ids, categories, `root`, timeline warnings), then builds the `Graph`.
+- `crates/content-model/src/suggest.rs`: did-you-mean (`closest()`, `did_you_mean()`), `is_kebab()`, `kebab()`.
+- `crates/content-model/src/tests.rs`: `parse_graph` tests, one or more per diagnostic.
 - `crates/content-model/src/wikilink.rs` (planned): extracts `[[id]]` and `[[id|text]]`.
 - `crates/content-model/src/writeback.rs` (planned): targeted edits of `position:`.
 
 ## How it works
 
-`parse_graph(files: &[(path, text)]) -> (Option<Graph>, Vec<Diagnostic>)` works on in-memory files. The CLI reads them from disk, and tests pass them in directly. The app never parses Markdown files; it deserializes the bundle ([data-map](../data-map.md#graph-bundle)).
+`parse_graph(graph_id: &str, files: &[(&str, &str)]) -> (Option<Graph>, Vec<Diagnostic>)` works on in-memory files: `(path, text)` pairs with paths relative to the graph folder (`overview.md`, `nodes/sub/a.md`). The CLI reads them from disk, and tests pass them in directly. The app never parses Markdown files; it deserializes the bundle ([data-map](../data-map.md#graph-bundle)).
 
-1. Split each file into front matter and body. Keep the raw front matter text, which write-back needs.
-2. Parse the front matter. The `id` defaults to the file name.
-3. Resolve each node's `category` to a color through `overview.md`.
-4. Merge edges ([data-map rules](../data-map.md#edges)).
-5. Set `timeline = true` if any node has a date.
-6. Validate, then return the `Graph` if there are no errors.
+1. Sort the files by path. Read `overview.md` and every `.md` under `nodes/`; ignore other paths.
+2. Split each file into front matter and body. Keep the raw front matter text, byte for byte, which write-back needs.
+3. Parse the front matter into a `Value` tree with lines, then into a raw record (`read.rs`). The `id` defaults to the file name without `.md`; subfolders don't count. A file whose header can't be read still becomes a node with that id, so one broken file doesn't also break every edge that points to it.
+4. Drop nodes whose id an earlier file already used (an error).
+5. Resolve each node's color: `color` if given, else its `category`'s color from `overview.md`, else `NEUTRAL_GREY`.
+6. Set `timeline = true` if any node has a date. In timeline mode a dated node's `x` is dropped (with a warning).
+7. Merge edges ([data-map rules](../data-map.md#edges)).
+8. Return the `Graph` if there are no errors, and the diagnostics sorted by file and line.
+
+Text fields are trimmed, and an empty value counts as absent. Words with a fixed set of values (`kind`, `strength`) are matched ignoring case. Colors are stored lowercase.
 
 **`HistDate`:** `{ start: i64, end: i64, precision: Day | Month | Year, approximate: bool }`.
 - `start` and `end` are day numbers since 1970-01-01 on the proleptic Gregorian calendar.
@@ -50,6 +59,16 @@ The `cg-content-model` crate. It reads a graph's Markdown files into a validated
 | warning | `x` given for a dated node in timeline mode | "x is ignored because the date decides where this node sits." |
 | warning | node has no date in a timeline graph | "It will be placed between its causes and effects." |
 | warning | wiki link to an unknown node | Did-you-mean suggestion |
+| error | no header block, or one that never ends | "This file has no header block. It must start with a line of three dashes (`---`)." |
+| error | header isn't `field: value` lines; a field has the wrong shape (text vs. list, `position` without `y`, a non-whole cell, `sources` not a list, an edge item without `target:`) | "`position:` needs a `y:`, the row." |
+| error | unquoted `#` color, read by YAML as a comment | "`color: #b03a2e` is read as a comment, because it starts with `#`. Put the color in double quotes: …" |
+| error | `category` used but `overview.md` defines none | Suggests adding `categories:` or using `color:` |
+| warning | unknown field | "`catgory` isn't a field this app knows, so it is ignored. Did you mean `category`?" |
+| warning | id isn't kebab-case | Suggests the kebab-case file name or `id:` |
+| warning | node has both `category` and `color` | "It is drawn in `color`, but still counts as its category in filters." |
+| warning | graph has no nodes | "This graph has no nodes yet." |
+
+A YAML syntax error is reported on the line the parser stopped at. Common parser messages are rephrased (`plain_yaml_error()` in `frontmatter.rs`): a colon in an unquoted value, a field written twice, tabs, and uneven indentation. Missing-field errors (`title`, `overview.md`) point at line 1.
 
 **Write-back.** `set_position(raw_front_matter, Position) -> String` works as follows:
 - It replaces an existing `position:` entry, whether written inline (`{ y: 4 }`, `[10, 4]`) or as a block over several lines.
@@ -71,12 +90,15 @@ None.
 
 ## Changes
 
+- 2026-12-08: `parse_graph()`: front matter with saphyr, the `Graph` types, ids from file names, category colors, the `timeline` flag, and every field and graph diagnostic except edges and links, with did-you-mean suggestions ([M1](../todo/content-model-m1-parse-and-validate.md)).
 - 2026-12-08: `HistDate`: every date form in data-map, BCE without a year 0, mixed-precision ranges, approximate dates, `display()`, `midpoint()`, and suggestions for unreadable dates ([M1](../todo/content-model-m1-parse-and-validate.md)).
 - 2026-12-08: Empty crate with `is_test_graph()` and one test ([M0](../roadmap.md)).
 - 2026-12-08: Planned. Not yet built ([M1](../todo/content-model-m1-parse-and-validate.md); write-back in [M3](../todo/layout-m3-timeline-and-drag.md)).
 
 ## Gotchas
 
-- The Rust YAML crate ecosystem changes often. Keep the YAML crate inside `frontmatter.rs` so it is easy to replace, and record the chosen crate here when M1 pins it.
+- The Rust YAML crate ecosystem changes often. Keep the YAML crate inside `frontmatter.rs` so it is easy to replace. **Chosen in M1: `saphyr` 0.4** (YAML 1.2, default features off). `serde_yaml` is archived and `serde_yml` deprecated; saphyr's `MarkedYaml` gives a line for every value, which every diagnostic needs, and no serde layer is needed because `read.rs` converts the tree by hand into plain-English errors.
+- YAML 1.2 reads `#` after a space as the start of a comment, so an unquoted `color: #b03a2e` arrives as an empty value. `read.rs` looks at the source line to explain this.
+- YAML 1.2 has no date type: `1919-06-28` is a string and `1933` an integer. Both reach `HistDate::parse` as text.
 - Renaming a node file changes its id and breaks links to it. The linter's did-you-mean suggestion is the safety net.
 - Write-back must never reserialize YAML, because that would drop authors' comments and formatting.

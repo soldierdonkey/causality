@@ -3,8 +3,16 @@
 //! See `docs/features/content-model.md`.
 
 pub mod date;
+mod diagnostic;
+mod frontmatter;
+mod graph;
+mod read;
+pub mod suggest;
+mod validate;
 
 pub use date::{HistDate, Precision};
+pub use diagnostic::{Diagnostic, Level};
+pub use graph::{BUNDLE_VERSION, Edge, Graph, Kind, NEUTRAL_GREY, Node, Overview, Position, Relation, Strength};
 
 /// Whether a graph id names a test graph: folders whose names start with `_`
 /// are hidden from the landing page unless `?debug` is set (docs/data-map.md).
@@ -12,14 +20,34 @@ pub fn is_test_graph(graph_id: &str) -> bool {
     graph_id.starts_with('_')
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn underscore_prefix_marks_test_graphs() {
-        assert!(is_test_graph("_feature-test"));
-        assert!(is_test_graph("_stress"));
-        assert!(!is_test_graph("assignment"));
+/// Parses and validates one graph folder held in memory.
+///
+/// `files` are `(path, text)` pairs, with paths relative to the graph folder
+/// and `/` separators. `overview.md` and every `.md` under `nodes/` are read;
+/// other paths are ignored. Returns the graph if there are no errors, and
+/// every diagnostic, sorted by file and line.
+pub fn parse_graph(graph_id: &str, files: &[(&str, &str)]) -> (Option<Graph>, Vec<Diagnostic>) {
+    let mut files: Vec<(&str, &str)> = files.to_vec();
+    files.sort_by(|a, b| a.0.cmp(b.0));
+    let mut diags = Vec::new();
+    let mut overview = None;
+    let mut nodes = Vec::new();
+    for (path, text) in files {
+        if path == validate::OVERVIEW_PATH {
+            overview = Some(read::read_overview(path, text, &mut diags));
+        } else if path.starts_with("nodes/") && path.ends_with(".md") {
+            nodes.push(read::read_node(path, text, &mut diags));
+        }
     }
+    let graph = validate::build(graph_id, overview, nodes, &mut diags);
+    sort_diagnostics(&mut diags);
+    (graph, diags)
 }
+
+/// Orders diagnostics by file, then line, then errors before warnings.
+fn sort_diagnostics(diags: &mut [Diagnostic]) {
+    diags.sort_by(|a, b| (&a.file, a.line, a.level).cmp(&(&b.file, b.line, b.level)));
+}
+
+#[cfg(test)]
+mod tests;

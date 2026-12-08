@@ -227,11 +227,10 @@ fn suggest(text: &str) -> Option<String> {
         return Some(format!("c. {}", suggest_point(rest.trim())?));
     }
     // Decades: "1920s".
-    if let Some(decade) = t.strip_suffix('s').and_then(|d| parse_number(d, 1..=9_999_999)) {
-        if decade % 10 == 0 {
+    if let Some(decade) = t.strip_suffix('s').and_then(|d| parse_number(d, 1..=9_999_999))
+        && decade % 10 == 0 {
             return Some(format!("{decade}..{}", decade + 9));
         }
-    }
     let point = suggest_point(t)?;
     (point != t).then_some(point)
 }

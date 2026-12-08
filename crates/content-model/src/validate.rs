@@ -1,0 +1,186 @@
+//! Checks that need the whole graph, and assembly of the final `Graph`.
+
+use std::collections::HashMap;
+
+use crate::diagnostic::Diagnostic;
+use crate::graph::{BUNDLE_VERSION, Graph, NEUTRAL_GREY, Node, Overview};
+use crate::read::{RawNode, RawOverview};
+use crate::suggest::{did_you_mean, is_kebab, kebab};
+
+pub(crate) const OVERVIEW_PATH: &str = "overview.md";
+
+/// Builds the graph from its raw files. Returns `None` if any error was reported.
+pub(crate) fn build(
+    graph_id: &str,
+    overview: Option<RawOverview>,
+    raw_nodes: Vec<RawNode>,
+    diags: &mut Vec<Diagnostic>,
+) -> Option<Graph> {
+    let Some(overview) = overview else {
+        diags.push(
+            Diagnostic::error(OVERVIEW_PATH, 1, "This graph has no `overview.md`. Every graph folder needs one.")
+                .with_suggestion(Some("Create `overview.md` next to the `nodes` folder, with at least a `title:`.".into())),
+        );
+        return None;
+    };
+    if raw_nodes.is_empty() {
+        diags.push(
+            Diagnostic::warning(OVERVIEW_PATH, 1, "This graph has no nodes yet.")
+                .with_suggestion(Some("Add `.md` files to the `nodes` folder.".into())),
+        );
+    }
+
+    let nodes = unique_nodes(raw_nodes, diags);
+    let timeline = nodes.iter().any(|n| n.date.is_some());
+    let ids: Vec<&str> = nodes.iter().map(|n| n.id.value.as_str()).collect();
+
+    for n in &nodes {
+        if !is_kebab(&n.id.value) {
+            let fix = kebab(&n.id.value);
+            let how = if n.id.line == 1 { "Rename the file" } else { "Change the `id:`" };
+            diags.push(
+                Diagnostic::warning(
+                    &n.path,
+                    n.id.line,
+                    format!(
+                        "The id `{}` isn't in kebab-case (lowercase words joined by hyphens). It still works, but links to it are harder to type.",
+                        n.id.value
+                    ),
+                )
+                .with_suggestion((!fix.is_empty()).then(|| format!("{how} to `{fix}`."))),
+            );
+        }
+    }
+
+    if let Some(root) = &overview.root
+        && !ids.contains(&root.value.as_str()) {
+            diags.push(
+                Diagnostic::error(
+                    OVERVIEW_PATH,
+                    root.line,
+                    format!("`root: {}` names a node that doesn't exist.", root.value),
+                )
+                .with_suggestion(did_you_mean(&root.value, ids.iter().copied())),
+            );
+        }
+
+    let mut out = Vec::with_capacity(nodes.len());
+    for n in nodes {
+        let color = resolve_color(&n, &overview, diags);
+        let mut position = n.position.as_ref().map(|p| p.value);
+        if timeline {
+            match (&n.date, &n.position) {
+                (Some(_), Some(p)) if p.value.x.is_some() => {
+                    diags.push(Diagnostic::warning(
+                        &n.path,
+                        p.line,
+                        "`x` is ignored because the date decides where this node sits. Only `y` (the row) is used.",
+                    ).with_suggestion(Some(format!("Write `position: {{ y: {} }}`.", p.value.y))));
+                    position = position.map(|p| crate::graph::Position { x: None, ..p });
+                }
+                (None, _) => diags.push(Diagnostic::warning(
+                    &n.path,
+                    1,
+                    "This node has no `date:`, but other nodes in this graph do. It will be placed between its causes and effects.",
+                )),
+                _ => {}
+            }
+        }
+        out.push(Node {
+            id: n.id.value,
+            title: n.title.unwrap_or_default(),
+            kind: n.kind,
+            date: n.date.map(|d| d.value),
+            color,
+            category: n.category.map(|c| c.value),
+            position,
+            sources: n.sources,
+            body_md: n.body.trim().to_string(),
+            source_path: n.path,
+            front_matter_raw: n.front_matter_raw,
+        });
+    }
+
+    if diags.iter().any(Diagnostic::is_error) {
+        return None;
+    }
+    Some(Graph {
+        bundle_version: BUNDLE_VERSION,
+        id: graph_id.to_string(),
+        overview: Overview {
+            title: overview.title.unwrap_or_default(),
+            thesis: overview.thesis,
+            root: overview.root.map(|r| r.value),
+            categories: overview.categories,
+            relation: overview.relation,
+            body_md: overview.body.trim().to_string(),
+        },
+        timeline,
+        nodes: out,
+        edges: Vec::new(),
+    })
+}
+
+/// Drops every node whose id was already used by an earlier file (in path
+/// order), reporting each one.
+fn unique_nodes(raw: Vec<RawNode>, diags: &mut Vec<Diagnostic>) -> Vec<RawNode> {
+    let mut first: HashMap<String, String> = HashMap::new();
+    let mut out = Vec::with_capacity(raw.len());
+    for n in raw {
+        if let Some(other) = first.get(&n.id.value) {
+            diags.push(
+                Diagnostic::error(
+                    &n.path,
+                    n.id.line,
+                    format!("Two nodes are both called `{}`: {other} and {}.", n.id.value, n.path),
+                )
+                .with_suggestion(Some("Rename one of the files, or give one of them a different `id:`.".into())),
+            );
+            continue;
+        }
+        first.insert(n.id.value.clone(), n.path.clone());
+        out.push(n);
+    }
+    out
+}
+
+/// `color` wins, then the category's color, then neutral grey.
+fn resolve_color(n: &RawNode, overview: &RawOverview, diags: &mut Vec<Diagnostic>) -> String {
+    let mut from_category = None;
+    if let Some(cat) = &n.category {
+        match overview.categories.get(&cat.value) {
+            Some(c) => from_category = Some(c.clone()),
+            None if overview.categories.is_empty() => diags.push(
+                Diagnostic::error(
+                    &n.path,
+                    cat.line,
+                    format!("`category: {}` isn't defined, because overview.md defines no categories.", cat.value),
+                )
+                .with_suggestion(Some("Add a `categories:` list to overview.md, or use `color:` instead.".into())),
+            ),
+            None => {
+                let names: Vec<&str> = overview.categories.keys().map(String::as_str).collect();
+                let list = names.iter().map(|n| format!("`{n}`")).collect::<Vec<_>>().join(", ");
+                diags.push(
+                    Diagnostic::error(
+                        &n.path,
+                        cat.line,
+                        format!("`category: {}` isn't defined in overview.md. The categories are: {list}.", cat.value),
+                    )
+                    .with_suggestion(did_you_mean(&cat.value, names)),
+                );
+            }
+        }
+    }
+    if let Some(color) = &n.color {
+        if n.category.is_some() {
+            diags.push(Diagnostic::warning(
+                &n.path,
+                color.line,
+                "This node has both `category` and `color`. It is drawn in `color`, but still counts as its category in filters.",
+            ));
+        }
+        return color.value.clone();
+    }
+    from_category.unwrap_or_else(|| NEUTRAL_GREY.to_string())
+}
