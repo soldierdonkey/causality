@@ -4,10 +4,11 @@ The `cg-renderer` crate. It draws a `Scene` (node boxes, whiskers, edges, titles
 
 ## Files
 
-- `crates/renderer/Cargo.toml` (planned): wgpu (`webgl` feature), glyphon, lyon, glam.
-- `crates/renderer/src/lib.rs` (planned): `Renderer`, `Scene`, the style types, `render()`.
-- `crates/renderer/src/camera.rs` (planned): `Camera { center, scale }`, world↔screen conversion, clamping, `fit()`, `frame()`, fly-to animation.
-- `crates/renderer/src/nodes.rs`, `crates/renderer/src/shaders/nodes.wgsl` (planned): instanced SDF rounded rectangles.
+- `crates/renderer/Cargo.toml`: wgpu 31 (`webgl` and `wgsl` features only), bytemuck; naga as a dev-dependency. glyphon and lyon arrive in M2.
+- `crates/renderer/src/lib.rs`: `Renderer` (`new`, `resize`, `render`), `Scene`, `RendererError`. Style types arrive in M2.
+- `crates/renderer/src/camera.rs`: `Camera { center, scale }` and `world_to_screen` (M0). Planned for M2: screen→world, clamping, `fit()`, `frame()`, fly-to animation.
+- `crates/renderer/src/nodes.rs`, `crates/renderer/src/shaders/nodes.wgsl`: instanced SDF rounded rectangles (`NodeInstance`, `hex()`).
+- `crates/renderer/tests/shaders.rs`: checks that every shader validates and translates to GLSL ES 3.0, as WebGL2 needs.
 - `crates/renderer/src/whiskers.rs` (planned): instanced whisker lines and caps.
 - `crates/renderer/src/edges.rs`, `crates/renderer/src/shaders/edges.wgsl` (planned): Bézier tessellation, dashes, arrowheads.
 - `crates/renderer/src/text.rs` (planned): the `TextRenderer` trait and its glyphon implementation.
@@ -26,7 +27,7 @@ The `cg-renderer` crate. It draws a `Scene` (node boxes, whiskers, edges, titles
 
 Hover labels and tooltips are DOM, positioned by the app using `Camera::world_to_screen` ([app-shell](app-shell.md)).
 
-**Nodes.** Every node is one instance (position, size, fill, border, flags) in a single draw call. The fragment shader computes the rounded rectangle's signed distance, which gives fill, border and anti-aliasing.
+**Nodes.** Every node is one `NodeInstance` (center, size, fill, border, radius, border width; flags in M2) in a single draw call. The vertex shader builds a quad from `vertex_index`, padded by 2 CSS px so the edge isn't clipped. The fragment shader computes the rounded rectangle's signed distance, which gives fill, border and anti-aliasing (`fwidth`, so edges stay one device pixel wide at any zoom and pixel ratio). Output is premultiplied alpha.
 
 | Style | Look |
 | --- | --- |
@@ -60,6 +61,10 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 
 **Picking.** `pick(screen_point) -> Option<Hit::Node(i) | Hit::Edge(i)>`. Node rectangles and sampled edge curves are stored in a spatial grid. An edge is hit if the point is within 7 px of the curve (a 14 px band).
 
+**Setup.** `Renderer::new(target, width, height, pixel_ratio)` takes any `wgpu::SurfaceTarget`; the app passes `SurfaceTarget::Canvas`. It asks for the GL backend only (WebGL2) with `Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits())`, because the default 2048 px texture limit is smaller than a full-window canvas on a high-DPI screen. Sizes passed to `new` and `resize` are physical pixels; the shader works in CSS pixels (physical ÷ `pixel_ratio`).
+
+**Colors.** Colors are sRGB 0–1, as in CSS (`hex(0xb03a2e, 1.0)`). The renderer picks a non-sRGB surface format so colors and blending match the DOM exactly.
+
 **Redraw.** `render()` runs only when the app marks the frame dirty ([app-shell](app-shell.md#how-it-works)). On `webglcontextlost` / `webglcontextrestored`, all GPU resources are rebuilt.
 
 ## Config / tunables
@@ -75,6 +80,8 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 
 ## Tests
 
+- Native unit tests: `Camera::world_to_screen`, the `NodeInstance` stride against its vertex attributes, the `Globals` uniform size (std140), `hex()`.
+- `tests/shaders.rs`: every WGSL shader parses, validates, and translates to GLSL ES 3.0 with naga, so shader errors show up in `cargo test` instead of in the browser.
 - Camera math: world→screen→world round-trips, cursor-anchored zoom, and `fit` / `frame` bounds. These run natively.
 - Picking near curves, at arrowheads, and where nodes overlap edges. Also native.
 - Performance: `content/_stress/` at 60 fps on a typical laptop; record the figure in Changes.
@@ -82,6 +89,7 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 
 ## Changes
 
+- 2026-12-08: wgpu 31 on WebGL2 clears the canvas and draws `Scene.nodes` as instanced SDF rounded rectangles. Checked by hand in headless Chrome (SwiftShader) at 1× and 2× pixel ratio: one sharp box, centered. Release WASM is 1.8 MB before compression. No stress graph yet, so no fps figure ([M0](../todo/general-m0-scaffold.md)).
 - 2026-12-08: Planned. Not yet built ([M2](../todo/renderer-m2-draw-graph.md)).
 
 ## Gotchas

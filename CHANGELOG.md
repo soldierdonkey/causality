@@ -6,6 +6,8 @@ Newest first. One line per change that a reader or author would notice, starting
 
 ### Features:
 
+- renderer: node boxes are drawn as sharp rounded rectangles with WebGL2.
+
 ### Fixes:
 
 ### Removed:

@@ -4,6 +4,7 @@ members = [
     "crates/content-model",
     "crates/layout",
     "crates/cli",
+    "crates/renderer",
 ]
 
 [workspace.package]
@@ -14,6 +15,7 @@ publish = false
 [workspace.dependencies]
 cg-content-model = { path = "crates/content-model" }
 cg-layout = { path = "crates/layout" }
+cg-renderer = { path = "crates/renderer" }
 
 [profile.release]
 # Smaller WASM for the deployed app (see docs/features/renderer.md, Gotchas).

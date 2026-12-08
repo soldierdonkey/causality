@@ -1,0 +1,14 @@
+[package]
+name = "cg-renderer"
+description = "Draws a Scene with wgpu on WebGL2: node boxes, camera, picking"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+bytemuck = { version = "1.25", features = ["derive"] }
+wgpu = { version = "31", default-features = false, features = ["webgl", "wgsl", "std"] }
+
+[dev-dependencies]
+# Validates the WGSL and translates it to GLSL ES 3.0, as WebGL2 will.
+naga = { version = "31", features = ["wgsl-in", "glsl-out"] }
