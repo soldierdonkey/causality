@@ -1,6 +1,7 @@
 //! The `cg` command. See `docs/features/cli.md`.
-//!
-//! M0: argument parsing only. Every subcommand exits with "not yet implemented".
+
+mod check;
+mod load;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -68,7 +69,7 @@ enum Format {
 
 fn main() -> ExitCode {
     let name = match Cli::parse().command {
-        Command::Check { .. } => "check",
+        Command::Check { graphs, format } => return check::run(&graphs, format),
         Command::Bundle { .. } => "bundle",
         Command::ApplyLayout { .. } => "apply-layout",
         Command::Stress { .. } => "stress",

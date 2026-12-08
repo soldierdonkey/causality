@@ -49,6 +49,8 @@ pub(crate) struct RawNode {
     pub title: Option<String>,
     pub kind: Kind,
     pub date: Option<Located<HistDate>>,
+    /// Whether a non-empty `date:` was written, even if it couldn't be read.
+    pub date_written: bool,
     pub category: Option<Located<String>>,
     pub color: Option<Located<String>>,
     pub position: Option<Located<Position>>,
@@ -400,6 +402,7 @@ pub(crate) fn read_node(path: &str, text: &str, diags: &mut Vec<Diagnostic>) -> 
         title: None,
         kind: Kind::Major,
         date: None,
+        date_written: false,
         category: None,
         color: None,
         position: None,
@@ -427,7 +430,10 @@ pub(crate) fn read_node(path: &str, text: &str, diags: &mut Vec<Diagnostic>) -> 
                 }
             }
             "kind" => node.kind = r.choice(e, KINDS).unwrap_or_default(),
-            "date" => node.date = r.date(e),
+            "date" => {
+                node.date_written = e.value.kind != ValueKind::Null;
+                node.date = r.date(e);
+            }
             "category" => node.category = r.text(e).map(|c| at(c, e.key_line)),
             "color" => node.color = r.color("color", &e.value, e.key_line).map(|c| at(c, e.key_line)),
             "position" => node.position = r.position(e),

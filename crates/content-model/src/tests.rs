@@ -121,6 +121,12 @@ fn unparseable_date() {
     only(&diags, Level::Error, "nodes/a.md", 3, "There is no year 0");
     let (_, diags) = parse(&[("nodes/a.md", "---\ntitle: A\ndate: whenever\n---\n")]);
     only(&diags, Level::Error, "nodes/a.md", 3, "Dates look like `1919-06-28`");
+    // In a timeline graph, an unreadable date doesn't also count as a missing one.
+    let (_, diags) = parse(&[
+        ("nodes/a.md", "---\ntitle: A\ndate: whenever\n---\n"),
+        ("nodes/b.md", "---\ntitle: B\ndate: 1919\n---\n"),
+    ]);
+    only(&diags, Level::Error, "nodes/a.md", 3, "isn't a date this app understands");
 }
 
 #[test]
@@ -375,4 +381,15 @@ fn images_must_exist_inside_the_graph() {
     assert!(got[2].1.contains("starts with `/`") && got[2].1.contains("`../images/picture.jpg`"));
     assert_eq!(got[3].0, 8);
     assert!(got[3].1.contains("Put the image in this graph's `images` folder"));
+}
+
+#[test]
+fn markdown_outside_nodes_warns() {
+    let (g, diags) = parse(&[
+        ("nodes/a.md", "---\ntitle: A\n---\n"),
+        ("b.md", "---\ntitle: B\n---\n"),
+        ("README.md", "Notes for the author.\n"),
+    ]);
+    assert!(g.is_some());
+    only(&diags, Level::Warning, "b.md", 1, "isn't in the `nodes` folder");
 }

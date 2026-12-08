@@ -1,0 +1,8 @@
+tests/fixtures/check/broken/nodes/treaty-of-versailles.md:3: error: `date: June 1919` isn't a date this app understands. Try `1919-06`.
+tests/fixtures/check/broken/nodes/treaty-of-versailles.md:4: error: `category: politcal` isn't defined in overview.md. The categories are: `political`. Did you mean `political`?
+tests/fixtures/check/broken/nodes/treaty-of-versailles.md:6: error: `leads_to` points to `weimar-hyperinflaton`, which doesn't exist. Did you mean `weimar-hyperinflation`?
+tests/fixtures/check/broken/nodes/treaty-of-versailles.md:10: error: The image `../images/signing.jpeg` doesn't exist. Did you mean `../images/signing.jpg`?
+tests/fixtures/check/broken/nodes/weimar-hyperinflation.md:4: warning: `tags` isn't a field this app knows, so it is ignored.
+tests/fixtures/check/broken/overview.md:3: error: `root: treaty-of-versailes` names a node that doesn't exist. Did you mean `treaty-of-versailles`?
+tests/fixtures/check/broken: 5 errors, 1 warning
+tests/fixtures/check/clean: no problems

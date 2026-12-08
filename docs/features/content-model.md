@@ -24,7 +24,7 @@ The `cg-content-model` crate. It reads a graph's Markdown files into a validated
 
 `parse_graph(graph_id: &str, files: &[(&str, &str)], assets: &[&str]) -> (Option<Graph>, Vec<Diagnostic>)` works on in-memory files: `(path, text)` pairs with paths relative to the graph folder (`overview.md`, `nodes/sub/a.md`). `assets` lists every other file in the folder, graph-relative, so that image paths can be checked without reading the images. The CLI reads them from disk, and tests pass them in directly. The app never parses Markdown files; it deserializes the bundle ([data-map](../data-map.md#graph-bundle)).
 
-1. Sort the files by path. Read `overview.md` and every `.md` under `nodes/`; ignore other paths.
+1. Sort the files by path. Read `overview.md` and every `.md` under `nodes/`. Any other `.md` (except `README.md`) gets a warning, since it is probably a node uploaded to the wrong folder.
 2. Split each file into front matter and body. Keep the raw front matter text, byte for byte, which write-back needs.
 3. Parse the front matter into a `Value` tree with lines, then into a raw record (`read.rs`). The `id` defaults to the file name without `.md`; subfolders don't count. A file whose header can't be read still becomes a node with that id, so one broken file doesn't also break every edge that points to it.
 4. Drop nodes whose id an earlier file already used (an error).
@@ -62,7 +62,7 @@ Text fields are trimmed, and an empty value counts as absent. Words with a fixed
 | error | `root` doesn't exist; `overview.md` missing | — |
 | warning | merged edge has conflicting labels or strengths | Names both files; says the `leads_to` label wins |
 | warning | `x` given for a dated node in timeline mode | "x is ignored because the date decides where this node sits." |
-| warning | node has no date in a timeline graph | "It will be placed between its causes and effects." |
+| warning | node has no date in a timeline graph (not given when a `date:` was written but couldn't be read) | "It will be placed between its causes and effects." |
 | warning | wiki link to an unknown node | Did-you-mean suggestion |
 | error | no header block, or one that never ends | "This file has no header block. It must start with a line of three dashes (`---`)." |
 | error | header isn't `field: value` lines; a field has the wrong shape (text vs. list, `position` without `y`, a non-whole cell, `sources` not a list, an edge item without `target:`) | "`position:` needs a `y:`, the row." |
@@ -72,6 +72,7 @@ Text fields are trimmed, and an empty value counts as absent. Words with a fixed
 | warning | id isn't kebab-case | Suggests the kebab-case file name or `id:` |
 | warning | node has both `category` and `color` | "It is drawn in `color`, but still counts as its category in filters." |
 | warning | graph has no nodes | "This graph has no nodes yet." |
+| warning | `.md` file outside `nodes/` | "This file isn't in the `nodes` folder, so it isn't part of the graph." |
 | warning | the same list names one target twice | "`leads_to` lists `b` more than once. Only the first one is used." |
 | warning | edge from a node to itself | "`leads_to` points to this node itself, so it is ignored." |
 | error | image file doesn't exist | "The image `../images/b.jpeg` doesn't exist. Did you mean `../images/b.jpg`?" |
@@ -99,6 +100,7 @@ None.
 
 ## Changes
 
+- 2026-12-08: Warn about `.md` files outside `nodes/`; an unreadable `date:` no longer also counts as a missing one ([M1](../todo/content-model-m1-parse-and-validate.md)).
 - 2026-12-08: Wiki links and images: `wikilink::extract()`, `images::extract()`/`resolve()`/`rewrite()`; unknown links warn and missing or misplaced images are errors, both with did-you-mean. `parse_graph()` takes `assets` ([M1](../todo/content-model-m1-parse-and-validate.md)).
 - 2026-12-08: Edge merging: `leads_to` and `caused_by` become one edge, with conflict warnings on the `caused_by` side; unknown targets get a did-you-mean ([M1](../todo/content-model-m1-parse-and-validate.md)).
 - 2026-12-08: `parse_graph()`: front matter with saphyr, the `Graph` types, ids from file names, category colors, the `timeline` flag, and every field and graph diagnostic except edges and links, with did-you-mean suggestions ([M1](../todo/content-model-m1-parse-and-validate.md)).

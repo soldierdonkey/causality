@@ -87,7 +87,7 @@ pub(crate) fn build(
                     ).with_suggestion(Some(format!("Write `position: {{ y: {} }}`.", p.value.y))));
                     position = position.map(|p| crate::graph::Position { x: None, ..p });
                 }
-                (None, _) => diags.push(Diagnostic::warning(
+                (None, _) if !n.date_written => diags.push(Diagnostic::warning(
                     &n.path,
                     1,
                     "This node has no `date:`, but other nodes in this graph do. It will be placed between its causes and effects.",

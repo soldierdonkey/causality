@@ -27,8 +27,9 @@ pub fn is_test_graph(graph_id: &str) -> bool {
 /// Parses and validates one graph folder held in memory.
 ///
 /// `files` are `(path, text)` pairs, with paths relative to the graph folder
-/// and `/` separators. `overview.md` and every `.md` under `nodes/` are read;
-/// other paths are ignored. `assets` lists every other file in the folder
+/// and `/` separators. `overview.md` and every `.md` under `nodes/` are read.
+/// Any other `.md` file gets a warning, since it is probably a node in the
+/// wrong folder; `README.md` files are ignored. `assets` lists every other file in the folder
 /// (graph-relative), so image paths can be checked. Returns the graph if there
 /// are no errors, and every diagnostic, sorted by file and line.
 pub fn parse_graph(graph_id: &str, files: &[(&str, &str)], assets: &[&str]) -> (Option<Graph>, Vec<Diagnostic>) {
@@ -42,6 +43,11 @@ pub fn parse_graph(graph_id: &str, files: &[(&str, &str)], assets: &[&str]) -> (
             overview = Some(read::read_overview(path, text, &mut diags));
         } else if path.starts_with("nodes/") && path.ends_with(".md") {
             nodes.push(read::read_node(path, text, &mut diags));
+        } else if path.ends_with(".md") && !path.rsplit('/').next().unwrap_or(path).eq_ignore_ascii_case("readme.md") {
+            diags.push(
+                Diagnostic::warning(path, 1, "This file isn't in the `nodes` folder, so it isn't part of the graph.")
+                    .with_suggestion(Some("Move it into `nodes/` if it is meant to be a node.".into())),
+            );
         }
     }
     let graph = validate::build(graph_id, overview, nodes, assets, &mut diags);
