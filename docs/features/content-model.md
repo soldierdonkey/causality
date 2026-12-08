@@ -67,7 +67,7 @@ None.
 
 ## Changes
 
-- 2026-12-08: Empty crate with `is_test_graph()` and one test ([M0](../todo/general-m0-scaffold.md)).
+- 2026-12-08: Empty crate with `is_test_graph()` and one test ([M0](../roadmap.md)).
 - 2026-12-08: Planned. Not yet built ([M1](../todo/content-model-m1-parse-and-validate.md); write-back in [M3](../todo/layout-m3-timeline-and-drag.md)).
 
 ## Gotchas

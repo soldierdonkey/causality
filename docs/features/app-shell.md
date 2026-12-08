@@ -75,8 +75,8 @@ The wheel and pinch zoom. The DOM layers (sidebar, overlay) sit above the canvas
 
 ## Changes
 
-- 2026-12-08: Leptos app with a full-window canvas that draws one node box and redraws only on resize. Checked by hand: a release build served under `/causality/` in headless Chrome, at 1× and 2× ([M0](../todo/general-m0-scaffold.md)).
-- 2026-12-08: Planned. Not yet built ([M0](../todo/general-m0-scaffold.md) and [M2](../todo/renderer-m2-draw-graph.md)).
+- 2026-12-08: Leptos app with a full-window canvas that draws one node box and redraws only on resize. Checked by hand: a release build served under `/causality/` in headless Chrome, at 1× and 2× ([M0](../roadmap.md)).
+- 2026-12-08: Planned. Not yet built ([M0](../roadmap.md) and [M2](../todo/renderer-m2-draw-graph.md)).
 
 ## Gotchas
 

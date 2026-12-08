@@ -89,7 +89,7 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 
 ## Changes
 
-- 2026-12-08: wgpu 31 on WebGL2 clears the canvas and draws `Scene.nodes` as instanced SDF rounded rectangles. Checked by hand in headless Chrome (SwiftShader) at 1× and 2× pixel ratio: one sharp box, centered. Release WASM is 1.8 MB before compression. No stress graph yet, so no fps figure ([M0](../todo/general-m0-scaffold.md)).
+- 2026-12-08: wgpu 31 on WebGL2 clears the canvas and draws `Scene.nodes` as instanced SDF rounded rectangles. Checked by hand in headless Chrome (SwiftShader) at 1× and 2× pixel ratio: one sharp box, centered. Release WASM is 1.8 MB before compression. No stress graph yet, so no fps figure ([M0](../roadmap.md)).
 - 2026-12-08: Planned. Not yet built ([M2](../todo/renderer-m2-draw-graph.md)).
 
 ## Gotchas

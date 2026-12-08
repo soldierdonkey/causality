@@ -48,7 +48,7 @@ cg stress [--nodes 200] [--minor-ratio 0.8] [--seed 1] --out content/_stress
 
 ## Changes
 
-- 2026-12-08: `cg --help` lists `check`, `bundle`, `apply-layout` and `stress` with their arguments; each is a stub ([M0](../todo/general-m0-scaffold.md)).
+- 2026-12-08: `cg --help` lists `check`, `bundle`, `apply-layout` and `stress` with their arguments; each is a stub ([M0](../roadmap.md)).
 - 2026-12-08: Planned. Not yet built ([M1](../todo/content-model-m1-parse-and-validate.md); `apply-layout` in [M3](../todo/layout-m3-timeline-and-drag.md)).
 
 ## Gotchas

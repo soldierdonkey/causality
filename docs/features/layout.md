@@ -77,7 +77,7 @@ These are constants in `crates/layout/src/lib.rs`, tuned by feel during M3.
 
 ## Changes
 
-- 2026-12-08: Empty crate with the grid sizes and one test ([M0](../todo/general-m0-scaffold.md)).
+- 2026-12-08: Empty crate with the grid sizes and one test ([M0](../roadmap.md)).
 - 2026-12-08: Planned. Not yet built ([M3](../todo/layout-m3-timeline-and-drag.md)).
 
 ## Gotchas
