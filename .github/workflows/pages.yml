@@ -1,0 +1,75 @@
+# Test → check → bundle → build → deploy to GitHub Pages on every push to main.
+# See docs/features/publishing.md. If any step fails, nothing is deployed.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time; a newer push waits rather than cancelling a deploy mid-way.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  TRUNK_VERSION: "0.22.2"
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust (from rust-toolchain.toml)
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install Trunk
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -sSfL "https://github.com/trunk-rs/trunk/releases/download/v${TRUNK_VERSION}/trunk-x86_64-unknown-linux-gnu.tar.gz" \
+            | tar -xz -C "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Unit tests
+        run: cargo test --workspace
+
+      - name: Generate the stress graph
+        run: echo "Placeholder until M1 - cg stress --out content/_stress"
+
+      - name: Check content
+        run: echo "Placeholder until M1 - cg check --format github content/*"
+
+      - name: Bundle graphs
+        run: echo "Placeholder until M1 - cg bundle content --out crates/app/graphs --include-tests"
+
+      - name: End-to-end tests
+        run: echo "Placeholder until M2 - Playwright against trunk serve"
+
+      - name: Build the app
+        working-directory: crates/app
+        run: trunk build --release --public-url "/${{ github.event.repository.name }}/"
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: crates/app/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

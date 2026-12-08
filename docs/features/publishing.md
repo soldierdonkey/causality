@@ -4,7 +4,7 @@ How a graph gets from Markdown to a public link without the author installing an
 
 ## Files
 
-- `.github/workflows/pages.yml` (planned): test → check → bundle → build → deploy.
+- `.github/workflows/pages.yml`: test → check → bundle → build → deploy. In M0 the stress, check, bundle and e2e steps are `echo` placeholders.
 - `.github/workflows/release.yml` (planned, M8): prebuilt app and `cg` releases.
 - `content/assignment/`: the assignment graph (placeholder until the topic is known; see [testing](testing.md)).
 - `content/README.md`: what each graph folder is.
@@ -12,14 +12,14 @@ How a graph gets from Markdown to a public link without the author installing an
 ## How it works
 
 **`pages.yml`** runs on a push to `main`:
-1. Check out the repo. Install stable Rust with `wasm32-unknown-unknown` and Trunk (both cached).
+1. Check out the repo. `rustup toolchain install` reads `rust-toolchain.toml` (stable + `wasm32-unknown-unknown`); `Swatinem/rust-cache` caches the build. Trunk is the prebuilt release binary, pinned by `TRUNK_VERSION`.
 2. `cargo test --workspace`.
 3. `cg stress --out content/_stress`.
 4. `cg check --format github content/*`. Problems appear as annotations on the files and as a plain-English table on the run page ([cli](cli.md)).
 5. `cg bundle content --out crates/app/graphs --include-tests` (test graphs are bundled, but hidden).
 6. Run the e2e suite against `trunk serve` ([testing](testing.md)).
-7. `trunk build --release --public-url /<repo-name>/` in `crates/app/`.
-8. `actions/upload-pages-artifact` with `crates/app/dist`, then `actions/deploy-pages`.
+7. `trunk build --release --public-url /<repo-name>/` in `crates/app/` (the repo name comes from `github.event.repository.name`).
+8. `actions/configure-pages`, `actions/upload-pages-artifact` with `crates/app/dist`, then `actions/deploy-pages` in a separate `deploy` job (environment `github-pages`).
 
 If any step fails, nothing is deployed, and the last good version stays online.
 
@@ -35,6 +35,7 @@ If any step fails, nothing is deployed, and the last good version stays online.
 | Key | File | Default | Effect |
 | --- | --- | --- | --- |
 | `--public-url` | `pages.yml` | `/<repo-name>/` | Base path of the GitHub Pages project site |
+| `TRUNK_VERSION` | `pages.yml` | `0.22.2` | Trunk release used in CI; keep it close to the one developers use |
 | Pages source | repo Settings → Pages | "GitHub Actions" | Must be set once, by hand, in the GitHub UI |
 
 ## Tests
@@ -43,6 +44,7 @@ If any step fails, nothing is deployed, and the last good version stays online.
 
 ## Changes
 
+- 2026-12-08: `pages.yml` runs unit tests, builds with Trunk and deploys to Pages; the steps for `cg stress`, `cg check`, `cg bundle` and e2e are placeholders until M1 and M2 ([M0](../todo/general-m0-scaffold.md)).
 - 2026-12-08: Planned. Not yet built ([M0](../todo/general-m0-scaffold.md); template repo in [M8](../todo/publishing-m8-author-template.md)).
 
 ## Gotchas
@@ -50,4 +52,4 @@ If any step fails, nothing is deployed, and the last good version stays online.
 - **Pushing to `main` publishes.** Agents don't push unless asked ([AGENTS.md](../../AGENTS.md#conventions)).
 - GitHub Pages project sites live under `/<repo-name>/`, so the build needs `--public-url`, and every asset path must be relative.
 - Routing uses the URL hash, so deep links never hit GitHub Pages' 404 page.
-- A GitHub repository and remote don't exist yet. Creating them is a step in [M0](../todo/general-m0-scaffold.md), for the user to do or approve.
+- The repository is `soldierdonkey/causality` (remote `origin`). Pages must use the source "GitHub Actions" (Settings → Pages), or `deploy-pages` fails.

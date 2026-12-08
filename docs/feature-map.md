@@ -45,7 +45,7 @@ Paths are repo-relative. **(planned)** marks paths that don't exist yet. Remove 
 
 | Feature | Path | What it does |
 | --- | --- | --- |
-| publishing | `.github/workflows/pages.yml` (planned) | Test → check → bundle → build → deploy to GitHub Pages |
+| publishing | `.github/workflows/pages.yml` | Test → check → bundle → build → deploy to GitHub Pages |
 | publishing | `.github/workflows/release.yml` (planned, M8) | Prebuilt app and `cg` releases for the author template |
 | agent-commands | `AGENTS.md`, `CLAUDE.md`, `.claude/commands/resolve.md` | Contributor rules and the `/resolve` slash command |
 | (repo-wide) | `README.md`, `CHANGELOG.md`, `.gitignore` | Project overview, changes, ignore rules |
