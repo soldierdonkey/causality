@@ -100,13 +100,13 @@ None.
 
 ## Changes
 
-- 2026-12-08: Warn about `.md` files outside `nodes/`; an unreadable `date:` no longer also counts as a missing one ([M1](../todo/content-model-m1-parse-and-validate.md)).
-- 2026-12-08: Wiki links and images: `wikilink::extract()`, `images::extract()`/`resolve()`/`rewrite()`; unknown links warn and missing or misplaced images are errors, both with did-you-mean. `parse_graph()` takes `assets` ([M1](../todo/content-model-m1-parse-and-validate.md)).
-- 2026-12-08: Edge merging: `leads_to` and `caused_by` become one edge, with conflict warnings on the `caused_by` side; unknown targets get a did-you-mean ([M1](../todo/content-model-m1-parse-and-validate.md)).
-- 2026-12-08: `parse_graph()`: front matter with saphyr, the `Graph` types, ids from file names, category colors, the `timeline` flag, and every field and graph diagnostic except edges and links, with did-you-mean suggestions ([M1](../todo/content-model-m1-parse-and-validate.md)).
-- 2026-12-08: `HistDate`: every date form in data-map, BCE without a year 0, mixed-precision ranges, approximate dates, `display()`, `midpoint()`, and suggestions for unreadable dates ([M1](../todo/content-model-m1-parse-and-validate.md)).
+- 2026-12-08: Warn about `.md` files outside `nodes/`; an unreadable `date:` no longer also counts as a missing one ([M1](../roadmap.md)).
+- 2026-12-08: Wiki links and images: `wikilink::extract()`, `images::extract()`/`resolve()`/`rewrite()`; unknown links warn and missing or misplaced images are errors, both with did-you-mean. `parse_graph()` takes `assets` ([M1](../roadmap.md)).
+- 2026-12-08: Edge merging: `leads_to` and `caused_by` become one edge, with conflict warnings on the `caused_by` side; unknown targets get a did-you-mean ([M1](../roadmap.md)).
+- 2026-12-08: `parse_graph()`: front matter with saphyr, the `Graph` types, ids from file names, category colors, the `timeline` flag, and every field and graph diagnostic except edges and links, with did-you-mean suggestions ([M1](../roadmap.md)).
+- 2026-12-08: `HistDate`: every date form in data-map, BCE without a year 0, mixed-precision ranges, approximate dates, `display()`, `midpoint()`, and suggestions for unreadable dates ([M1](../roadmap.md)).
 - 2026-12-08: Empty crate with `is_test_graph()` and one test ([M0](../roadmap.md)).
-- 2026-12-08: Planned. Not yet built ([M1](../todo/content-model-m1-parse-and-validate.md); write-back in [M3](../todo/layout-m3-timeline-and-drag.md)).
+- 2026-12-08: Planned. Not yet built ([M1](../roadmap.md); write-back in [M3](../todo/layout-m3-timeline-and-drag.md)).
 
 ## Gotchas
 

@@ -45,7 +45,7 @@ If any step fails, nothing is deployed, and the last good version stays online.
 
 ## Changes
 
-- 2026-12-08: The stress, check and bundle steps run `cg` for real; `content/assignment/` gets a placeholder `overview.md` so that the check passes ([M1](../todo/content-model-m1-parse-and-validate.md)).
+- 2026-12-08: The stress, check and bundle steps run `cg` for real; `content/assignment/` gets a placeholder `overview.md` so that the check passes ([M1](../roadmap.md)).
 - 2026-12-08: `pages.yml` runs unit tests, builds with Trunk and deploys to Pages; the steps for `cg stress`, `cg check`, `cg bundle` and e2e are placeholders until M1 and M2. The first run (push of M0) deployed in about 3 minutes, and the live page draws the box ([M0](../roadmap.md)).
 - 2026-12-08: Planned. Not yet built ([M0](../roadmap.md); template repo in [M8](../todo/publishing-m8-author-template.md)).
 

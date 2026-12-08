@@ -67,11 +67,11 @@ cg stress [--nodes 200] [--minor-ratio 0.8] [--seed 1] --out content/_stress
 
 ## Changes
 
-- 2026-12-08: `cg stress`: seeded dated graph with ranges, approximate dates, categories, missing positions and both edge directions ([M1](../todo/content-model-m1-parse-and-validate.md)).
-- 2026-12-08: `cg bundle`: graph JSON, referenced images copied and rewritten, `index.json`, `--include-tests` ([M1](../todo/content-model-m1-parse-and-validate.md)).
-- 2026-12-08: `cg check` with text and GitHub output, and a step summary written for authors ([M1](../todo/content-model-m1-parse-and-validate.md)).
+- 2026-12-08: `cg stress`: seeded dated graph with ranges, approximate dates, categories, missing positions and both edge directions ([M1](../roadmap.md)).
+- 2026-12-08: `cg bundle`: graph JSON, referenced images copied and rewritten, `index.json`, `--include-tests` ([M1](../roadmap.md)).
+- 2026-12-08: `cg check` with text and GitHub output, and a step summary written for authors ([M1](../roadmap.md)).
 - 2026-12-08: `cg --help` lists `check`, `bundle`, `apply-layout` and `stress` with their arguments; each is a stub ([M0](../roadmap.md)).
-- 2026-12-08: Planned. Not yet built ([M1](../todo/content-model-m1-parse-and-validate.md); `apply-layout` in [M3](../todo/layout-m3-timeline-and-drag.md)).
+- 2026-12-08: Planned. Not yet built ([M1](../roadmap.md); `apply-layout` in [M3](../todo/layout-m3-timeline-and-drag.md)).
 
 ## Gotchas
 

@@ -8,7 +8,7 @@ A Rust + WebAssembly web app that turns a folder of Markdown files into an inter
 
 It is for students making graded history projects, the professors who grade them, and teachers who assign a graph as homework. Who it's for and why: [docs/vision.md](docs/vision.md). Changes: [CHANGELOG.md](CHANGELOG.md).
 
-**Status: M0 (scaffold).** The workspace builds, the app draws one rounded rectangle with WebGL2, and every push to `main` deploys it to <https://soldierdonkey.github.io/causality/>. Reading graphs starts in [M1](docs/todo/content-model-m1-parse-and-validate.md). Work is tracked in [docs/roadmap.md](docs/roadmap.md).
+**Status: M1 (content format).** The workspace builds, and every push to `main` deploys the app to <https://soldierdonkey.github.io/causality/>, which still draws one rounded rectangle with WebGL2. `cg` reads, checks and bundles graphs, and CI stops a graph with errors from deploying. Drawing the graph starts in [M2](docs/todo/renderer-m2-draw-graph.md). Work is tracked in [docs/roadmap.md](docs/roadmap.md).
 
 ## Repository layout
 
@@ -50,11 +50,11 @@ cargo run -p cg -- --help  # the cg command
 cd crates/app && trunk serve   # dev server on http://localhost:8080
 ```
 
-These `cg` commands are stubs until [M1](docs/todo/content-model-m1-parse-and-validate.md):
+The content commands, in the order CI runs them ([cli](docs/features/cli.md)); `apply-layout` comes in [M3](docs/todo/layout-m3-timeline-and-drag.md):
 
 ```sh
-cargo run -p cg -- check content/assignment             # lint one graph
 cargo run -p cg -- stress --out content/_stress         # generate the 200-node stress graph
+cargo run -p cg -- check content/*                      # lint every graph (--format github in CI)
 cargo run -p cg -- bundle content --out crates/app/graphs --include-tests
 ```
 
