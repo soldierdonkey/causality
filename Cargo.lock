@@ -265,6 +265,9 @@ dependencies = [
 [[package]]
 name = "cg-content-model"
 version = "0.1.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "cg-layout"

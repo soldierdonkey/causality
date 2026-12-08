@@ -110,6 +110,8 @@ Merging rules:
 | `c. 1890`, `c. 1890..1900` | approximate |
 | `44 BCE`, `-44`, `-44-03-15` | BCE. A negative year means BCE, with **no year 0** ([decisions](decisions.md)). |
 
+Also accepted: `ca.` and `circa` for `c.`; `BC` and `B.C.` for `BCE`; `CE` and `AD` after a year (they change nothing); spaces around `..`; months and days without a leading zero (`1919-6-8`). A YAML number (`date: 1933`, `date: -44`) is read like the same text.
+
 Each date parses to a `HistDate` (`{ start, end, precision, approximate }`) as described in [content-model](features/content-model.md).
 - The overlay shows dates in readable form ("c. 1890", "Aug 1942 – Feb 1943").
 - On the canvas, a ranged node is centered on its range's midpoint and draws a whisker from start to end ([layout](features/layout.md)).

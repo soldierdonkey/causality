@@ -4,14 +4,14 @@ Parse and validate the whole content format. Ship `cg check`, `cg bundle` and `c
 
 - **Feature:** `content-model` ([doc](../features/content-model.md)); also [cli](../features/cli.md), [testing](../features/testing.md)
 - **Added:** 2026-12-08
-- **Progress:** 0/12 (keep in sync with the row in [../TODO.md](../TODO.md))
+- **Progress:** 1/12 (keep in sync with the row in [../TODO.md](../TODO.md))
 - **Done when:** the unit tests pass; `_feature-test` and `_feature-test-undated` bundle; every diagnostic gives a plain-English message with file and line.
 
 ## Steps
 
 - [ ] Choose and pin the YAML crate (record it in the content-model doc); `frontmatter.rs` splits and parses
 - [ ] Node and overview types for every field in [data-map](../data-map.md); `id` defaults to the file name
-- [ ] `HistDate`: every form, including BCE (no year 0), ranges, approximate dates; `display()` and `midpoint()`
+- [x] `HistDate`: every form, including BCE (no year 0), ranges, approximate dates; `display()` and `midpoint()`
 - [ ] Merge `leads_to` and `caused_by`, with conflict warnings
 - [ ] Category → color resolution; `timeline` flag
 - [ ] Every diagnostic in the [content-model table](../features/content-model.md#how-it-works), with did-you-mean suggestions
