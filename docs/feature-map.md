@@ -33,7 +33,7 @@ Paths are repo-relative. **(planned)** marks paths that don't exist yet. Remove 
 
 | Feature | Path | What it does |
 | --- | --- | --- |
-| testing | `content/_feature-test/` | Graph that uses every feature (stub: folders only) |
+| testing | `content/_feature-test/` | Graph that uses every feature (stub: overview and two nodes) |
 | testing | `content/_feature-test-undated/` | Free-mode test graph (stub) |
 | testing | `content/_stress/` (generated, not tracked) | 200-node performance graph from `cg stress` |
 | testing | `e2e/` (stub) | Playwright suite and its config |

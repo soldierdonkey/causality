@@ -4,7 +4,7 @@ The test graphs and the end-to-end suite. Unit tests live with each crate and ar
 
 ## Files
 
-- `content/_feature-test/` (stub): uses every feature.
+- `content/_feature-test/` (stub): uses every feature. Holds `overview.md` and two nodes (`first-event`, `second-event`) until M1 fills it in.
 - `content/_feature-test-undated/` (stub): free mode.
 - `content/_stress/` (generated, not tracked): from `cg stress`.
 - `content/assignment/` (stub): the assignment graph, owned by [publishing](publishing.md).
@@ -62,6 +62,7 @@ This doc describes the tests.
 
 ## Changes
 
+- 2026-12-08: `_feature-test` stub: an overview with a thesis, root, categories and a wiki link; a dated major node with a position, a strong edge and a source; a minor node with a year date and no body ([M0](../todo/general-m0-scaffold.md)).
 - 2026-12-08: Planned. Folders are stubs. Content in [M1](../todo/content-model-m1-parse-and-validate.md), e2e harness in [M2](../todo/renderer-m2-draw-graph.md).
 
 ## Gotchas

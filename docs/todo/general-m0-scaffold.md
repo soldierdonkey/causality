@@ -4,7 +4,7 @@ Set up the workspace, an app that draws one rectangle, and deployment to GitHub 
 
 - **Feature:** `general` (touches [app-shell](../features/app-shell.md), [renderer](../features/renderer.md), [cli](../features/cli.md), [publishing](../features/publishing.md), [testing](../features/testing.md))
 - **Added:** 2026-12-08
-- **Progress:** 6/10 (keep in sync with the row in [../TODO.md](../TODO.md))
+- **Progress:** 7/10 (keep in sync with the row in [../TODO.md](../TODO.md))
 - **Done when:** pushing to `main` deploys a page that draws a rounded rectangle.
 
 ## Steps
@@ -15,7 +15,7 @@ Set up the workspace, an app that draws one rectangle, and deployment to GitHub 
 - [x] `cg` binary: `--help` lists `check`, `bundle`, `apply-layout`, `stress` (stubs that exit with "not yet implemented")
 - [x] `crates/app`: Trunk `index.html`, Leptos client-side mount, full-window canvas
 - [x] `crates/renderer`: wgpu on WebGL2 clears the canvas and draws one SDF rounded rectangle
-- [ ] `content/_feature-test/` stub: `overview.md` + two nodes (format from [data-map](../data-map.md))
+- [x] `content/_feature-test/` stub: `overview.md` + two nodes (format from [data-map](../data-map.md))
 - [ ] `.github/workflows/pages.yml`: test → build → deploy, with `--public-url`; steps for `check`, `bundle` and e2e are placeholders for now
 - [ ] Create the GitHub repo, add the remote, set Pages source to "GitHub Actions", push (**user does or approves**: this publishes)
 - [ ] Update the feature docs (Files, Changes), the feature map (drop "(planned)"), and the README getting-started section
