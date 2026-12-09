@@ -4,7 +4,7 @@ Draw the graph with WebGL: nodes with titles, whiskers, curved arrows, camera, p
 
 - **Feature:** `renderer` ([doc](../features/renderer.md)); also [app-shell](../features/app-shell.md), [testing](../features/testing.md)
 - **Added:** 2026-12-08
-- **Progress:** 8/12 (keep in sync with the row in [../TODO.md](../TODO.md))
+- **Progress:** 9/12 (keep in sync with the row in [../TODO.md](../TODO.md))
 - **Done when:** `_feature-test` and `_stress` (200 nodes) render readably at 60 fps on a typical laptop, and the first e2e test passes.
 
 ## Decisions
@@ -36,7 +36,7 @@ Settled on 2026-12-08. Change them here if the plan changes.
 - [x] Edges: hand-rolled quadratic Bézier strips (arc length per vertex), arrowheads, strength styles including dashes, trimming at the box border
 - [x] Picking (nodes and edges); native tests
 - [x] Hover highlighting (1-hop neighbours) and dimming; DOM tooltips (node title only when truncated or a pill; ~300 ms delay)
-- [ ] Level of detail: minor nodes become pills, faded by zoom across a band
+- [x] Level of detail: minor nodes become pills, faded by zoom across a band
 - [ ] Time ruler and gridlines
 - [ ] Redraw only when needed; handle WebGL context loss (rebuild the text atlas too); `?debug` fps readout
 - [ ] e2e harness: Playwright in `e2e/` (Chromium + SwiftShader, static server over `dist-e2e/`, npm `e2e` script), the `test-hooks` feature, first test (graph loads, node count matches); git-ignore `crates/app/dist-e2e/`; turn on the e2e step in `pages.yml`; update docs (testing still says `trunk serve`; renderer, app-shell and feature-map still name glyphon, lyon and `crates/renderer/fonts/`)

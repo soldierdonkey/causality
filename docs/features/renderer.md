@@ -16,7 +16,7 @@ The `cg-renderer` crate. It draws a `Scene` (node boxes, whiskers, edges, titles
 - `crates/renderer/src/shaders/common.wgsl`: `Globals` and helpers, prepended to every shader by `Pipelines::build`.
 - `crates/renderer/src/shaders/text.wgsl`: glyph quads sampling the atlas.
 - `crates/renderer/src/pick.rs`: `Picker` (a uniform spatial grid over node rectangles and edge-path segments), `Hit`, `EDGE_HIT_PX`.
-- `crates/renderer/src/lod.rs` (planned): zoom thresholds.
+- `crates/renderer/src/lod.rs`: `LOD_MINOR_SCALE`, `LOD_BAND`, `pill_amount(scale)`, `is_pill(scale)`.
 
 ## How it works
 
@@ -67,7 +67,10 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 - `strength` sets the style: weak is 1.25 px and dashed (6 px on, 4 off, from the arc length × scale in the shader), moderate 1.75 px, strong 3 px, with matching arrowheads.
 - Edges are a neutral dark grey. Lit edges (hover) are darker and 1.4× wider; dimmed ones fade to `DIM_OPACITY`; an edge is greyed when it or either end is greyed.
 
-**Level of detail.** Below a zoom threshold, minor nodes fade to plain colored pills without titles, and their edges thin out. They never disappear. Major titles are always drawn.
+**Level of detail.** Zoomed out, minor nodes fade to plain colored pills without titles, and their edges thin out. They never disappear. Major titles are always drawn.
+- `lod::pill_amount(scale)` is 0 above `LOD_MINOR_SCALE + LOD_BAND` (0.48), 1 below `LOD_MINOR_SCALE - LOD_BAND` (0.32), and a smoothstep in between. It depends only on the zoom, so there is no timer and no extra frame: `render` writes it to `Globals.pill` every frame.
+- `nodes.wgsl` mixes a minor node's fill and border toward its category color (`NodeInstance.pill`) and its corner radius toward half its height; `text.wgsl` fades minor titles by the same amount; `edges.wgsl` thins edges touching a minor node toward `LOD_THIN` (0.6) of their width.
+- The first view (no smaller than 0.5×) is always above the band.
 
 **Camera.**
 - `Camera { center, scale }`: `center` is the world point in the middle of the canvas, `scale` is CSS pixels per world unit.
@@ -94,7 +97,7 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 | `EDGE_HIT_PX` | `pick.rs` | 14 | Width of the clickable band around an edge |
 | `EDGE_BEND` | `edges.rs` | 0.15 (max 120 units) | Curve bend, as a fraction of the distance |
 | `LOD_THIN` | `edges.wgsl` | 0.6 | Width of edges touching a minor node once it is a pill |
-| `LOD_MINOR_SCALE` | `lod.rs` | tune | Zoom below which minor nodes become pills |
+| `LOD_MINOR_SCALE` / `LOD_BAND` | `lod.rs` | 0.4 / 0.08 | Zoom at which minor nodes are halfway to pills, and half the fade band |
 | `GREY_OPACITY` | `nodes.rs` | 0.3 | Opacity of greyed items |
 | `DIM_OPACITY` | `nodes.rs` | 0.25 | Opacity of items dimmed by hovering another node |
 | `ROOT_GLOW` / `HOVER_GLOW` | `nodes.rs` | 12 px, 0.35 / 10 px, 0.3 | Glow width and opacity |
@@ -102,6 +105,7 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 ## Tests
 
 - Native unit tests: camera round-trips, panning, cursor-anchored zoom at and beyond the limits, `clamp_to`, `fit`, the `NodeInstance` stride against its vertex attributes, node styles for each kind and state, the `Globals` uniform size (std140), `hex()`.
+- Level of detail (unit): `pill_amount` is 0 above the band, 1 below, ½ at `LOD_MINOR_SCALE`, and never decreases as the scale falls.
 - Edges (unit): trimming at both borders, arc length, reverse edges bending to opposite sides, overlapping boxes giving no edge, strip and arrowhead vertex counts and strength styles.
 - Whiskers (unit): a line and two caps at the node's height, greyed with the node; `Scene::bounds` includes them.
 - Text (unit, with `StubText`): one-line titles and pen positions, wrapping between words, "…" on the second line, a word too long for a line, non-ASCII titles; atlas packing without overlaps, level choice, dropping levels when too tall; mip averaging; glyph quads centered in the box at every level.
@@ -113,6 +117,7 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 
 ## Changes
 
+- 2026-12-08: Level of detail: below about 0.4× minor nodes fade into pills (no title, category fill) and their edges thin, all driven by the zoom in the shaders. Checked by zooming out on `_stress` with Playwright in headless Chromium ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Picking: `Picker` hit-tests nodes and edges (14 px band) through a spatial grid, with native tests ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Edges: quadratic Béziers trimmed at both boxes, hand-rolled strips with arc length (no lyon), arrowheads, and weak (dashed), moderate and strong styles. Checked by eye in headless Chrome at 1× and 2× ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Whiskers: a segment pass draws `|----|` behind ranged nodes in the node's color. Checked by eye on `_stress` in headless Chrome ([M2](../todo/renderer-m2-draw-graph.md)).

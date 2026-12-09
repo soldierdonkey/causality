@@ -238,7 +238,7 @@ fn tooltip_text(s: &CanvasState) -> Option<String> {
     match s.hovered? {
         Hit::Node(i) => {
             let node = &s.scene.nodes[i];
-            let pill = node.kind == NodeKind::Minor && false; // pills arrive with level of detail
+            let pill = node.kind == NodeKind::Minor && cg_renderer::lod::is_pill(s.camera.scale);
             (s.renderer.title_truncated(i) || pill).then(|| node.title.clone())
         }
         Hit::Edge(i) => Some(scene::edge_tooltip(&s.graph, &s.scene.edges[i])),

@@ -3,6 +3,7 @@
 
 mod camera;
 pub mod edges;
+pub mod lod;
 mod nodes;
 mod pick;
 mod scene;
@@ -415,7 +416,7 @@ impl Renderer {
             ],
             center: camera.center,
             scale: camera.scale,
-            pill: 0.0,
+            pill: lod::pill_amount(camera.scale),
             pixel_ratio: self.pixel_ratio,
             text_level: level as f32,
         };
