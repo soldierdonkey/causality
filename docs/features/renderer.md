@@ -31,7 +31,7 @@ Every pipeline shares the `Globals` uniform (viewport, camera, `pill`, pixel rat
 
 Hover lighting is chosen by the app (`Emphasis` on each node and edge) and drawn here; tooltips are DOM, positioned at the pointer by the app ([app-shell](app-shell.md#how-it-works)).
 
-**Scene.** The app builds a `Scene` (background, nodes with center, size, category color, title, kind and root flag) and hands it to `set_scene` when it changes. `set_scene` turns each `SceneNode` into styled instances and uploads them; `render(&camera)` only draws. A later node in `Scene.nodes` is drawn on top.
+**Scene.** The app builds a `Scene` (background, nodes with center, size, category color, title, kind and root flag; sizes are the [layout](layout.md) footprint inset by `NODE_INSET`, 152×48) and hands it to `set_scene` when it changes. `set_scene` turns each `SceneNode` into styled instances and uploads them; `render(&camera)` only draws. A later node in `Scene.nodes` is drawn on top.
 
 **Nodes.** `nodes::style()` turns a `SceneNode`'s kind, `root`, `greyed` and `emphasis` into a `NodeStyle` (fill, border, title color, opacity, border width, glow); titles and whiskers use the same style. Every node is one `NodeInstance` (center, size, fill, border, glow color, pill color, and `shape` = radius, border width, glow width in CSS px, minor flag) in a single draw call. The vertex shader builds a quad from `vertex_index`, padded by 2 CSS px plus the glow so nothing is clipped. The fragment shader computes the rounded rectangle's signed distance, which gives fill, border, glow and anti-aliasing (`fwidth`, so edges stay one device pixel wide at any zoom and pixel ratio). Output is premultiplied alpha.
 

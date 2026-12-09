@@ -13,7 +13,7 @@ Polish after the assignment: accessibility, reduced motion, visual tuning, perfo
 - [ ] Reduced-motion audit of every animation
 - [ ] Visual tuning: edge bend, level-of-detail thresholds, whisker opacity, typography
 - [ ] Performance: profile `_stress`; reduce WASM size (`wasm-opt -Oz`)
-- [ ] Revisit Open Questions R1–R3 in [decisions](../decisions.md) with real content (`/resolve docs/decisions.md`)
+- [ ] Revisit Open Questions R2–R3 in [decisions](../decisions.md) with real content (`/resolve docs/decisions.md`)
 
 ## Files
 

@@ -6,6 +6,7 @@ Newest first. One line per change that a reader or author would notice, starting
 
 ### Features:
 
+- renderer: event boxes are slightly smaller (152×48), so events stacked on neighbouring rows keep a gap between them.
 - layout: events without a position are placed near their causes and effects, and no two events overlap. `cg check` warns when two written positions collide and says which one will move.
 - layout: the time scale is chosen from the busiest stretch of the timeline, so crowded years get more room.
 - app-shell: dated graphs show a time ruler along the top, with faint lines down the canvas. Its marks go from millennia down to months as you zoom in.

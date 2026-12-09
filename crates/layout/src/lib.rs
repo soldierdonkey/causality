@@ -22,8 +22,29 @@ pub const TOTAL_WIDTH_MAX: f64 = 400.0;
 /// causes, for nodes whose x isn't given by a date or a file.
 pub const DEPTH_SPACING: f32 = 2.0 * NODE_W;
 
+/// The visible box is inset by this much on each side of the footprint that
+/// collides (160×56), so boxes whose footprints touch still show a gap.
+pub const NODE_INSET: f32 = 4.0;
+
+/// The simulation's fixed step, in seconds.
+pub const DT: f32 = 1.0 / 120.0;
+/// The most time one `step` call simulates, in seconds.
+const MAX_FRAME: f32 = 0.1;
+/// Strength of the spring from each body to its anchor (per second²).
+const ANCHOR_K: f32 = 170.0;
+/// Strength of the push between overlapping footprints (per second²).
+const PUSH_K: f32 = 1500.0;
+/// Velocity damping (per second).
+const DAMPING: f32 = 30.0;
+/// The simulation sleeps when the total kinetic energy (½·speed², in world
+/// units per second) falls below this…
+const SLEEP_ENERGY: f32 = 0.5;
+/// …and, with nothing held, every body is this close to its anchor.
+const SNAP_DISTANCE: f32 = 0.1;
+
 mod grid;
 mod place;
+mod sim;
 mod timeline;
 
 pub use grid::{col_of, overlaps, row_of, x_of_col, y_of_row};
@@ -41,21 +62,49 @@ fn timeline_of(graph: &Graph) -> Option<Timeline> {
     graph.timeline.then(|| timeline_for(graph)).flatten()
 }
 
+/// The node the reader is holding.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Held {
+    node: usize,
+    /// From the pointer to the node's center, so the node doesn't jump.
+    offset: [f32; 2],
+}
+
 /// Node positions for one graph.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LayoutState {
     positions: Vec<[f32; 2]>,
+    velocities: Vec<[f32; 2]>,
+    /// Where each node comes to rest. No two overlap.
+    anchors: Vec<[f32; 2]>,
+    /// Whether each node's x comes from its date.
+    x_locked: Vec<bool>,
+    held: Option<Held>,
+    /// Time not yet simulated, less than one step.
+    pending: f32,
+    asleep: bool,
     whiskers: Vec<Whisker>,
     timeline: Option<Timeline>,
 }
 
 impl LayoutState {
-    /// Places every node of `graph` at rest, with no two overlapping.
+    /// Places every node of `graph` at rest, with no two overlapping, and
+    /// starts asleep: nothing moves until the reader drags something.
     pub fn new(graph: &Graph) -> Self {
         let timeline = timeline_of(graph);
-        let positions = place::place(graph, timeline).anchors;
+        let placement = place::place(graph, timeline);
         let whiskers = timeline.map_or_else(Vec::new, |t| whiskers_for(graph, t));
-        LayoutState { positions, whiskers, timeline }
+        LayoutState {
+            positions: placement.anchors.clone(),
+            velocities: vec![[0.0; 2]; graph.nodes.len()],
+            anchors: placement.anchors,
+            x_locked: placement.x_locked,
+            held: None,
+            pending: 0.0,
+            asleep: true,
+            whiskers,
+            timeline,
+        }
     }
 
     /// The center of each node's box, in world units, in `Graph::nodes` order.

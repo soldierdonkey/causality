@@ -2,7 +2,7 @@
 //! place that turns history (kinds, categories, the root) into styles.
 
 use cg_content_model::{Graph, Kind, Strength as GraphStrength};
-use cg_layout::{LayoutState, NODE_H, NODE_W};
+use cg_layout::{LayoutState, NODE_H, NODE_INSET, NODE_W};
 use cg_renderer::{Emphasis, Hit, NodeKind, Scene, SceneEdge, SceneNode, SceneWhisker, Strength, hex};
 
 /// Page background, matching `style.css`.
@@ -16,7 +16,7 @@ pub fn build(graph: &Graph, layout: &LayoutState) -> Scene {
         .zip(layout.positions())
         .map(|(n, &center)| SceneNode {
             center,
-            size: [NODE_W, NODE_H],
+            size: [NODE_W - 2.0 * NODE_INSET, NODE_H - 2.0 * NODE_INSET],
             color: parse_color(&n.color),
             title: n.title.clone(),
             kind: match n.kind {

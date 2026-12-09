@@ -5,11 +5,11 @@ The `cg-layout` crate. It turns a `Graph` into node positions and keeps them mov
 ## Files
 
 - `crates/layout/Cargo.toml`: depends only on `cg-content-model`.
-- `crates/layout/src/lib.rs`: the grid sizes `CELL_W`, `CELL_H`, `NODE_W`, `NODE_H`; the tunables; `authored_overlaps`; `LayoutState` with `new`, `positions`, `whiskers` and `timeline`. Planned for M3: `step`, `drag_start`, `drag_move`, `drag_end`, `is_asleep`.
+- `crates/layout/src/lib.rs`: the grid sizes `CELL_W`, `CELL_H`, `NODE_W`, `NODE_H`; the tunables; `authored_overlaps`; `LayoutState` with `new`, `positions`, `whiskers` and `timeline`. Planned for M3: `drag_start`, `drag_move`, `drag_end`.
 - `crates/layout/src/timeline.rs`: `Timeline` (date ↔ x), `Whisker`, and the automatic scale (`timeline_for`).
 - `crates/layout/src/grid.rs`: `col_of`, `row_of`, `x_of_col`, `y_of_row`, `overlaps`; `nearest_free`.
 - `crates/layout/src/place.rs`: `place` (authored positions, auto-placement and edge depth), `settle`, `Overlap`.
-- `crates/layout/src/sim.rs` (planned): bodies, forces, fixed timestep, sleep.
+- `crates/layout/src/sim.rs`: `step`, `is_asleep`; anchor springs, footprint collisions, damping, fixed timestep, sleep.
 - `crates/layout/src/drag.rs` (planned): pinning, axis locking, and the release rules.
 
 ## How it works
@@ -23,7 +23,7 @@ The `cg-layout` crate. It turns a `Graph` into node positions and keeps them mov
 - Then the width of the whole span is kept between `TOTAL_WIDTH_MIN` (20) and `TOTAL_WIDTH_MAX` (400) node widths. A clamped scale needn't be a 1–2–5 step.
 - The middle of the span is at x = 0.
 - A single-date node is centered on its date. A ranged node is centered on its range's `midpoint()`.
-- `whiskers()` returns each ranged node's start and end x, which the [renderer](renderer.md) draws as `|---[node]---|`. Only the box counts for collisions ([decisions](../decisions.md), Open Question R1).
+- `whiskers()` returns each ranged node's start and end x, which the [renderer](renderer.md) draws as `|---[node]---|`. Only the box counts for collisions ([decisions](../decisions.md)).
 
 **Grid.** One cell is 40×28 world units, and a node is 160×56 (4×2 cells).
 - Anchors snap to cells on both axes in free mode, and on y only in timeline mode, where x stays exactly at the date.
@@ -41,11 +41,17 @@ The `cg-layout` crate. It turns a `Graph` into node positions and keeps them mov
 
 **Edge depth** is the longest chain of causes. Edges that close a cycle are dropped by a depth-first search from nodes with no causes.
 
-**Physics.** Each body has `pos`, `vel`, `anchor` and `pinned`. The simulation steps at a fixed 1/120 s, with an accumulator to keep the step constant:
+**Physics.** Each body has a position, a velocity and an anchor, and one may be held. `step(seconds)` runs fixed steps of `DT` (1/120 s), keeping the remainder for the next call, and simulates at most `MAX_FRAME` (0.1 s) per call, so a hidden tab doesn't cause a burst.
 1. An **anchor spring** pulls each body toward its anchor.
-2. **Rectangle collision** pushes apart any two boxes closer than the gap, using a spatial hash. In timeline mode, dated nodes are pushed **vertically only**.
+2. While a node is held, **footprint collision** pushes apart any two overlapping 160×56 footprints, along the axis where they overlap least, found with a spatial hash. In timeline mode, dated nodes are pushed **vertically only**. Only boxes collide; whiskers may cross ([decisions](../decisions.md)).
 3. **Damping** stops oscillation.
-4. The simulation **sleeps** when total kinetic energy falls below a threshold. `is_asleep()` lets the app stop redrawing.
+4. The simulation **sleeps** when the total kinetic energy falls below `SLEEP_ENERGY` and, with nothing held, every body is within `SNAP_DISTANCE` of its anchor (it then snaps onto it). `is_asleep()` lets the app stop redrawing.
+
+`LayoutState::new` starts asleep with every body on its anchor, so nothing glides when the graph opens.
+
+**Collisions act only while a node is held.** Anchors never overlap, so after a release the springs alone reach a clean rest; bodies may pass over each other on the way. With collisions on, a body could wedge against a neighbour on the way to its anchor (dated nodes move only vertically) and rest overlapping.
+
+**Drawn size.** The renderer is given boxes inset by `NODE_INSET` on each side (152×48), so boxes whose footprints touch still show a gap.
 
 **Dragging:**
 - `drag_start` pins the node.
@@ -66,18 +72,21 @@ These are constants in `crates/layout/src/lib.rs`, tuned by feel during M3.
 
 | Key | Default | Effect |
 | --- | --- | --- |
-| `NODE_SIZE` | 160×56 | Node box in world units |
-| `CELL` | 40×28 | Grid cell |
-| `DT` | 1/120 s | Simulation step |
-| `ANCHOR_K` | tune | Strength of the spring toward the anchor |
-| `COLLISION_GAP` | 8 | Minimum space between boxes |
-| `DAMPING` | tune | Velocity damping |
-| `SLEEP_ENERGY` | tune | Total kinetic energy below which the simulation sleeps |
+| `NODE_W` / `NODE_H` | 160 / 56 | Footprint of a node in world units |
+| `CELL_W` / `CELL_H` | 40 / 28 | Grid cell |
+| `NODE_INSET` | 4 | How far the drawn box is inset from the footprint |
+| `DEPTH_SPACING` | 320 | Horizontal step along a chain of causes, where no date or file gives x |
+| `DT` / `MAX_FRAME` | 1/120 s / 0.1 s | Simulation step, and the most one frame simulates |
+| `ANCHOR_K` | 170 | Strength of the spring toward the anchor |
+| `PUSH_K` | 1500 | Strength of the push between overlapping footprints |
+| `DAMPING` | 30 | Velocity damping |
+| `SLEEP_ENERGY` / `SNAP_DISTANCE` | 0.5 / 0.1 | When the simulation sleeps |
 | `WINDOW_FRACTION` | 0.1 | Size of the window that finds the busiest stretch, as a fraction of the date span |
 | `TOTAL_WIDTH_MIN` / `MAX` | 20 / 400 | Limits on the width of the whole date span, in node widths |
 
 ## Tests
 
+- Simulation (unit): starts at rest; springs bring bodies home; bodies pass each other when nothing is held; a held node pushes others away; dated nodes are pushed only vertically; a long pause isn't a huge step.
 - Grid (unit): cell round trips, touching vs. overlapping, breadth-first order, a locked x kept exactly.
 - Timeline (unit): 1–2–5 steps, the busiest window setting the scale, the clamped total width, spans of one day and of millennia.
 - Placement (unit): dated nodes on their midpoints and in date order, whiskers only for ranges, edge depth with a cycle, free rows nearest first and near neighbors, `{ y }` alone, the later of two overlapping nodes moving, undated nodes between causes and effects.
@@ -89,6 +98,8 @@ These are constants in `crates/layout/src/lib.rs`, tuned by feel during M3.
 - By hand: dragging feels smooth, and neighbors glide rather than jump. Say what was checked ([AGENTS.md](../../AGENTS.md) rule 7).
 
 ## Changes
+
+- 2026-12-08: The simulation (springs, footprint collision while held, damping, sleep). Drawn boxes are inset to 152×48 ([M3](../todo/layout-m3-timeline-and-drag.md)).
 
 - 2026-12-08: Auto-placement and the settle pass replace the temporary placement; overlapping authored positions are moved and reported by `cg check` ([M3](../todo/layout-m3-timeline-and-drag.md)).
 

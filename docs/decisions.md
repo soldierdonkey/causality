@@ -16,6 +16,7 @@ Settled on 2026-12-08. Change them here if the plan changes, and update the feat
 | Time axis | x = time, y = free. The timeline turns off (free mode) when no node has a date. |
 | Time scale | Linear for now. A later `eras` option will be purely additive. |
 | Date ranges | A faint whisker bar behind the node, `\|----[node]----\|`, with caps at the start and end. The node is centered on the range's midpoint. |
+| Whiskers in collisions | Only the box counts; whiskers may cross (settled R1 in M3) |
 | Dragging dated nodes | Locked to their date on x; they can only be dragged vertically |
 | Guided tours | Deferred |
 | Filters | Non-matching items are greyed out, not hidden. Filter state in the URL comes after M6. |
@@ -45,10 +46,6 @@ Settled on 2026-12-08. Change them here if the plan changes, and update the feat
 
 ## Open questions
 
-- **R1. Overlapping whiskers:** two ranged events on the same row can have whiskers that cross, which makes it unclear which bar belongs to which node.
-  - Should whiskers count for collisions, so that ranged events push each other onto separate rows? That is cleaner, but long events such as "WWI 1914–1918" would claim a whole row.
-  - Or should only the box count?
-  *Default: only the box counts; whiskers are faint enough to cross.*
 - **R2. Approximate dates on the canvas:** should "c. 1890" look different from an exact date (for example dotted whisker caps, or a soft edge on the node), or only show "c." in the viewer's date label?
   *Default: label only.*
 - **R3. Placement of ranged nodes:** a ranged node is centered on the **midpoint** of its range. For long events where the start matters most (a war *beginning*), should authors be able to choose `anchor: start` instead?
