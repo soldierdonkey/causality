@@ -6,6 +6,8 @@
     <title>Causal History Graph</title>
     <link data-trunk rel="rust" href="Cargo.toml" data-bin="cg-app" data-wasm-opt="z" />
     <link data-trunk rel="css" href="style.css" />
+    <!-- The bundle from `cg bundle … --out crates/app/graphs`; build fails without it. -->
+    <link data-trunk rel="copy-dir" href="graphs" />
   </head>
   <body></body>
 </html>

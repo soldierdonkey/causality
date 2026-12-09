@@ -6,11 +6,14 @@ version.workspace = true
 publish.workspace = true
 
 [dependencies]
+cg-content-model.workspace = true
 cg-layout.workspace = true
 cg-renderer.workspace = true
 console_error_panic_hook = "0.1"
 leptos = { version = "0.8", features = ["csr"] }
+serde = "1"
+serde_json = "1"
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
-web-sys = { version = "0.3", features = ["Element", "EventTarget", "HtmlCanvasElement", "Window"] }
+web-sys = { version = "0.3", features = ["Element", "EventTarget", "HtmlCanvasElement", "Location", "Response", "Window"] }
 wgpu = { version = "31", default-features = false, features = ["webgl", "wgsl", "std"] }

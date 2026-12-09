@@ -1,37 +1,53 @@
-//! The canvas: sizes it to the window, owns the renderer, and redraws only
-//! when something changed (`request_redraw`). See `docs/features/app-shell.md`.
+//! The canvas: sizes it to the window, owns the renderer and the graph's
+//! layout, and redraws only when something changed (`request_redraw`).
+//! See `docs/features/app-shell.md`.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use cg_renderer::{Camera, NodeInstance, Renderer, Scene, hex};
+use cg_content_model::Graph;
+use cg_layout::LayoutState;
+use cg_renderer::{Camera, Renderer, Scene};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::closure::Closure;
 use web_sys::HtmlCanvasElement;
 
-/// Page background, matching `style.css`.
-const BACKGROUND: u32 = 0xf7f5f0;
+use crate::scene;
 
 struct CanvasState {
     canvas: HtmlCanvasElement,
     renderer: Renderer,
+    #[allow(dead_code)] // read by hover and picking
+    graph: Graph,
+    #[allow(dead_code)] // read by the ruler
+    layout: LayoutState,
+    #[allow(dead_code)] // read by picking
     scene: Scene,
     camera: Camera,
     /// A frame is already scheduled with `requestAnimationFrame`.
     frame_pending: bool,
 }
 
-/// Sets up the renderer on `canvas` and draws the first frame.
-pub async fn start(canvas: HtmlCanvasElement) -> Result<(), String> {
+/// Sets up the renderer on `canvas`, places `graph`, and draws the first frame.
+pub async fn start(canvas: HtmlCanvasElement, graph: Graph) -> Result<(), String> {
     let (width, height, ratio) = fit_to_window(&canvas);
-    let renderer = Renderer::new(surface_target(&canvas)?, width, height, ratio)
+    let mut renderer = Renderer::new(surface_target(&canvas)?, width, height, ratio)
         .await
         .map_err(|e| e.to_string())?;
+    let layout = LayoutState::new(&graph);
+    let scene = scene::build(&graph, &layout);
+    renderer.set_scene(&scene);
+    let camera = Camera {
+        center: scene.bounds().map_or([0.0, 0.0], |b| b.center()),
+        scale: 1.0,
+    };
     let state = Rc::new(RefCell::new(CanvasState {
         canvas,
         renderer,
-        scene: m0_scene(),
-        camera: Camera::default(),
+        graph,
+        layout,
+        scene,
+        camera,
         frame_pending: false,
     }));
 
@@ -65,28 +81,12 @@ fn request_redraw(state: &Rc<RefCell<CanvasState>>) {
     let frame = Closure::once_into_js(move || {
         let mut s = state.borrow_mut();
         s.frame_pending = false;
-        let CanvasState { renderer, scene, camera, .. } = &mut *s;
-        renderer.render(scene, camera);
+        let CanvasState { renderer, camera, .. } = &mut *s;
+        renderer.render(camera);
     });
     window()
         .request_animation_frame(frame.unchecked_ref())
         .expect("requestAnimationFrame");
-}
-
-/// One major-style node box at the world origin, until M2 draws real graphs.
-fn m0_scene() -> Scene {
-    Scene {
-        background: hex(BACKGROUND, 1.0),
-        nodes: vec![NodeInstance {
-            center: [0.0, 0.0],
-            size: [cg_layout::NODE_W, cg_layout::NODE_H],
-            fill: hex(0xb03a2e, 1.0),
-            border: hex(0x7b241c, 1.0),
-            radius: 10.0,
-            border_width: 2.0,
-            _pad: [0.0; 2],
-        }],
-    }
 }
 
 /// Sets the canvas's drawing-buffer size to its CSS size times the device

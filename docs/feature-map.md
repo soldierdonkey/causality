@@ -21,6 +21,7 @@ Paths are repo-relative. **(planned)** marks paths that don't exist yet. Remove 
 | Feature | Path | What it does |
 | --- | --- | --- |
 | app-shell | `crates/app/Cargo.toml`, `index.html`, `style.css`, `src/main.rs`, `src/canvas.rs` | Mount, render loop, canvas sizing, page styles |
+| app-shell | `crates/app/src/load.rs`, `src/scene.rs` | Fetching the bundle and choosing the graph; building the `Scene` |
 | app-shell | `crates/app/src/state.rs`, `src/ruler.rs`, `src/tooltip.rs`, `src/landing.rs` (planned) | App state, time ruler, tooltips, landing page |
 | app-shell | `crates/app/graphs/` (generated, not tracked) | `cg bundle` output; Trunk copies it into `dist/` |
 | viewer | `crates/app/src/overlay.rs`, `crates/app/src/markdown.rs` (planned) | Overlay panel, open and close animation, Markdown rendering, wiki links, images |

@@ -5,7 +5,8 @@ The `cg-renderer` crate. It draws a `Scene` (node boxes, whiskers, edges, titles
 ## Files
 
 - `crates/renderer/Cargo.toml`: wgpu 31 (`webgl` and `wgsl` features only), bytemuck; naga as a dev-dependency. glyphon and lyon arrive in M2.
-- `crates/renderer/src/lib.rs`: `Renderer` (`new`, `resize`, `render`), `Scene`, `RendererError`. Style types arrive in M2.
+- `crates/renderer/src/lib.rs`: `Renderer` (`new`, `resize`, `set_scene`, `render`), `RendererError`.
+- `crates/renderer/src/scene.rs`: `Scene`, `SceneNode`, `NodeKind`, `Rect` (world-space rectangles and `Scene::bounds`).
 - `crates/renderer/src/camera.rs`: `Camera { center, scale }` and `world_to_screen` (M0). Planned for M2: screen→world, clamping, `fit()`, `frame()`, fly-to animation.
 - `crates/renderer/src/nodes.rs`, `crates/renderer/src/shaders/nodes.wgsl`: instanced SDF rounded rectangles (`NodeInstance`, `hex()`).
 - `crates/renderer/tests/shaders.rs`: checks that every shader validates and translates to GLSL ES 3.0, as WebGL2 needs.
@@ -26,6 +27,8 @@ The `cg-renderer` crate. It draws a `Scene` (node boxes, whiskers, edges, titles
 5. Node titles.
 
 Hover labels and tooltips are DOM, positioned by the app using `Camera::world_to_screen` ([app-shell](app-shell.md)).
+
+**Scene.** The app builds a `Scene` (background, nodes with center, size, category color, title, kind and root flag) and hands it to `set_scene` when it changes. `set_scene` turns each `SceneNode` into styled instances and uploads them; `render(&camera)` only draws. A later node in `Scene.nodes` is drawn on top.
 
 **Nodes.** Every node is one `NodeInstance` (center, size, fill, border, radius, border width; flags in M2) in a single draw call. The vertex shader builds a quad from `vertex_index`, padded by 2 CSS px so the edge isn't clipped. The fragment shader computes the rounded rectangle's signed distance, which gives fill, border and anti-aliasing (`fwidth`, so edges stay one device pixel wide at any zoom and pixel ratio). Output is premultiplied alpha.
 

@@ -5,7 +5,7 @@ The `cg-layout` crate. It turns a `Graph` into node positions and keeps them mov
 ## Files
 
 - `crates/layout/Cargo.toml`: depends only on `cg-content-model`.
-- `crates/layout/src/lib.rs`: the grid sizes `CELL_W`, `CELL_H`, `NODE_W`, `NODE_H` (M0). Planned for M3: `LayoutState`, the public API (`new`, `step`, `drag_start`, `drag_move`, `drag_end`, `positions`, `whiskers`, `is_asleep`).
+- `crates/layout/src/lib.rs`: the grid sizes `CELL_W`, `CELL_H`, `NODE_W`, `NODE_H`; `LayoutState` with `new`, `positions`, `whiskers` and `timeline` (a temporary static placement until M3, below); `Timeline` (date ↔ x) and `Whisker`. Planned for M3: `step`, `drag_start`, `drag_move`, `drag_end`, `is_asleep`.
 - `crates/layout/src/timeline.rs` (planned): date → x, and the automatic scale.
 - `crates/layout/src/grid.rs` (planned): converts between cells and world units; nearest-free-cell search.
 - `crates/layout/src/place.rs` (planned): auto-placement of nodes with no position.
@@ -13,6 +13,13 @@ The `cg-layout` crate. It turns a `Graph` into node positions and keeps them mov
 - `crates/layout/src/drag.rs` (planned): pinning, axis locking, and the release rules.
 
 ## How it works
+
+**Temporary placement (M2, until M3).** `LayoutState::new(&graph)` places every node once, with no physics:
+- Dated x: a linear scale that gives the full date span about 200 world units per dated node (`UNITS_PER_NODE`), clamped to 2–2000 units per year, with the middle of the span at x = 0. Each node sits on its date's `midpoint()`.
+- Undated x (both modes): the authored `x` in cells if there is one, else edge depth × 2 node widths. Edge depth is the longest chain of causes; edges that close a cycle are dropped by a depth-first search from nodes with no causes.
+- y: the authored row (`position.y` × `CELL_H`), else the first row from the top, in file order, where the box overlaps nothing placed so far (with an 8-unit gap).
+- A position is the **center** of the box.
+- Authored rows can still overlap, and dense periods squeeze together; M3's collisions fix both.
 
 **Modes.** In timeline mode (`Graph.timeline == true`), x means time. In free mode, both axes are free.
 
@@ -68,6 +75,7 @@ These are constants in `crates/layout/src/lib.rs`, tuned by feel during M3.
 
 ## Tests
 
+- Temporary placement (unit): dated nodes on their midpoints and in date order, whiskers only for ranges, the clamped scale, edge depth with a cycle, first free row.
 - No NaN; the simulation always reaches sleep.
 - No overlaps after settling.
 - Dated nodes keep x at their date (the midpoint, for ranges), even while dragged.
@@ -77,6 +85,7 @@ These are constants in `crates/layout/src/lib.rs`, tuned by feel during M3.
 
 ## Changes
 
+- 2026-12-08: Temporary static placement behind the M3 API: `LayoutState::new`, `positions()`, `whiskers()`, `timeline()` ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Empty crate with the grid sizes and one test ([M0](../roadmap.md)).
 - 2026-12-08: Planned. Not yet built ([M3](../todo/layout-m3-timeline-and-drag.md)).
 

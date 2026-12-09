@@ -5,7 +5,7 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #f7f5f0; /* matches BACKGROUND in src/canvas.rs */
+  background: #f7f5f0; /* matches BACKGROUND in src/scene.rs */
   font-family: system-ui, sans-serif;
 }
 

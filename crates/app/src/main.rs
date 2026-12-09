@@ -1,8 +1,8 @@
 //! The web app. See `docs/features/app-shell.md`.
-//!
-//! M0: mounts a full-window canvas and draws one node box.
 
 mod canvas;
+mod load;
+mod scene;
 
 use leptos::html::Canvas;
 use leptos::prelude::*;
@@ -18,7 +18,11 @@ fn App() -> impl IntoView {
     let error = RwSignal::new(None::<String>);
     canvas_ref.on_load(move |canvas| {
         wasm_bindgen_futures::spawn_local(async move {
-            if let Err(e) = canvas::start(canvas).await {
+            let result = match load::load_graph().await {
+                Ok(graph) => canvas::start(canvas, graph).await,
+                Err(e) => Err(e),
+            };
+            if let Err(e) = result {
                 error.set(Some(e));
             }
         });
@@ -27,7 +31,7 @@ fn App() -> impl IntoView {
     view! {
         <canvas node_ref=canvas_ref class="graph-canvas" aria-hidden="true"></canvas>
         {move || error.get().map(|e| view! {
-            <p class="canvas-error" role="alert">"The graph can't be drawn in this browser: " {e}</p>
+            <p class="canvas-error" role="alert">"The graph can't be shown: " {e}</p>
         })}
     }
 }

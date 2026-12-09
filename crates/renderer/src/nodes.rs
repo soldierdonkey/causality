@@ -3,6 +3,17 @@
 
 use bytemuck::{Pod, Zeroable};
 
+use crate::scene::{NodeKind, SceneNode};
+
+/// Corner radius of a node box, in world units.
+const RADIUS: f32 = 10.0;
+/// Border width, in world units.
+const BORDER: f32 = 2.0;
+/// How much white is mixed into a minor node's fill.
+const MINOR_FILL_WHITE: f32 = 0.85;
+/// How much black is mixed into a major node's border.
+const MAJOR_BORDER_BLACK: f32 = 0.3;
+
 /// One node box. Colors are non-premultiplied sRGB, 0–1, as in CSS.
 /// The field order and sizes must match `NodeInstance::ATTRIBUTES` and the shader.
 #[repr(C)]
@@ -37,6 +48,28 @@ impl NodeInstance {
             attributes: &Self::ATTRIBUTES,
         }
     }
+}
+
+/// The instance for one node, styled by its kind.
+pub(crate) fn instance(node: &SceneNode) -> NodeInstance {
+    let (fill, border) = match node.kind {
+        NodeKind::Major => (node.color, mix(node.color, [0.0, 0.0, 0.0, node.color[3]], MAJOR_BORDER_BLACK)),
+        NodeKind::Minor => (mix(node.color, [1.0, 1.0, 1.0, node.color[3]], MINOR_FILL_WHITE), node.color),
+    };
+    NodeInstance {
+        center: node.center,
+        size: node.size,
+        fill,
+        border,
+        radius: RADIUS,
+        border_width: BORDER,
+        _pad: [0.0; 2],
+    }
+}
+
+/// Linear mix of two colors: `t` = 0 gives `a`, 1 gives `b`.
+pub(crate) fn mix(a: [f32; 4], b: [f32; 4], t: f32) -> [f32; 4] {
+    std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t)
 }
 
 /// Converts `#rrggbb` to sRGB components, with the given alpha.

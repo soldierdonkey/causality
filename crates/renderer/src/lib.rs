@@ -1,24 +1,15 @@
 //! Draws a `Scene` with wgpu on its WebGL2 backend. Knows nothing about
 //! Markdown or history: the app builds the `Scene`. See `docs/features/renderer.md`.
-//!
-//! M0 draws node boxes only. Whiskers, edges, text, picking and the full
-//! camera arrive in M2.
 
 mod camera;
 mod nodes;
+mod scene;
 
 pub use camera::Camera;
 pub use nodes::{NodeInstance, hex};
+pub use scene::{NodeKind, Rect, Scene, SceneNode};
 
 use bytemuck::{Pod, Zeroable};
-
-/// Everything to draw in one frame.
-#[derive(Clone, Debug, Default)]
-pub struct Scene {
-    /// Page background, sRGB 0–1.
-    pub background: [f32; 4],
-    pub nodes: Vec<NodeInstance>,
-}
 
 /// A failure while setting up the GPU. Shown to the reader by the app.
 #[derive(Debug)]
@@ -58,6 +49,8 @@ pub struct Renderer {
     node_pipeline: wgpu::RenderPipeline,
     node_buffer: wgpu::Buffer,
     node_capacity: usize,
+    node_count: usize,
+    background: [f32; 4],
 }
 
 impl Renderer {
@@ -184,6 +177,8 @@ impl Renderer {
             node_pipeline,
             node_buffer,
             node_capacity,
+            node_count: 0,
+            background: [1.0; 4],
         };
         renderer.resize(width, height, pixel_ratio);
         Ok(renderer)
@@ -198,8 +193,24 @@ impl Renderer {
         self.surface.configure(&self.device, &self.config);
     }
 
-    /// Draws one frame. The app calls this only when something changed.
-    pub fn render(&mut self, scene: &Scene, camera: &Camera) {
+    /// Replaces what is drawn. Call it when the scene changes (load, layout,
+    /// hover, filters), not every frame.
+    pub fn set_scene(&mut self, scene: &Scene) {
+        self.background = scene.background;
+        let instances: Vec<NodeInstance> = scene.nodes.iter().map(nodes::instance).collect();
+        if instances.len() > self.node_capacity {
+            self.node_capacity = instances.len().next_power_of_two();
+            self.node_buffer = create_node_buffer(&self.device, self.node_capacity);
+        }
+        if !instances.is_empty() {
+            self.queue.write_buffer(&self.node_buffer, 0, bytemuck::cast_slice(&instances));
+        }
+        self.node_count = instances.len();
+    }
+
+    /// Draws one frame of the last scene set. The app calls this only when
+    /// something changed.
+    pub fn render(&mut self, camera: &Camera) {
         let globals = Globals {
             viewport: [
                 self.config.width as f32 / self.pixel_ratio,
@@ -210,14 +221,6 @@ impl Renderer {
             _pad: [0.0; 3],
         };
         self.queue.write_buffer(&self.globals, 0, bytemuck::bytes_of(&globals));
-
-        if scene.nodes.len() > self.node_capacity {
-            self.node_capacity = scene.nodes.len().next_power_of_two();
-            self.node_buffer = create_node_buffer(&self.device, self.node_capacity);
-        }
-        if !scene.nodes.is_empty() {
-            self.queue.write_buffer(&self.node_buffer, 0, bytemuck::cast_slice(&scene.nodes));
-        }
 
         let frame = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(t) | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
@@ -230,7 +233,7 @@ impl Renderer {
         let view = frame.texture.create_view(&Default::default());
         let mut encoder = self.device.create_command_encoder(&Default::default());
         {
-            let [r, g, b, a] = scene.background.map(f64::from);
+            let [r, g, b, a] = self.background.map(f64::from);
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("frame"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -244,11 +247,11 @@ impl Renderer {
                 })],
                 ..Default::default()
             });
-            if !scene.nodes.is_empty() {
+            if self.node_count > 0 {
                 pass.set_pipeline(&self.node_pipeline);
                 pass.set_bind_group(0, &self.bind_group, &[]);
                 pass.set_vertex_buffer(0, self.node_buffer.slice(..));
-                pass.draw(0..6, 0..scene.nodes.len() as u32);
+                pass.draw(0..6, 0..self.node_count as u32);
             }
         }
         self.queue.submit([encoder.finish()]);
