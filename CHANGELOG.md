@@ -6,6 +6,7 @@ Newest first. One line per change that a reader or author would notice, starting
 
 ### Features:
 
+- publishing: the assignment graph is a placeholder on the causes of the First World War: 51 dated events (20 major, 31 minor) with a thesis, an essay and book sources.
 - navigation: click an arrow on the map and the view flies to show both of its events; the arrow stays highlighted with its label shown until you click elsewhere. Click either event to open it.
 - navigation: with an event open, arrow buttons in the side margins (causes on the left, effects on the right) take you to the connected events, and so do the "Caused by" / "Led to" items and `[[wiki links]]` in the text. The text cross-fades while the view flies to the new event; you can walk the whole graph without closing the event. Closing zooms out from the last event you reached. Hover or focus a button for the full title and the arrow's label.
 - navigation: when `overview.md` names a `root`, the graph opens centered on it.
