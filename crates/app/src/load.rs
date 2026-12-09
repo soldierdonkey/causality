@@ -51,6 +51,17 @@ fn graph_id_from_hash(hash: &str) -> Option<String> {
     (!id.is_empty()).then(|| decode(id))
 }
 
+/// Whether the page was opened with `?debug` (test graphs listed, frame readout shown).
+pub fn debug() -> bool {
+    web_sys::window()
+        .and_then(|w| w.location().search().ok())
+        .is_some_and(|q| has_debug_flag(&q))
+}
+
+fn has_debug_flag(search: &str) -> bool {
+    search.trim_start_matches('?').split('&').any(|kv| kv == "debug" || kv.starts_with("debug="))
+}
+
 fn hash_graph_id() -> Option<String> {
     graph_id_from_hash(&web_sys::window()?.location().hash().ok()?)
 }
@@ -123,6 +134,14 @@ mod tests {
         assert_eq!(graph_id_from_hash("#/"), None);
         assert_eq!(graph_id_from_hash(""), None);
         assert_eq!(graph_id_from_hash("#wwii"), None);
+    }
+
+    #[test]
+    fn debug_flag() {
+        assert!(has_debug_flag("?debug"));
+        assert!(has_debug_flag("?a=1&debug=1"));
+        assert!(!has_debug_flag("?debugger"));
+        assert!(!has_debug_flag(""));
     }
 
     #[test]

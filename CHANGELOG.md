@@ -22,4 +22,5 @@ Newest first. One line per change that a reader or author would notice, starting
 
 ### Fixes:
 
+- app-shell: the graph comes back by itself if the browser resets the graphics card's context, instead of staying blank.
 ### Removed:

@@ -100,3 +100,17 @@ body {
   font-weight: 700;
   color: #1f2328;
 }
+
+/* `?debug` frame readout (src/canvas.rs, FrameStats). */
+.fps {
+  position: fixed;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  padding: 0.2rem 0.45rem;
+  background: rgba(31, 33, 38, 0.85);
+  color: #9fef9f;
+  font: 0.75rem ui-monospace, monospace;
+  border-radius: 3px;
+  pointer-events: none;
+  z-index: 10;
+}

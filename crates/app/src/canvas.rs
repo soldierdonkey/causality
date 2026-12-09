@@ -34,7 +34,8 @@ type Shared = Rc<RefCell<CanvasState>>;
 
 struct CanvasState {
     canvas: HtmlCanvasElement,
-    renderer: Renderer,
+    /// `None` while the WebGL context is lost.
+    renderer: Option<Renderer>,
     graph: Graph,
     layout: LayoutState,
     scene: Scene,
@@ -54,6 +55,50 @@ struct CanvasState {
     pan: Option<(i32, [f32; 2])>,
     /// A frame is already scheduled with `requestAnimationFrame`.
     frame_pending: bool,
+    /// Frame timing for the `?debug` readout.
+    stats: Option<FrameStats>,
+}
+
+/// Frame timing for the `?debug` readout: frames per second while frames
+/// follow each other (panning, zooming), and the time `render` takes.
+struct FrameStats {
+    readout: RwSignal<String>,
+    last_frame: Option<f64>,
+    /// Recent gaps between consecutive frames, and recent render times, in ms.
+    gaps: std::collections::VecDeque<f64>,
+    work: std::collections::VecDeque<f64>,
+    last_shown: f64,
+}
+
+/// Frames further apart than this are separate bursts, not a frame rate.
+const BURST_GAP_MS: f64 = 100.0;
+/// How many frames the readout averages, and how often it updates.
+const STATS_WINDOW: usize = 60;
+const STATS_EVERY_MS: f64 = 250.0;
+
+impl FrameStats {
+    fn record(&mut self, timestamp: f64, work_ms: f64) {
+        if let Some(last) = self.last_frame
+            && timestamp - last < BURST_GAP_MS
+        {
+            push_bounded(&mut self.gaps, timestamp - last);
+        }
+        self.last_frame = Some(timestamp);
+        push_bounded(&mut self.work, work_ms);
+        if timestamp - self.last_shown >= STATS_EVERY_MS {
+            self.last_shown = timestamp;
+            let avg = |q: &std::collections::VecDeque<f64>| q.iter().sum::<f64>() / q.len().max(1) as f64;
+            let fps = if self.gaps.is_empty() { "–".to_string() } else { format!("{:.0}", 1000.0 / avg(&self.gaps)) };
+            self.readout.set(format!("{fps} fps · render {:.1} ms", avg(&self.work)));
+        }
+    }
+}
+
+fn push_bounded(q: &mut std::collections::VecDeque<f64>, v: f64) {
+    if q.len() == STATS_WINDOW {
+        q.pop_front();
+    }
+    q.push_back(v);
 }
 
 impl CanvasState {
@@ -63,23 +108,20 @@ impl CanvasState {
     }
 }
 
-/// The DOM layers the canvas drives: tooltips and the time ruler.
+/// The DOM layers the canvas drives: tooltips, the time ruler, and the
+/// `?debug` frame readout (`None` without `?debug`).
 pub struct Overlays {
     pub tooltip: RwSignal<Option<Tip>>,
     pub ruler: RwSignal<Vec<Tick>>,
+    pub fps: Option<RwSignal<String>>,
 }
 
 /// Sets up the renderer on `canvas`, places `graph`, and draws the first frame.
 pub async fn start(canvas: HtmlCanvasElement, graph: Graph, overlays: Overlays) -> Result<(), String> {
     load_fonts().await;
-    let (width, height, ratio) = fit_to_window(&canvas);
-    let text = cg_renderer::platform_text(FONT_FAMILY);
-    let mut renderer = Renderer::new(surface_target(&canvas)?, width, height, ratio, text)
-        .await
-        .map_err(|e| e.to_string())?;
     let layout = LayoutState::new(&graph);
     let scene = scene::build(&graph, &layout);
-    renderer.set_scene(&scene);
+    let renderer = new_renderer(&canvas, &scene).await?;
     let bounds = scene.bounds().unwrap_or(Rect { min: [0.0, 0.0], max: [0.0, 0.0] });
     let viewport = [canvas.client_width() as f32, canvas.client_height() as f32];
     let root = graph.overview.root.as_deref().and_then(|r| graph.nodes.iter().position(|n| n.id == r));
@@ -87,7 +129,7 @@ pub async fn start(canvas: HtmlCanvasElement, graph: Graph, overlays: Overlays) 
     let picker = Picker::new(&scene);
     let state = Rc::new(RefCell::new(CanvasState {
         canvas: canvas.clone(),
-        renderer,
+        renderer: Some(renderer),
         graph,
         layout,
         scene,
@@ -101,8 +143,16 @@ pub async fn start(canvas: HtmlCanvasElement, graph: Graph, overlays: Overlays) 
         camera,
         pan: None,
         frame_pending: false,
+        stats: overlays.fps.map(|readout| FrameStats {
+            readout,
+            last_frame: None,
+            gaps: Default::default(),
+            work: Default::default(),
+            last_shown: 0.0,
+        }),
     }));
     listen_pointer(&canvas, &state)?;
+    listen_context_loss(&canvas, &state)?;
 
     let on_resize = {
         let state = state.clone();
@@ -110,7 +160,9 @@ pub async fn start(canvas: HtmlCanvasElement, graph: Graph, overlays: Overlays) 
             {
                 let mut s = state.borrow_mut();
                 let (w, h, r) = fit_to_window(&s.canvas);
-                s.renderer.resize(w, h, r);
+                if let Some(renderer) = &mut s.renderer {
+                    renderer.resize(w, h, r);
+                }
             }
             request_redraw(&state);
         })
@@ -122,6 +174,46 @@ pub async fn start(canvas: HtmlCanvasElement, graph: Graph, overlays: Overlays) 
 
     request_redraw(&state);
     Ok(())
+}
+
+/// A renderer on `canvas`, sized to the window, drawing `scene`. Building
+/// it draws the title atlas, so it is also how a lost context is restored.
+async fn new_renderer(canvas: &HtmlCanvasElement, scene: &Scene) -> Result<Renderer, String> {
+    let (width, height, ratio) = fit_to_window(canvas);
+    let text = cg_renderer::platform_text(FONT_FAMILY);
+    let mut renderer =
+        Renderer::new(surface_target(canvas)?, width, height, ratio, text).await.map_err(|e| e.to_string())?;
+    renderer.set_scene(scene);
+    Ok(renderer)
+}
+
+/// The browser can take the WebGL context away (GPU reset, too many
+/// contexts). Drop the renderer when that happens, and build a new one, with
+/// a new glyph atlas, when the context comes back.
+fn listen_context_loss(canvas: &HtmlCanvasElement, state: &Shared) -> Result<(), String> {
+    on(canvas, "webglcontextlost", state, |s, e: web_sys::Event| {
+        e.prevent_default(); // tells the browser we want the context restored
+        s.renderer = None;
+        s.tooltip.set(None);
+        false
+    })?;
+    on_shared(canvas, "webglcontextrestored", state, |state, _: web_sys::Event| {
+        let state = state.clone();
+        wasm_bindgen_futures::spawn_local(async move {
+            let (canvas, scene) = {
+                let s = state.borrow();
+                (s.canvas.clone(), s.scene.clone())
+            };
+            match new_renderer(&canvas, &scene).await {
+                Ok(renderer) => {
+                    state.borrow_mut().renderer = Some(renderer);
+                    request_redraw(&state);
+                }
+                Err(e) => web_sys::console::error_1(&format!("Couldn't restore WebGL: {e}").into()),
+            }
+        });
+        false
+    })
 }
 
 /// Waits until both weights of the title font are loaded, so the glyph atlas
@@ -219,7 +311,9 @@ fn set_hover(state: &Shared, hit: Option<Hit>) -> bool {
     s.tooltip.set(None);
     let CanvasState { scene, renderer, .. } = &mut *s;
     scene::apply_hover(scene, hit);
-    renderer.set_scene(scene);
+    if let Some(renderer) = renderer {
+        renderer.set_scene(scene);
+    }
     let _ = s.canvas.style().set_property("cursor", if hit.is_some() { "pointer" } else { "" });
 
     if hit.is_some() {
@@ -246,7 +340,8 @@ fn tooltip_text(s: &CanvasState) -> Option<String> {
         Hit::Node(i) => {
             let node = &s.scene.nodes[i];
             let pill = node.kind == NodeKind::Minor && cg_renderer::lod::is_pill(s.camera.scale);
-            (s.renderer.title_truncated(i) || pill).then(|| node.title.clone())
+            let truncated = s.renderer.as_ref().is_some_and(|r| r.title_truncated(i));
+            (truncated || pill).then(|| node.title.clone())
         }
         Hit::Edge(i) => Some(scene::edge_tooltip(&s.graph, &s.scene.edges[i])),
     }
@@ -294,9 +389,10 @@ fn request_redraw(state: &Shared) {
         return;
     }
     let state = state.clone();
-    let frame = Closure::once_into_js(move || {
+    let frame = Closure::once_into_js(move |timestamp: f64| {
         let mut s = state.borrow_mut();
         s.frame_pending = false;
+        let started = now();
         let ticks = match s.layout.timeline() {
             Some(t) => ruler::ticks(&t, &s.camera, s.viewport()),
             None => Vec::new(),
@@ -306,7 +402,12 @@ fn request_redraw(state: &Shared) {
             s.ruler.set(ticks);
         }
         let CanvasState { renderer, camera, .. } = &mut *s;
+        let Some(renderer) = renderer else { return };
         renderer.render(camera, &gridlines);
+        let work = now() - started;
+        if let Some(stats) = &mut s.stats {
+            stats.record(timestamp, work);
+        }
     });
     window()
         .request_animation_frame(frame.unchecked_ref())
@@ -322,6 +423,11 @@ fn fit_to_window(canvas: &HtmlCanvasElement) -> (u32, u32, f32) {
     canvas.set_width(width);
     canvas.set_height(height);
     (width, height, ratio as f32)
+}
+
+/// Milliseconds from `performance.now()`.
+fn now() -> f64 {
+    window().performance().map_or(0.0, |p| p.now())
 }
 
 fn window() -> web_sys::Window {

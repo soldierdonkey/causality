@@ -87,7 +87,7 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 
 **Colors.** Colors are sRGB 0–1, as in CSS (`hex(0xb03a2e, 1.0)`). The renderer picks a non-sRGB surface format so colors and blending match the DOM exactly.
 
-**Redraw.** `render()` runs only when the app marks the frame dirty ([app-shell](app-shell.md#how-it-works)). On `webglcontextlost` / `webglcontextrestored`, all GPU resources are rebuilt.
+**Redraw.** `render()` runs only when the app marks the frame dirty ([app-shell](app-shell.md#how-it-works)). On `webglcontextrestored` the app builds a new `Renderer` and calls `set_scene`, which rebuilds every GPU resource, the glyph atlas included.
 
 ## Config / tunables
 

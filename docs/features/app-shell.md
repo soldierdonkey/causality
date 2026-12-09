@@ -39,10 +39,14 @@ struct AppState {
 ```
 
 **Render loop.**
-- M0: `request_redraw()` schedules at most one `requestAnimationFrame`; the first frame and each window resize call it. The steps below arrive with the layout and camera.
+- `request_redraw()` schedules at most one `requestAnimationFrame`. The first frame, a window resize, a pan, a zoom, a hover change and a restored WebGL context call it; nothing else does, so an idle page draws nothing. M3 adds the layout simulation below.
 - `requestAnimationFrame` is driven from Rust.
 - Each frame, it advances the layout simulation (if awake) and any camera animation. It then rebuilds the parts of the `Scene` that changed and calls `render()`.
 - A frame is drawn **only when something changed**: the camera moved, the simulation is awake, hover or filter changed, or an animation is running. When nothing changes, the loop does no work.
+
+**WebGL context loss.** On `webglcontextlost` the canvas calls `preventDefault()` (so the browser restores the context) and drops the renderer; frames are skipped meanwhile. On `webglcontextrestored` it builds a new `Renderer` on the same canvas and sets the scene again, which redraws the glyph atlas, then redraws.
+
+**`?debug` frame readout.** With `?debug` in the URL, a small readout in the bottom-right corner shows the frame rate (from the gaps between consecutive frames under `BURST_GAP_MS`, so it reads 60 while panning and stays still when idle) and the average time `render` takes, over the last 60 frames, updated every 250 ms (`FrameStats`).
 
 **Pointer routing** (on the canvas):
 
@@ -85,18 +89,19 @@ The DOM layers (sidebar, overlay) sit above the canvas and receive their own eve
 | `FIT_PADDING_PX` | `canvas.rs` | 48 | Space around the graph in the first view |
 | `INITIAL_SCALE_MIN` | `canvas.rs` | 0.5 | The first view is never more zoomed out than this |
 | `WHEEL_ZOOM` / `PINCH_ZOOM` | `canvas.rs` | 0.0015 / 0.01 | Zoom per wheel pixel / per pinch step |
-| `?debug` | URL | off | Shows hidden graphs on the landing page |
+| `?debug` | URL | off | Shows the frame readout; later, hidden graphs on the landing page |
 | `TOOLTIP_DELAY_MS` | `tooltip.rs` | 300 | Hover time before a tooltip appears |
 
 ## Tests
 
 - Unit (ruler): decade steps zoomed out, month steps zoomed in, BCE ticks on round historian years, screen x matching the camera.
-- Unit: `apply_hover` for a node and an edge, `edge_tooltip` with and without a label; graph choice from the hash.
+- Unit: the `?debug` flag, `apply_hover` for a node and an edge, `edge_tooltip` with and without a label; graph choice from the hash.
 - e2e ([testing](testing.md)): the graph loads; the node count matches the bundle; pan and zoom change the camera; `?debug` lists the test graphs.
 - By hand: no CPU use when idle (check the browser's performance panel).
 
 ## Changes
 
+- 2026-12-08: WebGL context loss is recovered (new renderer and glyph atlas on restore), and `?debug` shows a frame-rate readout. Checked with Playwright in headless Chromium: `WEBGL_lose_context` lose then restore redraws titles; panning reads 59 fps ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Time ruler with adaptive ticks and matching canvas gridlines in timeline mode. Checked with Playwright in headless Chromium: ticks line up with gridlines and whiskers on `_stress` and `_feature-test`; no ruler in free mode ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Hover lights a node's direct neighbours and dims the rest; tooltips show cut-off titles and edge labels after 300 ms. Checked by hand with Playwright in headless Chromium: node hover, edge hover, truncated-title tooltip ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Drag pans, the wheel and pinch zoom at the cursor, and the first view fits the graph (no smaller than 0.5×) ([M2](../todo/renderer-m2-draw-graph.md)).
