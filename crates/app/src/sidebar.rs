@@ -30,7 +30,8 @@ const TIME_SCALE_MAX: u32 = 100;
 pub struct SidebarData {
     pub graph: Graph,
     pub title: String,
-    pub thesis: Option<String>,
+    /// The thesis as inline HTML (emphasis, links, wiki links; no `<p>`).
+    pub thesis_html: Option<String>,
     /// The overview's Markdown body as HTML.
     pub essay_html: String,
     /// Each category with its color, in the order the author wrote them.
@@ -51,7 +52,7 @@ pub fn data(graph: &Graph, home: bool) -> SidebarData {
     SidebarData {
         graph: graph.clone(),
         title: overview.title.clone(),
-        thesis: overview.thesis.clone().filter(|t| !t.trim().is_empty()),
+        thesis_html: overview.thesis.as_deref().filter(|t| !t.trim().is_empty()).map(|t| markdown::render_inline(t, &title_of)),
         essay_html: markdown::render(&overview.body_md, &title_of),
         legend: overview.categories.iter().map(|(name, color)| (name.clone(), color.clone())).collect(),
         uncategorized: graph.nodes.iter().any(|n| n.category.is_none()),
@@ -122,7 +123,7 @@ pub(crate) fn Sidebar(
     time_scale: RwSignal<f64>,
     actions: Actions,
 ) -> impl IntoView {
-    let SidebarData { graph, title, thesis, essay_html, legend, uncategorized, entries, span, home } = data;
+    let SidebarData { graph, title, thesis_html, essay_html, legend, uncategorized, entries, span, home } = data;
     let has_essay = !essay_html.trim().is_empty();
     let toggle = move |to: bool| {
         open.set(to);
@@ -133,7 +134,8 @@ pub(crate) fn Sidebar(
         filter.update(|f| edit(f));
         actions.filter_changed(&filter.get_untracked());
     };
-    let on_essay_click = move |e: web_sys::MouseEvent| {
+    // A wiki link in the thesis or the essay opens its node.
+    let on_wiki_click = move |e: web_sys::MouseEvent| {
         if let Some(id) = wiki_link_target(&e) {
             e.prevent_default(); // the link's `href` is only a placeholder
             actions.open_id(&id);
@@ -164,12 +166,12 @@ pub(crate) fn Sidebar(
                 </button>
                 {home.then(|| view! { <a class="sidebar-home" href="#/">"All graphs"</a> })}
                 <h1 class="sidebar-title">{title}</h1>
-                {thesis.map(|t| view! { <p class="sidebar-thesis">{t}</p> })}
+                {thesis_html.map(|t| view! { <p class="sidebar-thesis" inner_html=t on:click=on_wiki_click></p> })}
             </header>
             {has_essay.then(|| view! {
                 <details class="sidebar-section sidebar-essay-section" open=true>
                     <summary>"Essay"</summary>
-                    <div class="sidebar-essay" inner_html=essay_html on:click=on_essay_click></div>
+                    <div class="sidebar-essay" inner_html=essay_html on:click=on_wiki_click></div>
                 </details>
             })}
             {legend_view}
@@ -587,7 +589,7 @@ mod tests {
         let files = [
             (
                 "overview.md",
-                "---\ntitle: The title\nthesis: >\n  An argument.\ncategories:\n  political: \"#b03a2e\"\n  economic: \"#2e86c1\"\n---\n\nSee [[a]].\n",
+                "---\ntitle: The title\nthesis: >\n  An *argument* about [[a]].\ncategories:\n  political: \"#b03a2e\"\n  economic: \"#2e86c1\"\n---\n\nSee [[a]].\n",
             ),
             ("nodes/a.md", "---\ntitle: A\ndate: 1900\ncategory: political\n---\n"),
             ("nodes/b.md", "---\ntitle: B\ndate: 1910..1920\n---\n"),
@@ -600,7 +602,9 @@ mod tests {
     fn the_sidebar_shows_the_overview() {
         let d = data(&graph(), true);
         assert_eq!(d.title, "The title");
-        assert_eq!(d.thesis.as_deref(), Some("An argument."));
+        let thesis = d.thesis_html.as_deref().unwrap();
+        assert!(thesis.starts_with("An <em>argument</em> about <a class=\"wiki-link\""), "{thesis}");
+        assert!(!thesis.contains("<p>"), "{thesis}");
         assert!(d.essay_html.contains("class=\"wiki-link\"") && d.essay_html.contains("data-node=\"a\""), "{}", d.essay_html);
         assert_eq!(d.legend.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(), ["political", "economic"]);
         // `b` has no category.
@@ -617,7 +621,7 @@ mod tests {
         let g = cg_content_model::parse_graph("t", &files, &[]).0.unwrap();
         let d = data(&g, false);
         assert_eq!(d.span, None);
-        assert_eq!(d.thesis, None);
+        assert_eq!(d.thesis_html, None);
         assert!(!d.home);
     }
 }

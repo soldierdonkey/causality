@@ -6,6 +6,7 @@ Newest first. One line per change that a reader or author would notice, starting
 
 ### Features:
 
+- sidebar: the thesis in `overview.md` can use `*italics*` (shown upright, since the thesis is italic), `**bold**`, links and `[[wiki links]]`.
 - app-shell: **Command-scroll** over a dated graph compresses the timeline instead of zooming (scroll the other way to stretch it back), keeping the date under the pointer in place; the sidebar's time-scale slider follows. In a graph with no dates it zooms like the wheel.
 - sidebar: a **Time scale** slider compacts the timeline's horizontal scale (down to 3%), so many more events fit on screen at once; events that end up close in time stack on more rows. **Download layout** asks you to set it back to 100% first.
 - sidebar: a panel beside the graph shows its title, thesis (the argument, set off at the top) and essay, a legend, the filters and an index of every event. Collapse it to a tab with ‹, and the graph stays where it is; the choice is remembered in your browser.

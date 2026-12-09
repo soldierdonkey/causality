@@ -165,7 +165,7 @@ Essay: context, argument, reading guide, bibliography. Wiki links work here too.
 | Field | Type | Required | Default | Notes |
 | --- | --- | --- | --- | --- |
 | `title` | string | yes | — | Graph title: sidebar heading, browser tab, landing page |
-| `thesis` | string (a paragraph) | no | none | Shown at the top of the sidebar, set off as the graph's argument |
+| `thesis` | string (a paragraph) | no | none | Shown at the top of the sidebar, in italics, set off as the graph's argument. Inline Markdown works: `*emphasis*` (shown upright), `**bold**`, links and wiki links. Write it as a `>` block as above: a plain value that starts with `*` is not valid YAML. |
 | `root` | node id | no | none | Highlighted node; the camera starts centered on it. Without it, the first view fits the whole graph. |
 | `categories` | map of name → `"#rrggbb"` | no | `{}` | Legend entries and node colors |
 | `relation.outgoing` | string | no | `Led to` | Heading of the overlay's outgoing list. Example for a battles graph: `Followed by`. |

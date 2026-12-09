@@ -10,6 +10,10 @@ test('the sidebar shows the title, thesis and essay of overview.md', async ({ pa
   await expect(sidebar(page)).toBeVisible();
   await expect(page.locator('.sidebar-title')).toHaveText('Feature test');
   await expect(page.locator('.sidebar-thesis')).toContainText('A test graph that uses every feature of the format');
+  // Emphasis in the thesis is rendered, and set upright against the italic thesis.
+  const emphasis = page.locator('.sidebar-thesis em');
+  await expect(emphasis).toHaveText('every');
+  await expect(emphasis).toHaveCSS('font-style', 'normal');
   const essay = page.locator('.sidebar-essay');
   await expect(essay).toContainText('This graph is for contributors and the end-to-end tests.');
   // The essay's image loads.

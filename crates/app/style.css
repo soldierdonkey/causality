@@ -670,6 +670,11 @@ body {
   font-style: italic;
 }
 
+/* The thesis is italic, so emphasis in it is set upright. */
+.sidebar-thesis em {
+  font-style: normal;
+}
+
 /* Where the sidebar is collapsed to: a thin tab at the canvas's left edge. */
 .sidebar-tab {
   position: fixed;

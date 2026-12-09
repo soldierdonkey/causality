@@ -1,7 +1,7 @@
 ---
 title: Feature test
 thesis: >
-  A test graph that uses every feature of the format: every date form,
+  A test graph that uses *every* feature of the format: every date form,
   ranges, BCE, undated and unplaced nodes, categories and raw colors, edges
   written from either end, cycles, every strength, images, wiki links and
   sources. Its events are labels for what they test, not history.
