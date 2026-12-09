@@ -24,8 +24,10 @@ pub const TOTAL_WIDTH_MAX: f64 = 400.0;
 /// Space kept between auto-placed boxes, in world units.
 const GAP: f32 = 8.0;
 
+mod grid;
 mod timeline;
 
+pub use grid::{col_of, overlaps, row_of, x_of_col, y_of_row};
 pub use timeline::{Timeline, Whisker};
 use timeline::{timeline_for, whiskers_for};
 

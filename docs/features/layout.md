@@ -7,7 +7,7 @@ The `cg-layout` crate. It turns a `Graph` into node positions and keeps them mov
 - `crates/layout/Cargo.toml`: depends only on `cg-content-model`.
 - `crates/layout/src/lib.rs`: the grid sizes `CELL_W`, `CELL_H`, `NODE_W`, `NODE_H`; the tunables; `LayoutState` with `new`, `positions`, `whiskers` and `timeline` (a temporary static placement until M3, below). Planned for M3: `step`, `drag_start`, `drag_move`, `drag_end`, `is_asleep`.
 - `crates/layout/src/timeline.rs`: `Timeline` (date ↔ x), `Whisker`, and the automatic scale (`timeline_for`).
-- `crates/layout/src/grid.rs` (planned): converts between cells and world units; nearest-free-cell search.
+- `crates/layout/src/grid.rs`: `col_of`, `row_of`, `x_of_col`, `y_of_row`, `overlaps`; `nearest_free`.
 - `crates/layout/src/place.rs` (planned): auto-placement of nodes with no position.
 - `crates/layout/src/sim.rs` (planned): bodies, forces, fixed timestep, sleep.
 - `crates/layout/src/drag.rs` (planned): pinning, axis locking, and the release rules.
@@ -34,7 +34,9 @@ The `cg-layout` crate. It turns a `Graph` into node positions and keeps them mov
 
 **Grid.** One cell is 40×28 world units, and a node is 160×56 (4×2 cells).
 - Anchors snap to cells on both axes in free mode, and on y only in timeline mode, where x stays exactly at the date.
-- Authored positions are in cells ([data-map](../data-map.md#positions-and-the-grid)).
+- Authored positions are in cells ([data-map](../data-map.md#positions-and-the-grid)). A position is the **center** of the box.
+- Footprints overlap when they are closer than one box on both axes; touching is fine, so boxes on rows 4 and 6 rest cleanly.
+- **Nearest free cell:** a breadth-first search outward from the wanted cell (every cell one step away, then two, and so on). Within one ring, the closest in world units wins, then down before up. A dated node's x never changes, so only rows are searched.
 
 **Auto-placement**, for nodes with no position, runs in date order:
 - A dated node goes to the nearest free row near the average y of its connected neighbors.
@@ -79,6 +81,7 @@ These are constants in `crates/layout/src/lib.rs`, tuned by feel during M3.
 
 ## Tests
 
+- Grid (unit): cell round trips, touching vs. overlapping, breadth-first order, a locked x kept exactly.
 - Timeline (unit): 1–2–5 steps, the busiest window setting the scale, the clamped total width, spans of one day and of millennia.
 - Temporary placement (unit): dated nodes on their midpoints and in date order, whiskers only for ranges, edge depth with a cycle, first free row.
 - No NaN; the simulation always reaches sleep.
@@ -89,6 +92,8 @@ These are constants in `crates/layout/src/lib.rs`, tuned by feel during M3.
 - By hand: dragging feels smooth, and neighbors glide rather than jump. Say what was checked ([AGENTS.md](../../AGENTS.md) rule 7).
 
 ## Changes
+
+- 2026-12-08: The grid: cell conversion, footprint overlap and the nearest free cell ([M3](../todo/layout-m3-timeline-and-drag.md)).
 
 - 2026-12-08: The real automatic time scale (busiest span/10 window, 1–2–5 steps, clamped total width) replaces the temporary one ([M3](../todo/layout-m3-timeline-and-drag.md)).
 
