@@ -14,6 +14,8 @@ cg-content-model.workspace = true
 cg-layout.workspace = true
 cg-renderer.workspace = true
 console_error_panic_hook = "0.1"
+# Pure-Rust deflate (miniz_oxide) only, for the layout download.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 js-sys = "0.3"
 leptos = { version = "0.8", features = ["csr"] }
 serde = "1"
@@ -22,13 +24,17 @@ wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = [
     "AddEventListenerOptions",
+    "Blob",
+    "BlobPropertyBag",
     "CssStyleDeclaration",
     "Document",
     "Element",
     "Event",
     "EventTarget",
     "FontFaceSet",
+    "HtmlAnchorElement",
     "HtmlCanvasElement",
+    "HtmlDialogElement",
     "HtmlElement",
     "Location",
     "MouseEvent",
@@ -37,7 +43,9 @@ web-sys = { version = "0.3", features = [
     "PointerEvent",
     "Response",
     "Storage",
+    "Url",
     "WheelEvent",
     "Window",
 ] }
 wgpu = { version = "31", default-features = false, features = ["webgl", "wgsl", "std"] }
+zip = { version = "2", default-features = false, features = ["deflate-flate2", "flate2"] }

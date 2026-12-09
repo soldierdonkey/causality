@@ -126,6 +126,41 @@ body {
   background: #eeebe3;
 }
 
+/* The upload instructions after Download layout (src/persistence.rs). */
+.upload-dialog {
+  max-width: 32rem;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid rgba(51, 51, 64, 0.25);
+  border-radius: 8px;
+  color: #1f2328;
+  line-height: 1.45;
+}
+
+.upload-dialog::backdrop {
+  background: rgba(31, 33, 38, 0.35);
+}
+
+.upload-dialog h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+}
+
+.upload-dialog code {
+  font: 0.85em ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+
+.upload-dialog form {
+  margin: 0;
+  text-align: right;
+}
+
+.upload-dialog button {
+  padding: 0.3rem 0.9rem;
+  font: inherit;
+  cursor: pointer;
+}
+
 /* `?debug` frame readout (src/canvas.rs, FrameStats). */
 .fps {
   position: fixed;

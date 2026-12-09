@@ -24,6 +24,7 @@ fn App() -> impl IntoView {
     let tip = RwSignal::new(None::<tooltip::Tip>);
     let ticks = RwSignal::new(Vec::<ruler::Tick>::new());
     let saved = RwSignal::new(false);
+    let download = RwSignal::new(None::<Result<persistence::Downloaded, String>>);
     let fps = load::debug().then(|| RwSignal::new(String::new()));
     // The canvas state lives on this thread, so it is stored locally.
     let state = StoredValue::new_local(None::<canvas::Shared>);
@@ -48,10 +49,17 @@ fn App() -> impl IntoView {
         }
     };
 
+    let on_download = move || {
+        if let Some(s) = state.get_value() {
+            download.set(Some(canvas::download_layout(&s)));
+        }
+    };
+
     view! {
         <canvas node_ref=canvas_ref class="graph-canvas" aria-hidden="true"></canvas>
         <ruler::Ruler ticks=ticks />
-        <persistence::Toolbar saved=saved on_reset=on_reset />
+        <persistence::Toolbar saved=saved on_reset=on_reset on_download=on_download />
+        <persistence::UploadDialog result=download />
         <tooltip::Tooltip tip=tip />
         {fps.map(|fps| view! { <output class="fps" aria-live="off">{move || fps.get()}</output> })}
         {move || error.get().map(|e| view! {

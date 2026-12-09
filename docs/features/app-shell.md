@@ -5,7 +5,7 @@ The `cg-app` crate's frame. It mounts the Leptos app and holds the app state. It
 ## Files
 
 - `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`: the workspace (edition 2024, shared `[workspace.dependencies]`, a size-optimized release profile), and the stable toolchain with the `wasm32-unknown-unknown` target.
-- `crates/app/Cargo.toml`: leptos 0.8 (`csr`), `cg-content-model`, `cg-layout`, `cg-renderer`, wgpu (for `SurfaceTarget::Canvas`), web-sys, js-sys, wasm-bindgen, serde_json; the `test-hooks` feature ([testing](testing.md)). pulldown-cmark and zip arrive with their features.
+- `crates/app/Cargo.toml`: leptos 0.8 (`csr`), `cg-content-model`, `cg-layout`, `cg-renderer`, wgpu (for `SurfaceTarget::Canvas`), web-sys, js-sys, wasm-bindgen, serde_json; the `test-hooks` feature ([testing](testing.md)). zip and flate2 are for the layout download ([persistence](persistence.md)); pulldown-cmark arrives with the viewer.
 - `crates/app/index.html`: the Trunk entry point (`data-wasm-opt="z"` in release builds). `<link data-trunk rel="copy-dir" href="graphs">` copies the bundle into `dist/`; Trunk fails if the folder is missing, so run `cg bundle` first.
 - `crates/app/style.css`: `@font-face` for Source Sans 3, page layout (full-window `.graph-canvas`, `.canvas-error`); later overlay and sidebar styles, transitions.
 - `crates/app/fonts/`: Source Sans 3 regular and bold (`.otf.woff2`), copied to `dist/fonts/` by `<link data-trunk rel="copy-dir" href="fonts">`. License: `THIRD_PARTY_NOTICES.md`.

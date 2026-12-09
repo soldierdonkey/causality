@@ -1,6 +1,6 @@
 //! Dragging: holding a node, and where everything comes to rest on release.
 
-use cg_content_model::Position;
+use cg_content_model::{Graph, Position};
 
 use crate::grid::{cell_position, col_of, nearest_free, overlaps, row_of, x_of_col, y_of_row};
 use crate::place::settle;
@@ -93,6 +93,24 @@ impl LayoutState {
         self.held = None;
         self.anchors.clone_from(&self.base);
         self.wake();
+    }
+
+    /// Every node whose anchor differs from what its file says: dragged,
+    /// displaced, auto-placed and settle-moved ones. Writing these into the
+    /// files freezes the layout as it is now. `graph` is the one this layout
+    /// was made from.
+    pub fn file_changes(&self, graph: &Graph) -> Vec<(usize, Position)> {
+        graph
+            .nodes
+            .iter()
+            .zip(&self.anchors)
+            .zip(&self.x_locked)
+            .enumerate()
+            .filter_map(|(i, ((node, &anchor), &locked))| {
+                let now = cell_position(anchor, locked);
+                (node.position != Some(now)).then_some((i, now))
+            })
+            .collect()
     }
 
     /// Every node whose anchor differs from where it was when the graph was
@@ -248,6 +266,22 @@ mod tests {
         assert!(l.changed_anchors().is_empty());
         run_to_sleep(&mut l);
         assert_eq!(l.positions(), opened);
+    }
+
+    #[test]
+    fn file_changes_cover_everything_the_files_do_not_say() {
+        let g = graph(&[
+            ("a", "position: { x: 0, y: 0 }\n"),
+            // Written on top of `a`: moved by the settle pass.
+            ("b", "position: { x: 0, y: 0 }\n"),
+            ("auto", ""),
+            ("row-only", "position: { y: 20 }\n"),
+            ("kept", "position: [30, 0]\n"),
+        ]);
+        let l = LayoutState::new(&g);
+        assert!(l.changed_anchors().is_empty());
+        let ids: Vec<&str> = l.file_changes(&g).iter().map(|&(i, _)| g.nodes[i].id.as_str()).collect();
+        assert_eq!(ids, ["auto", "b", "row-only"]);
     }
 
     #[test]

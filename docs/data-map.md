@@ -219,8 +219,10 @@ Only nodes whose anchor differs from the one the graph opened with are stored: t
 `<graph-id>-layout.zip`, made by **Download layout** ([persistence](features/persistence.md)):
 
 ```
-nodes/<file>.md      # only files whose position changed; only the position line differs
-layout.json          # same shape as the localStorage value, for `cg apply-layout`
+nodes/<file>.md      # only files that don't already say their node's place; only the position line differs
+layout.json          # same shape as the localStorage value, listing the same nodes, for `cg apply-layout`
 ```
+
+The zip **freezes** the layout: it covers every node whose anchor differs from its file, including auto-placed and settle-moved nodes, not only what was dragged. (localStorage holds only what differs from the opened layout.)
 
 Authors upload the `nodes/` files through GitHub's "Add file → Upload files", into the graph's `nodes/` folder, which replaces the old versions.

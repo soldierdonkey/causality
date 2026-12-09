@@ -10,7 +10,7 @@ The `cg-layout` crate. It turns a `Graph` into node positions and keeps them mov
 - `crates/layout/src/grid.rs`: `col_of`, `row_of`, `x_of_col`, `y_of_row`, `overlaps`; `nearest_free`.
 - `crates/layout/src/place.rs`: `place` (authored positions, auto-placement and edge depth), `settle`, `Overlap`.
 - `crates/layout/src/sim.rs`: `step`, `is_asleep`; anchor springs, footprint collisions, damping, fixed timestep, sleep.
-- `crates/layout/src/drag.rs`: `drag_start`, `drag_move`, `drag_end`, `held`, the release rules, `changed_anchors`, `restore` and `reset`.
+- `crates/layout/src/drag.rs`: `drag_start`, `drag_move`, `drag_end`, `held`, the release rules, `changed_anchors`, `file_changes`, `restore` and `reset`.
 - `crates/layout/tests/properties.rs`: property tests on random graphs.
 
 ## How it works
@@ -63,6 +63,7 @@ The `cg-layout` crate. It turns a `Graph` into node positions and keeps them mov
   3. Every other node keeps its anchor and springs back to it.
 - `changed_anchors()` lists the nodes whose anchor differs from the one it had when the graph was opened (authored or auto-placed), for [persistence](persistence.md).
 
+- `file_changes(graph)` lists the nodes whose anchor differs from what their file says, for the layout download.
 - `restore(saved)` puts a saved layout back before the first frame, and `reset()` glides back to the anchors the graph opened with ([persistence](persistence.md)).
 
 Readers and authors drag the same way. There is no separate layout mode.
@@ -98,7 +99,8 @@ These are constants in `crates/layout/src/lib.rs`, tuned by feel during M3.
   - nothing overlaps on load or at rest, so grid reassignment never places a node on top of another;
   - dated nodes keep x at their date (the midpoint, for ranges), even while dragged;
   - no NaN; the simulation always reaches sleep, including while a node is held still;
-  - the dropped node ends in the cell where it was released.
+  - the dropped node ends in the cell where it was released;
+  - writing `file_changes` into the files reopens as exactly the same layout.
 - e2e ([testing](testing.md), `tests/drag.spec.ts`): every test graph opens asleep with nothing overlapping; a free-mode drag snaps to the grid and the page goes idle again; the dropped node wins; a dated node moves only vertically; a 2 px press moves nothing.
 - By hand: dragging feels smooth, and neighbors glide rather than jump. Say what was checked ([AGENTS.md](../../AGENTS.md) rule 7).
 

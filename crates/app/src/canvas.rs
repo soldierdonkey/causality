@@ -274,6 +274,13 @@ pub(crate) fn reset_layout(state: &Shared) {
     request_redraw(state);
 }
 
+/// **Download layout:** the files that would make the published graph look
+/// like this one does now.
+pub(crate) fn download_layout(state: &Shared) -> Result<persistence::Downloaded, String> {
+    let s = state.borrow();
+    persistence::download(&s.graph, &s.layout.file_changes(&s.graph))
+}
+
 /// A renderer on `canvas`, sized to the window, drawing `scene`. Building
 /// it draws the title atlas, so it is also how a lost context is restored.
 async fn new_renderer(canvas: &HtmlCanvasElement, scene: &Scene) -> Result<Renderer, String> {

@@ -113,6 +113,18 @@ fn run_to_sleep(g: &Graph, l: &mut LayoutState, context: &str) {
     panic!("{context}: still awake after 30 s");
 }
 
+/// Writing the file changes into the files must reopen as the same layout,
+/// with nothing left to change.
+fn check_freeze(g: &Graph, l: &LayoutState, context: &str) {
+    let mut frozen = g.clone();
+    for (i, p) in l.file_changes(g) {
+        frozen.nodes[i].position = Some(p);
+    }
+    let reopened = LayoutState::new(&frozen);
+    assert_eq!(reopened.positions(), l.positions(), "{context}: the frozen layout differs");
+    assert!(reopened.file_changes(&frozen).is_empty(), "{context}");
+}
+
 /// Opens the graph, then drags random nodes around, often onto each other.
 fn exercise(seed: u64, shape: Shape, drags: usize) {
     let mut rng = Rng(seed);
@@ -120,6 +132,7 @@ fn exercise(seed: u64, shape: Shape, drags: usize) {
     let mut l = LayoutState::new(&g);
     check_at_rest(&g, &l, &format!("seed {seed}, on load"));
     assert!(l.changed_anchors().is_empty());
+    check_freeze(&g, &l, &format!("seed {seed}, on load"));
 
     for drag in 0..drags {
         let context = format!("seed {seed}, drag {drag}");
@@ -152,6 +165,7 @@ fn exercise(seed: u64, shape: Shape, drags: usize) {
         }
         run_to_sleep(&g, &mut l, &context);
         check_at_rest(&g, &l, &context);
+        check_freeze(&g, &l, &context);
         // The dropped node won: it is in the cell where it was released.
         let p = l.positions()[node];
         assert!((p[0] - released_at[0]).abs() <= 20.01 && (p[1] - released_at[1]).abs() <= 14.01, "{context}: {released_at:?} → {p:?}");

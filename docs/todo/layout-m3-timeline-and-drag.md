@@ -4,7 +4,7 @@ Replace the temporary placement with the real layout: timeline mapping, grid, au
 
 - **Feature:** `layout` ([doc](../features/layout.md)); also [persistence](../features/persistence.md), [content-model](../features/content-model.md) (write-back), [cli](../features/cli.md) (`apply-layout`)
 - **Added:** 2026-12-08
-- **Progress:** 9/11 (keep in sync with the row in [../TODO.md](../TODO.md))
+- **Progress:** 10/11 (keep in sync with the row in [../TODO.md](../TODO.md))
 - **Done when:**
   - dragging feels smooth;
   - nothing overlaps at rest;
@@ -41,7 +41,7 @@ Settled on 2026-12-08. Change them here if the plan changes.
 - [x] Layout tests (the list in the [layout doc](../features/layout.md#tests))
 - [x] localStorage save and load, and Reset layout (top-right toolbar, shown only while the key exists)
 - [x] `content-model` write-back (line scanner) plus byte-for-byte round-trip tests
-- [ ] Download layout (`zip` crate + upload-instructions dialog; every node whose anchor differs from its file, see Decisions) and `cg apply-layout`
+- [x] Download layout (`zip` crate + upload-instructions dialog; every node whose anchor differs from its file, see Decisions) and `cg apply-layout`
 - [ ] e2e: drag, reload, persists, reset; zip contents (dragged + auto-placed files, each differing only in its position line). Check `_stress` at 60 fps while dragging. Update docs and CHANGELOG.
 
 ## Files
