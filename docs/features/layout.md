@@ -37,14 +37,15 @@ The `cg-layout` crate. It turns a `Graph` into node positions and keeps them mov
 1. **Fixed nodes** are those whose file gives their whole place: a `position`, with an `x` unless the date gives x. They take it in **date order, then file order** (undated nodes last).
 2. **Settle pass:** a later node that would overlap an earlier one yields. After every other fixed node has its place, each yielding node moves to its nearest free cell. `authored_overlaps` reports these pairs, and `cg check` warns about them ([cli](cli.md)).
 3. **The rest** are placed one at a time into the nearest free row at their x: first dated nodes in date order, then undated nodes from causes to effects (by edge depth).
-   - x: a dated node's date; else an authored `x`. Else, in a timeline graph, halfway between the latest placed cause and the earliest placed effect (or `DEPTH_SPACING` after the causes, or before the effects, if there is only one side; 0 if neither), snapped to a column. In free mode, edge depth × `DEPTH_SPACING`, so chains run left to right.
-   - Row: the authored `y`; else the row nearest the average y of the connected nodes already placed (row 0 if none).
+   - A dated node, or one with an authored `x`, keeps that x and goes to the nearest free row: the authored `y`, else the row nearest the average y of the connected nodes already placed (row 0 if none).
+   - An **undated node in a timeline graph** starts as close as it can to the **middle of the nodes it is connected to** (causes and effects already placed, counted once each): the nearest free cell to their average position, in both axes. With only one side placed, that is right beside it. With none, it is the middle of the graph. If the file gives its `y`, that row is kept and only x is the middle.
+   - In free mode, x is edge depth × `DEPTH_SPACING`, so chains run left to right, and the row is chosen as above.
 
 **Edge depth** is the longest chain of causes. Edges that close a cycle are dropped by a depth-first search from nodes with no causes.
 
 **Physics.** Each body has a position, a velocity and an anchor, and one may be held. `step(seconds)` runs fixed steps of `DT` (1/120 s), keeping the remainder for the next call, and simulates at most `MAX_FRAME` (0.1 s) per call, so a hidden tab doesn't cause a burst.
 1. An **anchor spring** pulls each body toward its anchor.
-2. While a node is held, **footprint collision** pushes apart any two overlapping 160×56 footprints, along the axis where they overlap least, found with a spatial hash. In timeline mode, dated nodes are pushed **vertically only**. Only boxes collide; whiskers may cross ([decisions](../decisions.md)).
+2. While a node is held, **footprint collision** pushes apart any two overlapping 160×56 footprints, along the axis where they overlap least, found with a spatial hash. The push is **easy to force through, hard to stay inside** (`push_force` in `sim.rs`): it grows with the overlap up to `PUSH_PEAK_DEPTH` (8 units), so a shallow overlap is shoved out hard and nodes don't linger inside each other. Deeper, it falls to `PUSH_FLOOR` (25%) of that peak, so a node forced further in passes through instead of jamming; once the centers cross, the push reverses and ejects it on the far side. It never falls to nothing, so nothing rests inside another. In timeline mode, dated nodes are pushed **vertically only**. Only boxes collide; whiskers may cross ([decisions](../decisions.md)).
 3. **Damping** stops oscillation.
 4. The simulation **sleeps** when the total kinetic energy falls below `SLEEP_ENERGY` and, with nothing held, every body is within `SNAP_DISTANCE` of its anchor (it then snaps onto it). `is_asleep()` lets the app stop redrawing.
 
@@ -79,10 +80,12 @@ These are constants in `crates/layout/src/lib.rs`, chosen during M3. The feel of
 | `NODE_W` / `NODE_H` | 160 / 56 | Footprint of a node in world units |
 | `CELL_W` / `CELL_H` | 40 / 28 | Grid cell |
 | `NODE_INSET` | 4 | How far the drawn box is inset from the footprint |
-| `DEPTH_SPACING` | 320 | Horizontal step along a chain of causes, where no date or file gives x |
+| `DEPTH_SPACING` | 320 | Horizontal step along a chain of causes in free mode |
 | `DT` / `MAX_FRAME` | 1/120 s / 0.1 s | Simulation step, and the most one frame simulates |
 | `ANCHOR_K` | 170 | Strength of the spring toward the anchor |
-| `PUSH_K` | 6000 | Strength of the push between overlapping footprints |
+| `PUSH_K` | 7500 | Strength of the push per unit of overlap, up to the peak |
+| `PUSH_PEAK_DEPTH` | 8 | Overlap at which the push is strongest, in world units |
+| `PUSH_FLOOR` | 0.25 | Fraction of the peak that the push falls to at deep overlap |
 | `DAMPING` | 30 | Velocity damping |
 | `SLEEP_ENERGY` / `SNAP_DISTANCE` | 0.5 / 0.1 | When the simulation sleeps |
 | `WINDOW_FRACTION` | 0.1 | Size of the window that finds the busiest stretch, as a fraction of the date span |
@@ -91,10 +94,10 @@ These are constants in `crates/layout/src/lib.rs`, chosen during M3. The feel of
 ## Tests
 
 - Dragging (unit): the grab point is kept; a drop snaps to a cell; the dropped node wins and the overlapped neighbour moves; others spring back; a dated node moves only vertically; dragging back changes nothing; stray and non-finite calls are ignored; a restored layout is at rest at once, takes precedence, and keeps dated nodes on their date; reset glides back.
-- Simulation (unit): starts at rest; springs bring bodies home; bodies pass each other when nothing is held; a held node pushes others away; dated nodes are pushed only vertically; a long pause isn't a huge step.
+- Simulation (unit): starts at rest; springs bring bodies home; bodies pass each other when nothing is held; a held node pushes others away; the push's shape (rising, then falling to a floor); a held node dragged straight through another comes out the far side with both back home after release; a node parked deep inside another doesn't leave it resting inside; dated nodes are pushed only vertically; a long pause isn't a huge step.
 - Grid (unit): cell round trips, touching vs. overlapping, breadth-first order, a locked x kept exactly.
 - Timeline (unit): 1–2–5 steps, the busiest window setting the scale, the clamped total width, spans of one day and of millennia.
-- Placement (unit): dated nodes on their midpoints and in date order, whiskers only for ranges, edge depth with a cycle, free rows nearest first and near neighbors, `{ y }` alone, the later of two overlapping nodes moving, undated nodes between causes and effects.
+- Placement (unit): dated nodes on their midpoints and in date order, whiskers only for ranges, edge depth with a cycle, free rows nearest first and near neighbors, `{ y }` alone, the later of two overlapping nodes moving, undated nodes at the middle of their connections (one side placed, none placed, a written row kept).
 - Property tests (`tests/properties.rs`) on seeded random graphs: small crowded ones, free mode, the `cg stress` shape (200 nodes), and spans of a month and of two millennia, each dragged repeatedly, often onto other nodes:
   - nothing overlaps on load or at rest, so grid reassignment never places a node on top of another;
   - dated nodes keep x at their date (the midpoint, for ranges), even while dragged;
@@ -105,6 +108,10 @@ These are constants in `crates/layout/src/lib.rs`, chosen during M3. The feel of
 - By hand: dragging feels smooth, and neighbors glide rather than jump. Say what was checked ([AGENTS.md](../../AGENTS.md) rule 7).
 
 ## Changes
+
+- 2026-12-08: The collision push peaks at a shallow overlap and falls to a floor deeper in (`PUSH_K` 7500, `PUSH_PEAK_DEPTH`, `PUSH_FLOOR`), so a held node can be dragged through others, but nothing rests inside another. Checked in screenshots of `_feature-test` with "First event" dragged down through the stack. **60 fps not re-confirmed:** the re-run on `_stress` read a flat 30 fps with 2–5 ms of render per frame, on battery at 17% with other processes busy (the machine looks capped to 30 Hz); the 59–60 fps figure below is from before this change, and the random-graph property tests take the same time as before. Re-measure on mains power ([M3](../todo/layout-m3-timeline-and-drag.md)).
+
+- 2026-12-08: An undated node in a timeline graph starts at the nearest free cell to the middle of the nodes it is connected to, instead of a chain-length step from its causes ([M3](../todo/layout-m3-timeline-and-drag.md)).
 
 - 2026-12-08: 60 fps check: `_stress` (200 nodes, 1440×900 CSS px at 2× pixel ratio) while a node is dragged continuously for 4 s, at 0.5× and 0.2×: **59–60 fps, about 3 ms of work per frame** (layout step, scene upload and `render`) on an Apple M3 MacBook (release build, headless Chromium, ANGLE Metal). In one of three runs the 0.2× view read 56 fps, with the machine's load average near 8 ([M3](../todo/layout-m3-timeline-and-drag.md)).
 

@@ -8,7 +8,10 @@
 
 use std::collections::HashMap;
 
-use crate::{ANCHOR_K, DAMPING, DT, LayoutState, MAX_FRAME, NODE_H, NODE_W, PUSH_K, SLEEP_ENERGY, SNAP_DISTANCE};
+use crate::{
+    ANCHOR_K, DAMPING, DT, LayoutState, MAX_FRAME, NODE_H, NODE_W, PUSH_FLOOR, PUSH_K, PUSH_PEAK_DEPTH, SLEEP_ENERGY,
+    SNAP_DISTANCE,
+};
 
 impl LayoutState {
     /// Advances the simulation by `seconds`, in fixed steps of `DT`. Returns
@@ -104,7 +107,8 @@ impl LayoutState {
                     }
                     let both_locked = self.x_locked[i] && self.x_locked[j];
                     let axis = usize::from(both_locked || depth[1] <= depth[0]);
-                    let f = PUSH_K * depth[axis] * if d[axis] < 0.0 { -1.0 } else { 1.0 };
+                    let extent = if axis == 0 { NODE_W } else { NODE_H };
+                    let f = push_force(depth[axis], extent) * if d[axis] < 0.0 { -1.0 } else { 1.0 };
                     // A locked x drops its share in `substep`.
                     force[i][axis] -= f;
                     force[j][axis] += f;
@@ -112,6 +116,23 @@ impl LayoutState {
             }
         }
     }
+}
+
+/// The push between two footprints that overlap by `depth` along an axis
+/// where a footprint is `extent` long.
+///
+/// It grows with the overlap up to `PUSH_PEAK_DEPTH`: a shallow overlap is
+/// pushed out hard, so nodes don't linger inside each other. Deeper, it falls
+/// to `PUSH_FLOOR` of the peak, so a node that is forced through another is
+/// not held back (the centers cross and the push reverses), but still never
+/// comes to rest inside it.
+fn push_force(depth: f32, extent: f32) -> f32 {
+    let peak = PUSH_K * PUSH_PEAK_DEPTH;
+    if depth <= PUSH_PEAK_DEPTH {
+        return PUSH_K * depth;
+    }
+    let t = ((depth - PUSH_PEAK_DEPTH) / (extent - PUSH_PEAK_DEPTH)).clamp(0.0, 1.0);
+    peak * (1.0 - (1.0 - PUSH_FLOOR) * t)
 }
 
 #[cfg(test)]
@@ -176,6 +197,58 @@ pub(crate) mod tests {
         assert!(b[1] > l.anchors[1][1] + 15.0, "{b:?}");
         assert_eq!(b[0], 0.0);
         assert!(!overlaps(a, [b[0], b[1] + 6.0]), "{a:?} {b:?}");
+    }
+
+    #[test]
+    fn the_push_peaks_when_shallow_then_falls_to_a_floor() {
+        use super::{PUSH_FLOOR, PUSH_PEAK_DEPTH, push_force};
+        use crate::NODE_H;
+        let f = |depth| push_force(depth, NODE_H);
+        let peak = f(PUSH_PEAK_DEPTH);
+        // Rising: a shallow overlap is pushed out harder the deeper it is.
+        assert!(0.0 < f(2.0) && f(2.0) < f(5.0) && f(5.0) < peak);
+        // Falling: deeper than the peak it gets easier to force through…
+        assert!(peak > f(20.0) && f(20.0) > f(40.0));
+        // …but never to nothing.
+        assert!((f(NODE_H) - PUSH_FLOOR * peak).abs() < 1e-3 && f(NODE_H) > 0.0);
+    }
+
+    #[test]
+    fn a_held_node_can_be_dragged_straight_through_another() {
+        let mut l = two_rows();
+        let (a_home, b_home) = (l.anchors[0], l.anchors[1]);
+        l.held = Some(Held { node: 0, offset: [0.0, 0.0] });
+        // Drag `a` down through `b` and out the other side, at 400 units a second.
+        let mut crossed_at = None;
+        for step in 0..120 {
+            let y = a_home[1] + step as f32 * (400.0 / 60.0);
+            l.positions[0] = [0.0, y];
+            l.wake();
+            l.step(1.0 / 60.0);
+            if crossed_at.is_none() && y > b_home[1] + 60.0 {
+                crossed_at = Some(step);
+            }
+        }
+        assert!(crossed_at.is_some());
+        let (a, b) = (l.positions()[0], l.positions()[1]);
+        assert!(a[1] > b_home[1] + 200.0, "`a` is held back: {a:?}");
+        assert!(!overlaps(a, b), "{a:?} {b:?}");
+        l.held = None;
+        l.wake();
+        run_to_sleep(&mut l);
+        assert_eq!(l.positions(), l.anchors);
+    }
+
+    #[test]
+    fn a_node_held_deep_inside_another_does_not_leave_it_resting_inside() {
+        let mut l = two_rows();
+        // `a` is parked 20 units above the middle of `b`.
+        l.held = Some(Held { node: 0, offset: [0.0, 0.0] });
+        l.positions[0] = [0.0, l.anchors[1][1] - 20.0];
+        l.wake();
+        run_to_sleep(&mut l);
+        let (a, b) = (l.positions()[0], l.positions()[1]);
+        assert!(!overlaps(a, [b[0], b[1] + 8.0]), "still inside: {a:?} {b:?}");
     }
 
     #[test]

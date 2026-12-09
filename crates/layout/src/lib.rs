@@ -32,8 +32,16 @@ pub const DT: f32 = 1.0 / 120.0;
 const MAX_FRAME: f32 = 0.1;
 /// Strength of the spring from each body to its anchor (per second²).
 const ANCHOR_K: f32 = 170.0;
-/// Strength of the push between overlapping footprints (per second²).
-const PUSH_K: f32 = 6000.0;
+/// Strength of the push between overlapping footprints (per second²), per
+/// world unit of overlap, up to `PUSH_PEAK_DEPTH`.
+const PUSH_K: f32 = 7500.0;
+/// How deep an overlap is, in world units, when the push is strongest.
+/// Deeper, the push falls away, so a node that is forced further in passes
+/// through instead of jamming…
+const PUSH_PEAK_DEPTH: f32 = 8.0;
+/// …but only down to this fraction of the peak, so a node never rests inside
+/// another.
+const PUSH_FLOOR: f32 = 0.25;
 /// Velocity damping (per second).
 const DAMPING: f32 = 30.0;
 /// The simulation sleeps when the total kinetic energy (½·speed², in world

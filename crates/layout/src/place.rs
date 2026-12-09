@@ -3,7 +3,7 @@
 
 use cg_content_model::Graph;
 
-use crate::grid::{col_of, nearest_free, overlaps, row_of, x_of_col, y_of_row};
+use crate::grid::{col_of, nearest_free, overlaps, x_of_col, y_of_row};
 use crate::{DEPTH_SPACING, Timeline};
 
 /// Two authored positions that can't both be kept.
@@ -57,7 +57,7 @@ pub(crate) fn place(graph: &Graph, timeline: Option<Timeline>) -> Placement {
         }
     }
     let (mut placed, conflicts) = settle(&mut anchors, &x_locked, &fixed);
-    let overlaps = conflicts
+    let reported = conflicts
         .into_iter()
         .map(|(kept, moved)| Overlap { kept, moved, row: graph.nodes[moved].position.map_or(0, |p| p.y) })
         .collect();
@@ -72,34 +72,34 @@ pub(crate) fn place(graph: &Graph, timeline: Option<Timeline>) -> Placement {
         is_placed[i] = true;
     }
     for i in rest {
-        let x = authored_x(i).unwrap_or_else(|| {
-            if timeline.is_some() {
-                x_between(&anchors, &is_placed, &links, i)
-            } else {
-                depth[i] as f32 * DEPTH_SPACING
+        // The placed nodes this one is connected to, once each.
+        let mut near: Vec<usize> = links.causes[i].iter().chain(&links.effects[i]).copied().filter(|&j| is_placed[j]).collect();
+        near.sort_unstable();
+        near.dedup();
+        let mean = |axis: usize| near.iter().map(|&j| anchors[j][axis]).sum::<f32>() / near.len().max(1) as f32;
+        let free = |p: [f32; 2]| placed.iter().all(|&j| !overlaps(p, anchors[j]));
+        let written_row = graph.nodes[i].position.map(|p| y_of_row(p.y));
+
+        anchors[i] = match authored_x(i) {
+            // x is decided (a date, or the file): only the row is searched.
+            Some(x) => nearest_free([x, written_row.unwrap_or_else(|| mean(1))], true, free),
+            // An undated node in a timeline graph starts as close as it can
+            // to the middle of the nodes it is connected to, in both axes.
+            None if timeline.is_some() => {
+                let middle = if near.is_empty() { [0.0, 0.0] } else { [mean(0), mean(1)] };
+                match written_row {
+                    Some(y) => nearest_free([x_of_col(col_of(middle[0])), y], true, free),
+                    None => nearest_free(middle, false, free),
+                }
             }
-        });
-        let row = graph.nodes[i].position.map_or_else(
-            || {
-                let ys: Vec<f32> = links.causes[i]
-                    .iter()
-                    .chain(&links.effects[i])
-                    .filter(|&&j| is_placed[j])
-                    .map(|&j| anchors[j][1])
-                    .collect();
-                row_of(ys.iter().sum::<f32>() / ys.len().max(1) as f32)
-            },
-            |p| p.y,
-        );
-        // x is already decided here, so only the row is searched.
-        anchors[i] = nearest_free([x, y_of_row(row)], true, |p| {
-            placed.iter().all(|&j| !crate::grid::overlaps(p, anchors[j]))
-        });
+            // Free mode goes left to right by edge depth.
+            None => nearest_free([depth[i] as f32 * DEPTH_SPACING, written_row.unwrap_or_else(|| mean(1))], true, free),
+        };
         placed.push(i);
         is_placed[i] = true;
     }
 
-    Placement { anchors, x_locked, order, overlaps }
+    Placement { anchors, x_locked, order, overlaps: reported }
 }
 
 /// Settles `nodes`, whose wanted anchors are in `anchors`: in the order
@@ -124,21 +124,6 @@ pub(crate) fn settle(
         placed.push(i);
     }
     (placed, conflicts)
-}
-
-/// The x of an undated node in a timeline graph: between its placed causes
-/// and effects, snapped to a column.
-fn x_between(anchors: &[[f32; 2]], is_placed: &[bool], links: &Links, i: usize) -> f32 {
-    let xs = |nodes: &[usize]| nodes.iter().filter(|&&j| is_placed[j]).map(|&j| anchors[j][0]).collect::<Vec<_>>();
-    let after_causes = xs(&links.causes[i]).into_iter().reduce(f32::max);
-    let before_effects = xs(&links.effects[i]).into_iter().reduce(f32::min);
-    let x = match (after_causes, before_effects) {
-        (Some(a), Some(b)) => (a + b) / 2.0,
-        (Some(a), None) => a + DEPTH_SPACING,
-        (None, Some(b)) => b - DEPTH_SPACING,
-        (None, None) => 0.0,
-    };
-    x_of_col(col_of(x))
 }
 
 /// Each node's direct causes and effects, as indices.
@@ -223,7 +208,7 @@ mod tests {
     use super::*;
     use crate::tests::graph;
     use crate::timeline::timeline_for;
-    use crate::{CELL_H, CELL_W};
+    use crate::{CELL_H, CELL_W, NODE_H};
 
     fn run(nodes: &[(&str, &str)]) -> (Graph, Placement) {
         let g = graph(nodes);
@@ -311,19 +296,38 @@ mod tests {
     }
 
     #[test]
-    fn undated_nodes_sit_between_causes_and_effects() {
+    fn undated_nodes_start_at_the_middle_of_their_connections() {
         let (g, p) = run(&[
-            ("a", "date: 1900\nleads_to: [{ target: u }]\n"),
+            ("a", "date: 1900\nposition: { y: 0 }\nleads_to: [{ target: u }]\n"),
             ("u", "leads_to: [{ target: b }]\n"),
-            ("b", "date: 2000\n"),
+            ("b", "date: 2000\nposition: { y: 20 }\n"),
+            // Only one side is placed: it goes next to it.
             ("after", "caused_by: [{ target: b }]\n"),
-            ("before", "leads_to: [{ target: a }]\n"),
+            ("alone", ""),
         ]);
         let (a, u, b) = (at(&g, &p, "a"), at(&g, &p, "u"), at(&g, &p, "b"));
-        assert!((u[0] - (a[0] + b[0]) / 2.0).abs() <= CELL_W / 2.0);
-        assert!((at(&g, &p, "after")[0] - (b[0] + DEPTH_SPACING)).abs() <= CELL_W / 2.0);
-        assert!((at(&g, &p, "before")[0] - (a[0] - DEPTH_SPACING)).abs() <= CELL_W / 2.0);
+        // As close to the middle as the grid and its neighbours allow: no
+        // farther than a cell and a half from it.
+        let middle = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+        assert!((u[0] - middle[0]).abs() <= CELL_W / 2.0 && (u[1] - middle[1]).abs() <= CELL_H / 2.0, "{u:?} vs {middle:?}");
+        // Right beside its only connection, not a chain length away.
+        let after = at(&g, &p, "after");
+        assert!((after[0] - b[0]).abs() <= CELL_W * 2.0 && (after[1] - b[1]).abs() <= NODE_H, "{after:?} vs {b:?}");
+        // No connections: the middle of the graph.
+        assert!(at(&g, &p, "alone")[0].abs() <= CELL_W * 4.0);
         // Undated x is a whole number of cells.
         assert_eq!(u[0], x_of_col(col_of(u[0])));
+    }
+
+    #[test]
+    fn a_written_row_is_kept_for_an_undated_node_in_a_timeline_graph() {
+        let (g, p) = run(&[
+            ("a", "date: 1900\nposition: { y: 0 }\nleads_to: [{ target: u }]\n"),
+            ("u", "position: { y: 12 }\n"),
+            ("b", "date: 2000\nposition: { y: 0 }\ncaused_by: [{ target: u }]\n"),
+        ]);
+        let (a, u, b) = (at(&g, &p, "a"), at(&g, &p, "u"), at(&g, &p, "b"));
+        assert_eq!(u[1], 12.0 * CELL_H);
+        assert!((u[0] - (a[0] + b[0]) / 2.0).abs() <= CELL_W / 2.0);
     }
 }

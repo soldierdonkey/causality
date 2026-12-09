@@ -6,6 +6,8 @@ Newest first. One line per change that a reader or author would notice, starting
 
 ### Features:
 
+- layout: events that have no date, in a dated graph, start as close as possible to the middle of the events they are connected to.
+- layout: dragging an event across others now passes through them instead of shoving them in a chain, and events still never stay on top of each other.
 - persistence: **Download layout** gives authors a zip of their node files with the layout written into them (only the `position` lines differ), with steps for uploading it to GitHub.
 - cli: `cg apply-layout layout.json content/<graph>` writes a downloaded layout into a graph's files, changing only their `position` lines.
 - persistence: the way you arrange a graph is remembered in your browser, and **Reset layout** (top right) puts it back. It never changes the published graph.
