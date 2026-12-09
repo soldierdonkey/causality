@@ -49,12 +49,13 @@ cargo test --workspace     # all unit tests
 cargo run -p cg -- --help  # the cg command
 ```
 
-The content commands, in the order CI runs them ([cli](docs/features/cli.md)); `apply-layout` comes in [M3](docs/todo/layout-m3-timeline-and-drag.md):
+The content commands, in the order CI runs them ([cli](docs/features/cli.md)); `apply-layout` is for authors who work with a local copy:
 
 ```sh
 cargo run -p cg -- stress --out content/_stress         # generate the 200-node stress graph
 cargo run -p cg -- check content/*                      # lint every graph (--format github in CI)
 cargo run -p cg -- bundle content --out crates/app/graphs --include-tests
+cargo run -p cg -- apply-layout layout.json content/<graph-id>   # write a downloaded layout into the files
 ```
 
 The app needs the bundle above. Then run it, or the end-to-end tests (Node.js needed once, for Playwright; see [testing](docs/features/testing.md)):

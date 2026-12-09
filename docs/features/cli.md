@@ -5,7 +5,7 @@ The `cg` binary (`crates/cli/`). It has the commands that authors' CI and develo
 ## Files
 
 - `crates/cli/Cargo.toml`: package `cg`; depends on `cg-content-model` and `cg-layout`.
-- `crates/cli/src/main.rs`: argument parsing (clap derive) and dispatch. Subcommands that aren't built yet print `cg <command>: not yet implemented` and exit with 1.
+- `crates/cli/src/main.rs`: argument parsing (clap derive) and dispatch.
 - `crates/cli/src/load.rs`: `load()` reads a graph folder from disk (every `.md` as text, other files by name only, hidden files skipped) and calls `parse_graph()`.
 - `crates/cli/src/check.rs`: `cg check`: the text and GitHub outputs, and the step summary.
 - `crates/cli/tests/check.rs`: runs `cg check` on the fixtures and compares with the golden files.
@@ -14,7 +14,8 @@ The `cg` binary (`crates/cli/`). It has the commands that authors' CI and develo
 - `crates/cli/src/bundle.rs`: `cg bundle`.
 - `crates/cli/tests/bundle.rs`: runs `cg bundle` on `tests/fixtures/bundle/content/` and on the broken check fixtures.
 - `crates/cli/tests/fixtures/bundle/content/`: a `history` graph with images (one in a subfolder with a space in its name, one unused, one in inline code) and a hidden `_hidden` graph.
-- `crates/cli/src/apply_layout.rs` (planned): `cg apply-layout`.
+- `crates/cli/src/apply_layout.rs`: `cg apply-layout`.
+- `crates/cli/tests/apply_layout.rs`: runs it on a copy of `_feature-test`.
 - `crates/cli/src/stress.rs`: `cg stress`: `generate()` (a pure function of the parameters) and its SplitMix64 generator.
 
 ## How it works
@@ -37,7 +38,10 @@ cg stress [--nodes 200] [--minor-ratio 0.8] [--seed 1] --out content/_stress
   - writes `<out>/index.json` (`GraphIndex`), and prints one line naming the bundled graphs.
 
   `_`-prefixed graphs are included only with `--include-tests`, and are marked `hidden`. The formats are in [data-map](../data-map.md#graph-bundle).
-- **`apply-layout`:** reads `layout.json` from a [layout download](../data-map.md#layout-download) and applies [content-model write-back](content-model.md#how-it-works) to each listed node's file. It prints each file it changed.
+- **`apply-layout`:** reads `layout.json` from a [layout download](../data-map.md#layout-download) and applies [content-model write-back](content-model.md#how-it-works) to each listed node's file. It prints each file it changed, then the count (or `Nothing to change.`).
+  - A dated node in a timeline graph gets only `y`. Another node keeps its written `x` if the layout gives none.
+  - A node already at its position isn't rewritten. An id that isn't in the graph is skipped with a note on stderr.
+  - It changes nothing, and exits with 1, if the file isn't a layout of a version it reads, or if the graph has errors (which it prints). Every new file is worked out before any is written.
 - **`stress`:** generates a deterministic (seeded) dated graph with the given node count and minor ratio, and writes it to `--out` (`overview.md` and `nodes/node-001.md`…). It is used by [testing](testing.md). The graph has:
   - dates from 1800 to 2000, sorted so that node numbers run forward in time: half at year precision, the rest month or day; 15% ranges (mostly 1–2 years, some 5–30); 10% approximate;
   - exactly `round(nodes × minor-ratio)` minor nodes; half of the minor nodes have no body;
@@ -63,10 +67,11 @@ cg stress [--nodes 200] [--minor-ratio 0.8] [--seed 1] --out content/_stress
 - `stress.rs`: the default graph (200 nodes, 0.8) parses with no errors and has the promised shape; the same seed gives the same files and another seed doesn't; 1 and 1000 nodes parse.
 - `tests/bundle.rs`: JSON and `index.json` contents, image copying (only referenced images, stale ones removed, names with spaces), path rewriting (code left alone), `--include-tests`, and that an error writes nothing.
 - `tests/check.rs`: `cg check` in both formats on the fixtures, compared with golden files, including the step summary (appended, never overwritten); files skipped; a missing folder fails.
-- `apply-layout` is tested on a copy of `_feature-test`. Only the position lines may change.
+- `tests/apply_layout.rs`: on a copy of `_feature-test`, only the position lines of the files that need it change; running twice changes nothing; bad input and a broken graph change nothing.
 
 ## Changes
 
+- 2026-12-08: `cg apply-layout` writes a downloaded layout into the node files ([M3](../todo/layout-m3-timeline-and-drag.md)).
 - 2026-12-08: `cg check` warns about authored positions that overlap ([M3](../todo/layout-m3-timeline-and-drag.md)).
 - 2026-12-08: `cg stress`: seeded dated graph with ranges, approximate dates, categories, missing positions and both edge directions ([M1](../roadmap.md)).
 - 2026-12-08: `cg bundle`: graph JSON, referenced images copied and rewritten, `index.json`, `--include-tests` ([M1](../roadmap.md)).

@@ -6,6 +6,7 @@ Newest first. One line per change that a reader or author would notice, starting
 
 ### Features:
 
+- cli: `cg apply-layout layout.json content/<graph>` writes a downloaded layout into a graph's files, changing only their `position` lines.
 - persistence: the way you arrange a graph is remembered in your browser, and **Reset layout** (top right) puts it back. It never changes the published graph.
 - layout: drag events to rearrange them. Dated events move only up and down; others move freely and snap to an invisible grid. Neighbours get out of the way, and the event you drop stays where you put it.
 - renderer: event boxes are slightly smaller (152×48), so events stacked on neighbouring rows keep a gap between them.
