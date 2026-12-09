@@ -5,7 +5,7 @@ The `cg-layout` crate. It turns a `Graph` into node positions and keeps them mov
 ## Files
 
 - `crates/layout/Cargo.toml`: depends only on `cg-content-model`.
-- `crates/layout/src/lib.rs`: the grid sizes `CELL_W`, `CELL_H`, `NODE_W`, `NODE_H`; the tunables; `authored_overlaps`; `LayoutState` with `new`, `positions`, `whiskers` and `timeline`.
+- `crates/layout/src/lib.rs`: the grid sizes `CELL_W`, `CELL_H`, `NODE_W`, `NODE_H`; the tunables; `authored_overlaps`; `LayoutState` with `new`, `with_time_scale`, `time_scale`, `positions`, `whiskers` and `timeline`.
 - `crates/layout/src/timeline.rs`: `Timeline` (date ↔ x), `Whisker`, and the automatic scale (`timeline_for`).
 - `crates/layout/src/grid.rs`: `col_of`, `row_of`, `x_of_col`, `y_of_row`, `overlaps`; `nearest_free`.
 - `crates/layout/src/place.rs`: `place` (authored positions, auto-placement and edge depth), `settle`, `Overlap`.
@@ -50,6 +50,8 @@ The `cg-layout` crate. It turns a `Graph` into node positions and keeps them mov
 4. The simulation **sleeps** when the total kinetic energy falls below `SLEEP_ENERGY` and, with nothing held, every body is within `SNAP_DISTANCE` of its anchor (it then snaps onto it). `is_asleep()` lets the app stop redrawing.
 
 `LayoutState::new` starts asleep with every body on its anchor, so nothing glides when the graph opens.
+
+**Compacting time.** `LayoutState::with_time_scale(graph, f)` multiplies the automatic scale's units per day by `f` (clamped to 0.01–1; `new` is `f = 1`), so dated nodes sit closer along x and the placement stacks the ones that now collide on more rows. Whiskers and the ruler follow the timeline. The app calls it from the sidebar's time-scale slider ([sidebar](sidebar.md)) and keeps the reader's saved positions with `restore`.
 
 **Collisions act only while a node is held.** Anchors never overlap, so after a release the springs alone reach a clean rest; bodies may pass over each other on the way. With collisions on, a body could wedge against a neighbour on the way to its anchor (dated nodes move only vertically) and rest overlapping.
 
@@ -109,6 +111,7 @@ These are constants in `crates/layout/src/lib.rs`, chosen during M3. The feel of
 
 ## Changes
 
+- 2026-12-09: `LayoutState::with_time_scale` lets the reader compact the timeline's horizontal scale. Unit test: positions scale by the factor and nodes that now share an x are on different rows.
 - 2026-12-08: The collision push peaks at a shallow overlap and falls to a floor deeper in (`PUSH_K` 7500, `PUSH_PEAK_DEPTH`, `PUSH_FLOOR`), so a held node can be dragged through others, but nothing rests inside another. Checked in screenshots of `_feature-test` with "First event" dragged down through the stack. **60 fps not re-confirmed:** the re-run on `_stress` read a flat 30 fps with 2–5 ms of render per frame, on battery at 17% with other processes busy (the machine looks capped to 30 Hz); the 59–60 fps figure below is from before this change, and the random-graph property tests take the same time as before. Re-measure on mains power ([M3](../roadmap.md)).
 
 - 2026-12-08: An undated node in a timeline graph starts at the nearest free cell to the middle of the nodes it is connected to, instead of a chain-length step from its causes ([M3](../roadmap.md)).

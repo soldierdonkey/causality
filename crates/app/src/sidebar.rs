@@ -21,6 +21,10 @@ use cg_renderer::Strength;
 /// The localStorage key that remembers whether the sidebar is open.
 const OPEN_KEY: &str = "cg.sidebar.open";
 
+/// The time-scale slider's range, in percent of the automatic width.
+const TIME_SCALE_MIN: u32 = 3;
+const TIME_SCALE_MAX: u32 = 100;
+
 /// What the sidebar shows, from the graph: plain data, so it builds natively.
 #[derive(Clone)]
 pub struct SidebarData {
@@ -101,6 +105,10 @@ impl Actions {
         self.with(|s| nav::open_node_by_id(s, id));
     }
 
+    fn time_scale(&self, factor: f64) {
+        self.with(|s| canvas::set_time_scale(s, factor));
+    }
+
     fn highlight(&self, node: Option<usize>, reveal: bool) {
         self.with(|s| canvas::highlight(s, node, reveal));
     }
@@ -131,6 +139,7 @@ pub(crate) fn Sidebar(
         }
     };
 
+    let time_view = span.map(|_| time_scale_view(actions));
     let legend_view = legend_view(&legend, uncategorized, filter, change);
     let filters_view = filters_view(&legend, uncategorized, span, filter, change);
     let index_view = index_view(graph, entries, filter, actions);
@@ -163,6 +172,7 @@ pub(crate) fn Sidebar(
                 </details>
             })}
             {legend_view}
+            {time_view}
             {filters_view}
             {index_view}
         </aside>
@@ -176,6 +186,46 @@ pub(crate) fn Sidebar(
         >
             "Overview ›"
         </button>
+    }
+}
+
+/// A slider that compacts the timeline's horizontal scale, so more of the
+/// graph fits on screen at once (dated graphs only).
+fn time_scale_view(actions: Actions) -> impl IntoView + use<> {
+    let percent = RwSignal::new(TIME_SCALE_MAX);
+    view! {
+        <section class="sidebar-section sidebar-time" aria-labelledby="time-heading">
+            <h2 id="time-heading">"Time scale"</h2>
+            <label class="time-scale">
+                <span class="time-scale-label">"Compact time: " <output>{move || format!("{}%", percent.get())}</output></span>
+                <input
+                    type="range"
+                    name="time-scale"
+                    aria-label="Time scale, as a percentage of the full width"
+                    min=TIME_SCALE_MIN.to_string()
+                    max=TIME_SCALE_MAX.to_string()
+                    step="1"
+                    prop:value=move || percent.get().to_string()
+                    on:input=move |e| {
+                        if let Ok(v) = event_target_value(&e).parse::<u32>() {
+                            percent.set(v.clamp(TIME_SCALE_MIN, TIME_SCALE_MAX));
+                            actions.time_scale(f64::from(v) / 100.0);
+                        }
+                    }
+                />
+            </label>
+            <button
+                class="filter-reset"
+                type="button"
+                hidden=move || (percent.get() == TIME_SCALE_MAX).then_some("")
+                on:click=move |_| {
+                    percent.set(TIME_SCALE_MAX);
+                    actions.time_scale(1.0);
+                }
+            >
+                "Full width"
+            </button>
+        </section>
     }
 }
 

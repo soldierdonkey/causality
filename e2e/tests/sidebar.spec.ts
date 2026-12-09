@@ -1,7 +1,7 @@
 // The sidebar: thesis, essay, collapse, and the canvas beside it.
 // Scenarios: docs/features/sidebar.md, Tests.
 import { expect, test } from '@playwright/test';
-import { bundle, canvasLeft, center, node, nodes, openGraph, overlayPhase, panel, sidebar } from './hooks';
+import { bundle, camera, canvasLeft, center, node, nodes, openGraph, overlapping, overlayPhase, panel, sidebar } from './hooks';
 
 const SIDEBAR_WIDTH = 340;
 
@@ -119,4 +119,44 @@ test('the published assignment graph has the shape the assignment asks for', asy
   await overlayPhase(page, 'open');
   await expect(page.locator('#overlay-title')).toHaveText('The Great Powers go to war');
   await expect(page.locator('.overlay-sources li').first()).toBeVisible();
+});
+
+test('the time scale can be compacted, and put back', async ({ page }) => {
+  await openGraph(page, '_feature-test', '', { sidebar: true });
+  const slider = page.getByLabel('Time scale, as a percentage of the full width');
+  await expect(page.getByRole('button', { name: 'Full width' })).toBeHidden();
+  const gap = async () => {
+    const all = await nodes(page);
+    const x = (id: string) => all.find((n) => n.id === id)!.wx;
+    return x('month-precision') - x('first-event');
+  };
+  const before = await gap();
+  const cam = await camera(page);
+  expect(before).toBeGreaterThan(50);
+
+  await slider.fill('25');
+  await expect.poll(gap).toBeCloseTo(before * 0.25, 0);
+  await expect(page.getByRole('button', { name: 'Full width' })).toBeVisible();
+  // Closer in time, but still never on top of each other.
+  expect(overlapping(await nodes(page))).toEqual([]);
+  // The view keeps looking at the same date: first-event stays where it was on screen.
+  const after = await camera(page);
+  expect(after.scale).toBe(cam.scale);
+  const first = await node(page, 'first-event');
+  expect(Math.abs(first.wx - after.x)).toBeLessThan(1000); // same date, so still in the middle of the view
+  // Opening still works on the compacted graph.
+  const left = await canvasLeft(page);
+  await page.mouse.click(left + center(first).x, center(first).y);
+  await overlayPhase(page, 'open');
+  await page.keyboard.press('Escape');
+  await overlayPhase(page, 'closed');
+
+  await page.getByRole('button', { name: 'Full width' }).click();
+  await expect.poll(gap).toBeCloseTo(before, 0);
+  await expect(slider).toHaveValue('100');
+});
+
+test('a graph without dates has no time scale', async ({ page }) => {
+  await openGraph(page, '_feature-test-undated', '', { sidebar: true });
+  await expect(page.getByLabel('Time scale, as a percentage of the full width')).toHaveCount(0);
 });

@@ -71,6 +71,13 @@ fn timeline_of(graph: &Graph) -> Option<Timeline> {
     graph.timeline.then(|| timeline_for(graph)).flatten()
 }
 
+/// The automatic timeline with its horizontal scale multiplied by `scale`
+/// (`1.0` is the automatic one; less compacts time, so events crowd closer
+/// and the placement stacks them on more rows).
+fn scaled_timeline_of(graph: &Graph, scale: f64) -> Option<Timeline> {
+    timeline_of(graph).map(|t| Timeline { units_per_day: t.units_per_day * scale, ..t })
+}
+
 /// The node the reader is holding.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Held {
@@ -98,13 +105,23 @@ pub struct LayoutState {
     asleep: bool,
     whiskers: Vec<Whisker>,
     timeline: Option<Timeline>,
+    time_scale: f64,
 }
 
 impl LayoutState {
     /// Places every node of `graph` at rest, with no two overlapping, and
     /// starts asleep: nothing moves until the reader drags something.
     pub fn new(graph: &Graph) -> Self {
-        let timeline = timeline_of(graph);
+        Self::with_time_scale(graph, 1.0)
+    }
+
+    /// Like [`LayoutState::new`], with the timeline's horizontal scale
+    /// multiplied by `time_scale` (clamped to 0.01–1): the reader compacting
+    /// time to see more of the graph at once. It changes nothing in a graph
+    /// with no timeline.
+    pub fn with_time_scale(graph: &Graph, time_scale: f64) -> Self {
+        let time_scale = time_scale.clamp(0.01, 1.0);
+        let timeline = scaled_timeline_of(graph, time_scale);
         let placement = place::place(graph, timeline);
         let whiskers = timeline.map_or_else(Vec::new, |t| whiskers_for(graph, t));
         LayoutState {
@@ -119,7 +136,13 @@ impl LayoutState {
             asleep: true,
             whiskers,
             timeline,
+            time_scale,
         }
+    }
+
+    /// The factor this layout's time scale was compacted by (1 is the automatic scale).
+    pub fn time_scale(&self) -> f64 {
+        self.time_scale
     }
 
     /// The center of each node's box, in world units, in `Graph::nodes` order.
@@ -180,6 +203,26 @@ pub(crate) mod tests {
         let first = g.node("a").unwrap().date.as_ref().unwrap().start as f64;
         assert!((t.x_of_day(first) + t.x_of_day(c_date.end as f64 + 1.0)).abs() < 1e-2);
         assert!((t.day_of_x(t.x_of_day(1234.5)) - 1234.5).abs() < 0.05);
+    }
+
+    #[test]
+    fn a_compacted_timeline_brings_dated_nodes_closer_and_keeps_them_apart() {
+        let g = graph(&[
+            ("a", "date: 1900\nposition: { y: 0 }\n"),
+            ("b", "date: 1901\n"),
+            ("c", "date: 1950\nposition: { y: 0 }\n"),
+        ]);
+        let full = LayoutState::new(&g);
+        let half = LayoutState::with_time_scale(&g, 0.5);
+        let width = |l: &LayoutState| pos(&g, l, "c")[0] - pos(&g, l, "a")[0];
+        assert!((width(&half) / width(&full) - 0.5).abs() < 1e-3);
+        assert_eq!(half.time_scale(), 0.5);
+        let tiny = LayoutState::with_time_scale(&g, 0.01);
+        assert!(width(&tiny) < width(&full) / 50.0);
+        // Nodes that now share an x are on different rows.
+        let (a, b) = (pos(&g, &tiny, "a"), pos(&g, &tiny, "b"));
+        assert!((a[0] - b[0]).abs() < NODE_W && (a[1] - b[1]).abs() >= NODE_H - 1e-3);
+        assert_eq!(LayoutState::with_time_scale(&g, 7.0).time_scale(), 1.0);
     }
 
     #[test]

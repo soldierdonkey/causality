@@ -24,8 +24,9 @@ From top to bottom:
 1. **Title and thesis:** `title` (the page's `h1`), a "All graphs" link to `#/` when the landing page lists more than one graph, and `thesis` from `overview.md`, set off by a rule on its left as the graph's argument. The thesis is a paragraph long.
 2. **Essay** (a `<details>`, open): the body of `overview.md`, rendered by [viewer](viewer.md)'s `markdown.rs`. Wiki links open the node (a delegated click handler, as in the overlay).
 3. **Legend:** each category as a swatch button, `Uncategorized` if some node has no category, and the styles of a major node, a minor node and the root. A category button toggles it in the [filters](filters.md) (`aria-pressed`, struck through while off).
-4. **Filters** (a `<details>`, open): see [filters](filters.md).
-5. **Index** (a `<details>`, open): every node, with a search box.
+4. **Time scale** (dated graphs only): a slider from 100% down to `TIME_SCALE_MIN` (3%) that compacts the timeline's horizontal scale, so far more of the graph fits on screen at once (`canvas::set_time_scale`: the graph is laid out again with `LayoutState::with_time_scale`, the saved positions are restored, and the camera keeps looking at the same date at the same zoom). A "Full width" button, shown while it is compacted, puts it back. The scale isn't remembered between visits. **Download layout** refuses while it is compacted, since the positions wouldn't fit the published graph ([persistence](persistence.md)).
+5. **Filters** (a `<details>`, open): see [filters](filters.md).
+6. **Index** (a `<details>`, open): every node, with a search box.
 
 **Index.** It is the **accessible version of the graph**: real buttons, in an order that reads like the graph.
 - *Order* (`node_index::entries`): in a dated graph, dated nodes by date (a range sorts by its start), then undated nodes alphabetically; nodes on the same date by title. In free mode, alphabetical. Alphabetical ignores case.
@@ -48,12 +49,13 @@ From top to bottom:
 ## Tests
 
 - Unit: `node_index.rs` (dated order, ties, undated last, alphabetical in free mode, search); `sidebar.rs` (`data()`); `nav.rs` (`reveal_camera`: in view, off-screen, cut by an edge, too big, the ruler's room).
-- e2e (`sidebar.spec.ts`): title, thesis, essay and its image; the canvas fills the area beside the sidebar; a wiki link in the essay opens the node, with the overlay over the canvas area; collapse keeps nodes where they are, and is remembered across a reload; a click on a node works beside the sidebar; no date range in a free graph; the published `assignment` graph has the target shape.
+- e2e (`sidebar.spec.ts`): the time scale (positions scale, no overlaps, the camera keeps its date, a node still opens, Full width restores; none in a free graph); title, thesis, essay and its image; the canvas fills the area beside the sidebar; a wiki link in the essay opens the node, with the overlay over the canvas area; collapse keeps nodes where they are, and is remembered across a reload; a click on a node works beside the sidebar; no date range in a free graph; the published `assignment` graph has the target shape.
 - e2e (`index.spec.ts`): order in a dated and a free graph; search; one tab stop, arrow keys, Home and End, every node reachable from the keyboard; hidden entries are skipped; focus lights the node, an off-screen node is panned in without a change of zoom and an on-screen one doesn't move the view; Enter opens the node and Esc returns focus to the entry; focus return after a click and after a hop; the canvas area gets focus after a canvas click; dimmed entries of greyed nodes.
 - By hand: see Changes.
 
 ## Changes
 
+- 2026-12-09: Time-scale slider added: with real history most events fall in a few years, so at full width only a couple of nodes fit on screen together. Checked: unit and e2e; a screenshot of `assignment` at 6%, where the whole graph is in view at the minimum zoom.
 - 2026-12-08: Built ([M6](../roadmap.md)): the panel with thesis, essay, legend, filters and index, collapse with the camera shift, keyboard index, focus highlight and pan, focus return. Checked: unit tests; e2e (the whole suite, release build); screenshots of `_feature-test` and `assignment` with the sidebar open, with a node open beside it, and with the filters set. **Not confirmed by hand:** the feel of the pan at real speed on a real GPU, and with a screen reader (M7).
 
 ## Gotchas

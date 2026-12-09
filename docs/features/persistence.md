@@ -39,6 +39,7 @@ None.
 
 ## Changes
 
+- 2026-12-09: **Download layout** shows a message instead of a zip while the timeline is compacted (the sidebar's time scale, [sidebar](sidebar.md)): the positions would be those of the compacted layout.
 - 2026-12-08: Download layout and the upload dialog. Checked with a screenshot of the dialog ([M3](../roadmap.md)).
 - 2026-12-08: Dragged positions are saved per graph in localStorage and restored on load; Reset layout ([M3](../roadmap.md)).
 - 2026-12-08: Planned. Not yet built ([M3](../roadmap.md)).

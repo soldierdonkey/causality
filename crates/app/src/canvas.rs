@@ -442,6 +442,9 @@ pub(crate) fn reset_layout(state: &Shared) {
 /// like this one does now.
 pub(crate) fn download_layout(state: &Shared) -> Result<persistence::Downloaded, String> {
     let s = state.borrow();
+    if s.layout.time_scale() < 1.0 {
+        return Err("The timeline is compacted, so these positions wouldn't fit the published graph. Set the time scale back to 100% in the sidebar and download again.".into());
+    }
     persistence::download(&s.graph, &s.layout.file_changes(&s.graph))
 }
 
@@ -834,6 +837,38 @@ pub(crate) fn set_filter(state: &Shared, filter: Filter) {
             renderer.set_scene(scene);
         }
         s.filter = filter;
+    }
+    request_redraw(state);
+}
+
+/// Compacts the timeline's horizontal scale to `factor` (1 is the automatic
+/// scale): the graph is laid out again with its dated nodes closer together,
+/// the reader's saved positions are put back, and the camera keeps looking at
+/// the same date at the same zoom. Does nothing in a graph with no timeline.
+pub(crate) fn set_time_scale(state: &Shared, factor: f64) {
+    {
+        let mut s = state.borrow_mut();
+        let Some(old) = s.layout.timeline() else { return };
+        let mut layout = LayoutState::with_time_scale(&s.graph, factor);
+        if let Some(saved) = persistence::load(&s.graph) {
+            layout.restore(&saved);
+        }
+        let Some(new) = layout.timeline() else { return };
+        s.camera.center[0] = new.x_of_day(old.day_of_x(s.camera.center[0]));
+        s.layout = layout;
+        s.last_step = None;
+        s.press = None;
+        s.fly = None;
+        let mut scene = scene::build(&s.graph, &s.layout);
+        s.filter.apply(&s.graph, &mut scene);
+        s.picker = Picker::new(&scene);
+        s.picker_stale = false;
+        s.bounds = scene.bounds().unwrap_or(s.bounds);
+        s.scene = scene;
+        let bounds = s.bounds;
+        s.camera.clamp_to(bounds);
+        s.tooltip.set(None);
+        refocus(&mut s);
     }
     request_redraw(state);
 }

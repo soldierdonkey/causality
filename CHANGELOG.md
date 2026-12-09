@@ -6,6 +6,7 @@ Newest first. One line per change that a reader or author would notice, starting
 
 ### Features:
 
+- sidebar: a **Time scale** slider compacts the timeline's horizontal scale (down to 3%), so many more events fit on screen at once; events that end up close in time stack on more rows. **Download layout** asks you to set it back to 100% first.
 - sidebar: a panel beside the graph shows its title, thesis (the argument, set off at the top) and essay, a legend, the filters and an index of every event. Collapse it to a tab with ‹, and the graph stays where it is; the choice is remembered in your browser.
 - sidebar: the index lists every event, in date order in a dated graph (undated events last) and alphabetically otherwise. Type to search by title; use the arrow keys, Home and End to move through the list, and Enter to open an event. Focusing an entry lights its event on the map and, if it is off-screen, pans it into view without changing the zoom. Closing an event returns focus to the entry you opened it from. This is the keyboard-only way to reach every event.
 - filters: grey out events by category (checkboxes, or a click on the legend), by kind (major or minor) and by date range (a two-handle slider), and arrows below a chosen strength. Greyed events and arrows stay where they are and still open. **Reset filters** puts everything back.

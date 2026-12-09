@@ -695,7 +695,8 @@ body {
 }
 
 .sidebar-section > summary,
-.sidebar-legend h2 {
+.sidebar-legend h2,
+.sidebar-time h2 {
   margin: 0 0 0.4rem;
   color: #4a4e57;
   font-size: 0.8rem;
@@ -705,7 +706,8 @@ body {
   cursor: pointer;
 }
 
-.sidebar-legend h2 {
+.sidebar-legend h2,
+.sidebar-time h2 {
   cursor: default;
 }
 
@@ -796,6 +798,16 @@ body {
   border: 2px solid #1f2328;
   box-sizing: border-box;
   box-shadow: 0 0 5px 1px rgba(46, 134, 193, 0.55);
+}
+
+.time-scale {
+  display: block;
+}
+
+.time-scale input[type="range"] {
+  display: block;
+  width: 100%;
+  margin: 0.3rem 0 0.5rem;
 }
 
 .filter-group {
