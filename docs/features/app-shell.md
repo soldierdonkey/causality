@@ -13,7 +13,7 @@ The `cg-app` crate's frame. It mounts the Leptos app and holds the app state. It
 - `crates/app/src/load.rs`: fetches `graphs/index.json` and the chosen `<graph>.json`, and checks `bundle_version`.
 - `crates/app/src/scene.rs`: builds the renderer's `Scene` from the `Graph` and its `LayoutState` (colors, kinds, root, edges, whiskers); `apply_hover` (hover lighting); `edge_tooltip`; `BACKGROUND`.
 - `crates/app/src/state.rs` (planned): `AppState`.
-- `crates/app/src/canvas.rs`: renderer setup, sizing the canvas to the window and the device pixel ratio, `request_redraw()`, pointer events (pan, zoom, hover through `Picker`), the tooltip timer.
+- `crates/app/src/canvas.rs`: renderer setup, sizing the canvas to the window and the device pixel ratio, `request_redraw()`, pointer events (drag, pan, zoom, hover through `Picker`), stepping the layout (`CanvasState::advance`), the tooltip timer.
 - `crates/app/src/ruler.rs`: the `Ruler` component, `ticks()` (adaptive steps from millennia to months) and `gridlines()`.
 - `crates/app/src/tooltip.rs`: the `Tooltip` component (a DOM tooltip at the pointer), `Tip`, `TOOLTIP_DELAY_MS`.
 - `crates/app/src/landing.rs` (planned): the graph list at `#/`.
@@ -39,9 +39,11 @@ struct AppState {
 ```
 
 **Render loop.**
-- `request_redraw()` schedules at most one `requestAnimationFrame`. The first frame, a window resize, a pan, a zoom, a hover change and a restored WebGL context call it; nothing else does, so an idle page draws nothing. M3 adds the layout simulation below.
+- `request_redraw()` schedules at most one `requestAnimationFrame`. The first frame, a window resize, a pan, a zoom, a hover change and a restored WebGL context call it; nothing else does, so an idle page draws nothing. So does a drag; while the layout simulation is awake, each frame schedules the next.
 - `requestAnimationFrame` is driven from Rust.
-- Each frame, it advances the layout simulation (if awake) and any camera animation. It then rebuilds the parts of the `Scene` that changed and calls `render()`.
+- Each frame first advances the layout simulation, if awake, by the time since the last frame (1/60 s for the first frame after it wakes), copies the positions into the `Scene` and hands it to the renderer. Camera animations will join it in M5. It then calls `render()`.
+- The `Picker` is rebuilt lazily after nodes move: at the next pick, or when the layout falls asleep, which also updates the bounds the camera is clamped to.
+- The first frame is already at rest (`LayoutState::new`), so nothing glides on load.
 - A frame is drawn **only when something changed**: the camera moved, the simulation is awake, hover or filter changed, or an animation is running. When nothing changes, the loop does no work.
 
 **WebGL context loss.** On `webglcontextlost` the canvas calls `preventDefault()` (so the browser restores the context) and drops the renderer; frames are skipped meanwhile. On `webglcontextrestored` it builds a new `Renderer` on the same canvas and sets the scene again, which redraws the glyph atlas, then redraws.
@@ -52,9 +54,11 @@ struct AppState {
 
 | Pointer-down on | Then |
 | --- | --- |
-| a node | Moving more than 4 px starts a drag ([layout](layout.md)); releasing before that is a click, which opens the node ([viewer](viewer.md)) |
-| an edge | Arrow click ([navigation](navigation.md)) |
+| a node | Moving `DRAG_THRESHOLD_PX` (4) or more starts a drag ([layout](layout.md)); releasing before that is a click, which will open the node ([viewer](viewer.md), M4) |
+| an edge | Arrow click ([navigation](navigation.md), M5); until then it pans |
 | empty space | Pan |
+
+Only one gesture runs at a time. A held node stays lit wherever the pointer goes, shows no tooltip, and stays under the pointer when the wheel zooms. `pointerup`, `pointercancel` and `lostpointercapture` all release it.
 
 **Hover.** On every pointer move that isn't a pan, the canvas picks what is under the pointer (`Picker::pick`). When that changes, `scene::apply_hover` restyles the scene and the renderer gets it again:
 - a hovered node is `Hovered`; its direct causes and effects are `Lit`, and so are the edges joining it to them; edges between two lit neighbours stay normal; everything else is `Dimmed`;
@@ -63,7 +67,7 @@ The cursor becomes a pointer over a node or an edge. Leaving the canvas clears t
 
 **Tooltips.** After the pointer rests on an item for `TOOLTIP_DELAY_MS` (300 ms) a DOM tooltip appears next to it: a node's full title, only if it was cut short with "…" (`Renderer::title_truncated`) or the node is a pill; an edge's label, else "Cause → Effect". A hover change, a pan or a zoom hides it. The timer checks a hover generation counter, so a stale timer shows nothing.
 
-The wheel and trackpad pinch (a wheel event with `ctrlKey`) zoom at the cursor; the canvas has `touch-action: none`. Until picking lands, every drag pans. The camera stays clamped to the graph's bounds.
+The wheel and trackpad pinch (a wheel event with `ctrlKey`) zoom at the cursor; the canvas has `touch-action: none`. The camera stays clamped to the graph's bounds.
 
 **First view.** `Camera::fit` over the whole graph, with `FIT_PADDING_PX` around it. If that would be smaller than `INITIAL_SCALE_MIN` (titles unreadable), the view opens at `INITIAL_SCALE_MIN` on the root node, or on the graph's middle if there is no root.
 
@@ -85,7 +89,7 @@ The DOM layers (sidebar, overlay) sit above the canvas and receive their own eve
 
 | Key | File | Default | Effect |
 | --- | --- | --- | --- |
-| `CLICK_SLOP_PX` | `canvas.rs` | 4 | Pointer movement that turns a click into a drag |
+| `DRAG_THRESHOLD_PX` | `canvas.rs` | 4 | Pointer movement that turns a click into a drag |
 | `FIT_PADDING_PX` | `canvas.rs` | 48 | Space around the graph in the first view |
 | `INITIAL_SCALE_MIN` | `canvas.rs` | 0.5 | The first view is never more zoomed out than this |
 | `WHEEL_ZOOM` / `PINCH_ZOOM` | `canvas.rs` | 0.0015 / 0.01 | Zoom per wheel pixel / per pinch step |
@@ -101,6 +105,7 @@ The DOM layers (sidebar, overlay) sit above the canvas and receive their own eve
 
 ## Changes
 
+- 2026-12-08: A press on a node drags it after 4 px; the canvas keeps redrawing while the layout moves ([M3](../todo/layout-m3-timeline-and-drag.md)).
 - 2026-12-08: WebGL context loss is recovered (new renderer and glyph atlas on restore), and `?debug` shows a frame-rate readout. Checked with Playwright in headless Chromium: `WEBGL_lose_context` lose then restore redraws titles; panning reads 59 fps ([M2](../roadmap.md)).
 - 2026-12-08: Time ruler with adaptive ticks and matching canvas gridlines in timeline mode. Checked with Playwright in headless Chromium: ticks line up with gridlines and whiskers on `_stress` and `_feature-test`; no ruler in free mode ([M2](../roadmap.md)).
 - 2026-12-08: Hover lights a node's direct neighbours and dims the rest; tooltips show cut-off titles and edge labels after 300 ms. Checked by hand with Playwright in headless Chromium: node hover, edge hover, truncated-title tooltip ([M2](../roadmap.md)).

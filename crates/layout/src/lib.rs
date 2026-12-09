@@ -33,7 +33,7 @@ const MAX_FRAME: f32 = 0.1;
 /// Strength of the spring from each body to its anchor (per second²).
 const ANCHOR_K: f32 = 170.0;
 /// Strength of the push between overlapping footprints (per second²).
-const PUSH_K: f32 = 1500.0;
+const PUSH_K: f32 = 6000.0;
 /// Velocity damping (per second).
 const DAMPING: f32 = 30.0;
 /// The simulation sleeps when the total kinetic energy (½·speed², in world

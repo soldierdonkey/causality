@@ -9,6 +9,9 @@ export interface NodeInfo {
   y: number;
   w: number;
   h: number;
+  /** The center of the box in world units. */
+  wx: number;
+  wy: number;
   kind: 'major' | 'minor';
   emphasis: Emphasis;
   greyed: boolean;
@@ -60,6 +63,34 @@ export const nodes = (page: Page) => page.evaluate(() => window.__cgTest!.nodes(
 export const edges = (page: Page) => page.evaluate(() => window.__cgTest!.edges());
 export const camera = (page: Page) => page.evaluate(() => window.__cgTest!.camera());
 export const frames = (page: Page) => page.evaluate(() => window.__cgTest!.frames());
+export const asleep = (page: Page) => page.evaluate(() => window.__cgTest!.asleep());
+
+/** Waits until the layout has come to rest. */
+export async function settled(page: Page): Promise<void> {
+  await expect.poll(() => asleep(page), { timeout: 15_000 }).toBe(true);
+}
+
+export const node = async (page: Page, id: string) => (await nodes(page)).find((n) => n.id === id)!;
+
+/** Whether two nodes' footprints (160×56 world units) overlap. */
+export function overlap(a: NodeInfo, b: NodeInfo): boolean {
+  return Math.abs(a.wx - b.wx) < 159.9 && Math.abs(a.wy - b.wy) < 55.9;
+}
+
+/** Every pair of overlapping nodes, as "a+b". */
+export function overlapping(all: NodeInfo[]): string[] {
+  return all.flatMap((a, i) => all.slice(i + 1).filter((b) => overlap(a, b)).map((b) => `${a.id}+${b.id}`));
+}
+
+/** Drags a node by (dx, dy) CSS pixels and waits for the layout to rest. */
+export async function dragNode(page: Page, id: string, dx: number, dy: number): Promise<void> {
+  const from = center(await node(page, id));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + dx, from.y + dy, { steps: 20 });
+  await page.mouse.up();
+  await settled(page);
+}
 
 /** The center of a node's box on screen. */
 export function center(n: NodeInfo): { x: number; y: number } {

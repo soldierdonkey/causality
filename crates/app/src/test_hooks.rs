@@ -13,13 +13,13 @@ use crate::canvas::{CanvasState, Shared};
 /// Sets `window.__cgTest` to an object of functions, each returning plain data:
 /// - `ready()`: a frame has been drawn;
 /// - `frames()`: frames drawn so far;
-/// - `nodes()`: `{ id, title, x, y, w, h, kind, emphasis, greyed, pill, truncated }`,
-///   with the box in CSS pixels from the canvas's top-left;
+/// - `nodes()`: `{ id, title, x, y, w, h, wx, wy, kind, emphasis, greyed, pill, truncated }`,
+///   with the box in CSS pixels from the canvas's top-left, and its center in world units;
 /// - `edges()`: `{ source, target, x, y, emphasis }`, with the curve's midpoint in CSS pixels
 ///   (`x` and `y` are null if the edge isn't drawn);
 /// - `camera()`: `{ x, y, scale }`;
 /// - `hovered()`: `{ node }` or `{ edge }` (indices), or null;
-/// - `asleep()`: whether the layout simulation is asleep (always true until M3).
+/// - `asleep()`: whether the layout simulation is asleep.
 pub fn install(state: &Shared) {
     let hooks = js_sys::Object::new();
     let add = |name: &str, f: fn(&CanvasState) -> Value| {
@@ -41,7 +41,7 @@ pub fn install(state: &Shared) {
         Some(Hit::Edge(i)) => json!({ "edge": i }),
         None => Value::Null,
     });
-    add("asleep", |_| json!(true));
+    add("asleep", |s| json!(s.layout.is_asleep()));
     if let Some(window) = web_sys::window() {
         let _ = js_sys::Reflect::set(&window, &"__cgTest".into(), &hooks);
     }
@@ -71,6 +71,7 @@ fn nodes(s: &CanvasState) -> Value {
                 "id": s.graph.nodes[i].id,
                 "title": n.title,
                 "x": x, "y": y, "w": size[0] * s.camera.scale, "h": size[1] * s.camera.scale,
+                "wx": n.center[0], "wy": n.center[1],
                 "kind": if n.kind == NodeKind::Major { "major" } else { "minor" },
                 "emphasis": emphasis(n.emphasis),
                 "greyed": n.greyed,

@@ -13,6 +13,7 @@ The test graphs and the end-to-end suite. Unit tests live with each crate and ar
 - `e2e/serve.mjs`: a static file server for `crates/app/dist-e2e/` (no dependencies).
 - `e2e/tests/hooks.ts`: typed access to `window.__cgTest`, `openGraph()`, and small helpers.
 - `e2e/tests/graph.spec.ts`: the M2 scenarios (below).
+- `e2e/tests/drag.spec.ts`: dragging ([layout](layout.md#tests)).
 - `crates/app/src/test_hooks.rs`: `window.__cgTest`, compiled only with the `test-hooks` cargo feature.
 - `crates/app/dist-e2e/` (generated, not tracked): the e2e build.
 
@@ -72,10 +73,10 @@ When a reader-visible feature is added, add coverage here in the same commit ([A
 
 **Test hooks.** The canvas can't be queried like DOM, so a build with the `test-hooks` feature exposes `window.__cgTest`, an object of functions that return plain data:
 - `ready()` is true once a frame has been drawn, and `frames()` counts the frames drawn;
-- `nodes()` returns each node's `id`, `title`, screen rectangle (`x`, `y`, `w`, `h`, CSS pixels from the canvas's top-left), `kind`, `emphasis` (`normal`, `hovered`, `lit`, `dimmed`), `greyed`, `pill` and `truncated`;
+- `nodes()` returns each node's `id`, `title`, screen rectangle (`x`, `y`, `w`, `h`, CSS pixels from the canvas's top-left), world center (`wx`, `wy`), `kind`, `emphasis` (`normal`, `hovered`, `lit`, `dimmed`), `greyed`, `pill` and `truncated`;
 - `edges()` returns each edge's `source`, `target`, the screen midpoint of its curve (`x`, `y`; null if not drawn) and `emphasis`;
 - `camera()` returns `{ x, y, scale }`, and `hovered()` what the pointer is over;
-- `asleep()` reports whether the layout simulation is asleep (always true until M3).
+- `asleep()` reports whether the layout simulation is asleep.
 
 The tests point at coordinates from these, and check the results through them and the DOM.
 

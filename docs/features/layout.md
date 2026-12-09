@@ -78,7 +78,7 @@ These are constants in `crates/layout/src/lib.rs`, tuned by feel during M3.
 | `DEPTH_SPACING` | 320 | Horizontal step along a chain of causes, where no date or file gives x |
 | `DT` / `MAX_FRAME` | 1/120 s / 0.1 s | Simulation step, and the most one frame simulates |
 | `ANCHOR_K` | 170 | Strength of the spring toward the anchor |
-| `PUSH_K` | 1500 | Strength of the push between overlapping footprints |
+| `PUSH_K` | 6000 | Strength of the push between overlapping footprints |
 | `DAMPING` | 30 | Velocity damping |
 | `SLEEP_ENERGY` / `SNAP_DISTANCE` | 0.5 / 0.1 | When the simulation sleeps |
 | `WINDOW_FRACTION` | 0.1 | Size of the window that finds the busiest stretch, as a fraction of the date span |
@@ -96,9 +96,12 @@ These are constants in `crates/layout/src/lib.rs`, tuned by feel during M3.
 - Dated nodes keep x at their date (the midpoint, for ranges), even while dragged.
 - Grid reassignment never places a node on top of another.
 - Property tests on random graphs, including the `cg stress` shape.
+- e2e ([testing](testing.md), `tests/drag.spec.ts`): every test graph opens asleep with nothing overlapping; a free-mode drag snaps to the grid and the page goes idle again; the dropped node wins; a dated node moves only vertically; a 2 px press moves nothing.
 - By hand: dragging feels smooth, and neighbors glide rather than jump. Say what was checked ([AGENTS.md](../../AGENTS.md) rule 7).
 
 ## Changes
+
+- 2026-12-08: Nodes can be dragged in the app. `PUSH_K` raised from 1500 to 6000: at 1500 a held node overlapped its neighbour by two thirds of a box. Checked in `trunk serve` with screenshots of `_feature-test` held, released and at rest ([M3](../todo/layout-m3-timeline-and-drag.md)).
 
 - 2026-12-08: Dragging with the drop rule, and `changed_anchors()` ([M3](../todo/layout-m3-timeline-and-drag.md)).
 

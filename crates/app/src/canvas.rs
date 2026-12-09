@@ -1,5 +1,6 @@
 //! The canvas: sizes it to the window, owns the renderer and the graph's
-//! layout, and redraws only when something changed (`request_redraw`).
+//! layout, turns pointer events into pans, zooms and drags, and redraws only
+//! when something changed (`request_redraw`) or the layout is still moving.
 //! See `docs/features/app-shell.md`.
 
 use std::cell::RefCell;
@@ -29,6 +30,21 @@ const INITIAL_SCALE_MIN: f32 = 0.5;
 const WHEEL_ZOOM: f32 = 0.0015;
 /// Pinch zoom speed (trackpads send pinches as wheel events with `ctrlKey`).
 const PINCH_ZOOM: f32 = 0.01;
+/// A press on a node becomes a drag once the pointer moves this far, in CSS
+/// pixels. Less is a click.
+const DRAG_THRESHOLD_PX: f32 = 4.0;
+/// The time simulated by the first frame after the layout wakes, in seconds.
+const FIRST_STEP_S: f32 = 1.0 / 60.0;
+
+/// A pointer held down on a node: a click so far, or a drag.
+#[derive(Clone, Copy)]
+struct Press {
+    pointer: i32,
+    node: usize,
+    /// Where it went down, in CSS pixels.
+    start: [f32; 2],
+    dragging: bool,
+}
 
 pub(crate) type Shared = Rc<RefCell<CanvasState>>;
 
@@ -37,9 +53,14 @@ pub(crate) struct CanvasState {
     /// `None` while the WebGL context is lost.
     pub(crate) renderer: Option<Renderer>,
     pub(crate) graph: Graph,
-    layout: LayoutState,
+    pub(crate) layout: LayoutState,
     pub(crate) scene: Scene,
     pub(crate) picker: Picker,
+    /// Nodes have moved since `picker` was built.
+    picker_stale: bool,
+    press: Option<Press>,
+    /// The timestamp of the last frame that stepped the layout, while awake.
+    last_step: Option<f64>,
     /// What the pointer is over.
     pub(crate) hovered: Option<Hit>,
     /// The pointer over the canvas, in CSS pixels.
@@ -108,6 +129,51 @@ impl CanvasState {
     pub(crate) fn viewport(&self) -> [f32; 2] {
         [self.canvas.client_width() as f32, self.canvas.client_height() as f32]
     }
+
+    /// The world point under a pointer position in CSS pixels.
+    fn world_at(&self, p: [f32; 2]) -> [f32; 2] {
+        self.camera.screen_to_world(p, self.viewport())
+    }
+
+    /// What is under a pointer position, with nodes where they are now.
+    fn pick(&mut self, p: [f32; 2]) -> Option<Hit> {
+        self.refresh_picker();
+        self.picker.pick(self.world_at(p), self.camera.scale)
+    }
+
+    fn refresh_picker(&mut self) {
+        if std::mem::take(&mut self.picker_stale) {
+            self.picker = Picker::new(&self.scene);
+        }
+    }
+
+    /// Steps the layout to the frame at `timestamp` (ms) and moves the drawn
+    /// nodes. Does nothing while the layout is asleep.
+    fn advance(&mut self, timestamp: f64) {
+        let seconds = self.last_step.map_or(FIRST_STEP_S, |last| ((timestamp - last) / 1000.0) as f32);
+        if self.layout.step(seconds) {
+            self.last_step = Some(timestamp);
+            for (node, &center) in self.scene.nodes.iter_mut().zip(self.layout.positions()) {
+                node.center = center;
+            }
+            if let Some(renderer) = &mut self.renderer {
+                renderer.set_scene(&self.scene);
+            }
+            self.picker_stale = true;
+        }
+        if self.layout.is_asleep() {
+            self.last_step = None;
+            if self.picker_stale {
+                self.refresh_picker();
+                // Nodes may have been dragged beyond the old edges.
+                self.bounds = self.scene.bounds().unwrap_or(self.bounds);
+            }
+        }
+    }
+
+    fn set_cursor(&self, cursor: &str) {
+        let _ = self.canvas.style().set_property("cursor", cursor);
+    }
 }
 
 /// The DOM layers the canvas drives: tooltips, the time ruler, and the
@@ -136,6 +202,9 @@ pub async fn start(canvas: HtmlCanvasElement, graph: Graph, overlays: Overlays) 
         layout,
         scene,
         picker,
+        picker_stale: false,
+        press: None,
+        last_step: None,
         hovered: None,
         pointer: None,
         tooltip: overlays.tooltip,
@@ -210,7 +279,9 @@ fn listen_context_loss(canvas: &HtmlCanvasElement, state: &Shared) -> Result<(),
                 (s.canvas.clone(), s.scene.clone())
             };
             match new_renderer(&canvas, &scene).await {
-                Ok(renderer) => {
+                Ok(mut renderer) => {
+                    // Nodes may have moved while it was being built.
+                    renderer.set_scene(&state.borrow().scene);
                     state.borrow_mut().renderer = Some(renderer);
                     request_redraw(&state);
                 }
@@ -242,14 +313,22 @@ fn initial_camera(bounds: Rect, viewport: [f32; 2], root: Option<[f32; 2]>) -> C
     Camera { center: root.unwrap_or(fit.center), scale: INITIAL_SCALE_MIN }
 }
 
-/// Drag on the canvas pans; the wheel and trackpad pinch zoom at the cursor.
+/// A drag on a node moves it; a drag elsewhere pans; the wheel and trackpad
+/// pinch zoom at the cursor.
 fn listen_pointer(canvas: &HtmlCanvasElement, state: &Shared) -> Result<(), String> {
     on(canvas, "pointerdown", state, |s, e: PointerEvent| {
-        if e.button() != 0 {
+        // One gesture at a time.
+        if e.button() != 0 || s.press.is_some() || s.pan.is_some() {
             return false;
         }
         let _ = s.canvas.set_pointer_capture(e.pointer_id());
-        s.pan = Some((e.pointer_id(), [e.offset_x() as f32, e.offset_y() as f32]));
+        let p = [e.offset_x() as f32, e.offset_y() as f32];
+        match s.pick(p) {
+            Some(Hit::Node(node)) => {
+                s.press = Some(Press { pointer: e.pointer_id(), node, start: p, dragging: false });
+            }
+            _ => s.pan = Some((e.pointer_id(), p)),
+        }
         s.tooltip.set(None);
         false
     })?;
@@ -257,6 +336,13 @@ fn listen_pointer(canvas: &HtmlCanvasElement, state: &Shared) -> Result<(), Stri
         let p = [e.offset_x() as f32, e.offset_y() as f32];
         let mut s = state.borrow_mut();
         s.pointer = Some(p);
+        if let Some(press) = s.press {
+            if press.pointer != e.pointer_id() {
+                return false;
+            }
+            drop(s);
+            return move_press(state, press, p);
+        }
         match s.pan {
             Some((id, last)) if id == e.pointer_id() => {
                 let bounds = s.bounds;
@@ -266,24 +352,36 @@ fn listen_pointer(canvas: &HtmlCanvasElement, state: &Shared) -> Result<(), Stri
                 true
             }
             _ => {
-                let viewport = s.viewport();
-                let world = s.camera.screen_to_world(p, viewport);
-                let hit = s.picker.pick(world, s.camera.scale);
+                let hit = s.pick(p);
                 drop(s);
                 set_hover(state, hit)
             }
         }
     })?;
     on_shared(canvas, "pointerleave", state, |state, _: PointerEvent| {
-        state.borrow_mut().pointer = None;
+        let mut s = state.borrow_mut();
+        s.pointer = None;
+        // A held node stays lit wherever the pointer goes.
+        if s.press.is_some() {
+            return false;
+        }
+        drop(s);
         set_hover(state, None)
     })?;
-    for end in ["pointerup", "pointercancel"] {
+    // `lostpointercapture` covers a release that never arrives as `pointerup`.
+    for end in ["pointerup", "pointercancel", "lostpointercapture"] {
         on(canvas, end, state, |s, e: PointerEvent| {
             if s.pan.is_some_and(|(id, _)| id == e.pointer_id()) {
                 s.pan = None;
             }
-            false
+            let Some(press) = s.press.filter(|press| press.pointer == e.pointer_id()) else { return false };
+            s.press = None;
+            if !press.dragging {
+                return false; // a click: M4 opens the node
+            }
+            s.layout.drag_end();
+            s.set_cursor("pointer");
+            true
         })?;
     }
     on(canvas, "wheel", state, |s, e: WheelEvent| {
@@ -297,11 +395,39 @@ fn listen_pointer(canvas: &HtmlCanvasElement, state: &Shared) -> Result<(), Stri
         let speed = if e.ctrl_key() { PINCH_ZOOM } else { WHEEL_ZOOM };
         let factor = (-(e.delta_y() as f32) * line * speed).exp();
         let viewport = s.viewport();
-        s.camera.zoom_at([e.offset_x() as f32, e.offset_y() as f32], factor, viewport);
+        let at = [e.offset_x() as f32, e.offset_y() as f32];
+        s.camera.zoom_at(at, factor, viewport);
         s.camera.clamp_to(s.bounds);
+        // A held node stays under the pointer.
+        if s.press.is_some_and(|press| press.dragging) {
+            let world = s.world_at(at);
+            s.layout.drag_move(world);
+        }
         true
     })?;
     Ok(())
+}
+
+/// The pointer holding a node moved to `p`: starts the drag once it is past
+/// the threshold, then moves the node. Returns whether to redraw.
+fn move_press(state: &Shared, press: Press, p: [f32; 2]) -> bool {
+    let starting = !press.dragging;
+    if starting {
+        if (p[0] - press.start[0]).hypot(p[1] - press.start[1]) < DRAG_THRESHOLD_PX {
+            return false;
+        }
+        set_hover(state, Some(Hit::Node(press.node)));
+    }
+    let mut s = state.borrow_mut();
+    if starting {
+        s.press = Some(Press { dragging: true, ..press });
+        let grab = s.world_at(press.start);
+        s.layout.drag_start(press.node, grab);
+        s.set_cursor("grabbing");
+    }
+    let world = s.world_at(p);
+    s.layout.drag_move(world);
+    true
 }
 
 /// Changes what the pointer is over: restyles the scene (hover lighting),
@@ -319,14 +445,14 @@ fn set_hover(state: &Shared, hit: Option<Hit>) -> bool {
     if let Some(renderer) = renderer {
         renderer.set_scene(scene);
     }
-    let _ = s.canvas.style().set_property("cursor", if hit.is_some() { "pointer" } else { "" });
+    s.set_cursor(if hit.is_some() { "pointer" } else { "" });
 
     if hit.is_some() {
         let generation = s.hover_generation;
         let state = state.clone();
         let show = Closure::once_into_js(move || {
             let s = state.borrow();
-            if s.hover_generation != generation || s.pan.is_some() {
+            if s.hover_generation != generation || s.pan.is_some() || s.press.is_some() {
                 return;
             }
             if let (Some(text), Some(at)) = (tooltip_text(&s), s.pointer) {
@@ -388,36 +514,49 @@ fn on_shared<E: JsCast + 'static>(
 }
 
 /// Schedules one frame, unless one is already pending. Nothing is drawn
-/// while nothing changes.
+/// while nothing changes; while the layout is awake, each frame schedules the
+/// next.
 fn request_redraw(state: &Shared) {
     if std::mem::replace(&mut state.borrow_mut().frame_pending, true) {
         return;
     }
     let state = state.clone();
     let frame = Closure::once_into_js(move |timestamp: f64| {
-        let mut s = state.borrow_mut();
-        s.frame_pending = false;
-        let started = now();
-        let ticks = match s.layout.timeline() {
-            Some(t) => ruler::ticks(&t, &s.camera, s.viewport()),
-            None => Vec::new(),
+        let awake = {
+            let mut s = state.borrow_mut();
+            s.frame_pending = false;
+            draw(&mut s, timestamp);
+            !s.layout.is_asleep()
         };
-        let gridlines = ruler::gridlines(&ticks);
-        if s.ruler.with_untracked(|old| *old != ticks) {
-            s.ruler.set(ticks);
-        }
-        let CanvasState { renderer, camera, .. } = &mut *s;
-        let Some(renderer) = renderer else { return };
-        renderer.render(camera, &gridlines);
-        s.frames += 1;
-        let work = now() - started;
-        if let Some(stats) = &mut s.stats {
-            stats.record(timestamp, work);
+        if awake {
+            request_redraw(&state);
         }
     });
     window()
         .request_animation_frame(frame.unchecked_ref())
         .expect("requestAnimationFrame");
+}
+
+/// Draws the frame at `timestamp`, stepping the layout first.
+fn draw(s: &mut CanvasState, timestamp: f64) {
+    let started = now();
+    s.advance(timestamp);
+    let ticks = match s.layout.timeline() {
+        Some(t) => ruler::ticks(&t, &s.camera, s.viewport()),
+        None => Vec::new(),
+    };
+    let gridlines = ruler::gridlines(&ticks);
+    if s.ruler.with_untracked(|old| *old != ticks) {
+        s.ruler.set(ticks);
+    }
+    let CanvasState { renderer, camera, .. } = s;
+    let Some(renderer) = renderer else { return };
+    renderer.render(camera, &gridlines);
+    s.frames += 1;
+    let work = now() - started;
+    if let Some(stats) = &mut s.stats {
+        stats.record(timestamp, work);
+    }
 }
 
 /// Sets the canvas's drawing-buffer size to its CSS size times the device
