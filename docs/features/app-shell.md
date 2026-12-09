@@ -56,7 +56,7 @@ The cursor becomes a pointer over a node or an edge. Leaving the canvas clears t
 
 **Tooltips.** After the pointer rests on an item for `TOOLTIP_DELAY_MS` (300 ms) a DOM tooltip appears next to it: a node's full title, only if it was cut short with "…" (`Renderer::title_truncated`) or the node is a pill; an edge's label, else "Cause → Effect". A hover change, a pan or a zoom hides it. The timer checks a hover generation counter, so a stale timer shows nothing.
 
-The wheel and trackpad pinch (a wheel event with `ctrlKey`) zoom at the cursor; the canvas has `touch-action: none`. The camera stays clamped to the graph's bounds.
+The wheel, Command-scroll (the same event with `metaKey`, so it is an alias, not a separate path) and trackpad pinch (a wheel event with `ctrlKey`) zoom at the cursor; the canvas has `touch-action: none`. The camera stays clamped to the graph's bounds.
 
 **First view** (`initial_camera`). With a root: centered on it at the scale that would fit the whole graph (`Camera::fit` with `FIT_PADDING_PX`), between `INITIAL_SCALE_MIN` and `INITIAL_SCALE_MAX`. Without one: `Camera::fit` over the whole graph; if that would be smaller than `INITIAL_SCALE_MIN` (titles unreadable), `INITIAL_SCALE_MIN` on the graph's middle.
 

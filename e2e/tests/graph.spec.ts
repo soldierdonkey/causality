@@ -1,7 +1,7 @@
 // The graph loads and is drawn; the camera, hover, tooltips, the ruler and
 // on-demand redraw work. Scenarios: docs/features/app-shell.md and renderer.md, Tests.
 import { expect, test } from '@playwright/test';
-import { camera, center, edges, frames, nodes, onScreen, openGraph } from './hooks';
+import { camera, center, edges, frames, node, nodes, onScreen, openGraph } from './hooks';
 
 for (const graph of ['_feature-test', '_feature-test-undated', '_stress']) {
   test(`${graph}: every node and edge of the bundle is drawn`, async ({ page, request }) => {
@@ -55,6 +55,21 @@ test('drag pans and the wheel zooms at the cursor', async ({ page }) => {
   const after = (await nodes(page)).find((n) => n.id === target.id)!;
   expect(center(after).x).toBeCloseTo(at.x, 0);
   expect(center(after).y).toBeCloseTo(at.y, 0);
+});
+
+test('command-scroll zooms like the plain wheel, at the cursor', async ({ page }) => {
+  await openGraph(page, '_feature-test-undated');
+  const target = onScreen(await nodes(page))[0];
+  const at = center(target);
+  await page.mouse.move(at.x, at.y);
+  const before = await camera(page);
+  await page.keyboard.down('Meta');
+  await page.mouse.wheel(0, -300);
+  await page.keyboard.up('Meta');
+  await expect.poll(async () => (await camera(page)).scale).toBeGreaterThan(before.scale);
+  const after = center((await node(page, target.id))!);
+  expect(after.x).toBeCloseTo(at.x, 0);
+  expect(after.y).toBeCloseTo(at.y, 0);
 });
 
 test('hovering a node lights its direct neighbours and dims the rest', async ({ page }) => {
