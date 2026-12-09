@@ -115,7 +115,7 @@ impl LayoutState {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use crate::tests::graph;
     use crate::{Held, LayoutState, overlaps};
 

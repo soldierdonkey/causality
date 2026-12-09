@@ -42,6 +42,7 @@ const SLEEP_ENERGY: f32 = 0.5;
 /// …and, with nothing held, every body is this close to its anchor.
 const SNAP_DISTANCE: f32 = 0.1;
 
+mod drag;
 mod grid;
 mod place;
 mod sim;
@@ -77,6 +78,10 @@ pub struct LayoutState {
     velocities: Vec<[f32; 2]>,
     /// Where each node comes to rest. No two overlap.
     anchors: Vec<[f32; 2]>,
+    /// The anchors the graph opened with: authored or auto-placed.
+    base: Vec<[f32; 2]>,
+    /// Node indices in date order, then file order: who yields first.
+    order: Vec<usize>,
     /// Whether each node's x comes from its date.
     x_locked: Vec<bool>,
     held: Option<Held>,
@@ -97,7 +102,9 @@ impl LayoutState {
         LayoutState {
             positions: placement.anchors.clone(),
             velocities: vec![[0.0; 2]; graph.nodes.len()],
+            base: placement.anchors.clone(),
             anchors: placement.anchors,
+            order: placement.order,
             x_locked: placement.x_locked,
             held: None,
             pending: 0.0,

@@ -6,7 +6,7 @@ Progress = done steps / total steps in the todo file (rough).
 
 | Todo | Added | Progress | File |
 | --- | --- | --- | --- |
-| M3: timeline, grid, physics, drag; localStorage and write-back | 2026-12-08 | 4/11 | [todo/layout-m3-timeline-and-drag.md](todo/layout-m3-timeline-and-drag.md) |
+| M3: timeline, grid, physics, drag; localStorage and write-back | 2026-12-08 | 5/11 | [todo/layout-m3-timeline-and-drag.md](todo/layout-m3-timeline-and-drag.md) |
 | M4: Markdown overlay with zoom transition | 2026-12-08 | 0/8 | [todo/viewer-m4-overlay.md](todo/viewer-m4-overlay.md) |
 | M5: arrow clicks, in-overlay navigation, fly-to | 2026-12-08 | 0/7 | [todo/navigation-m5-arrows-and-fly-to.md](todo/navigation-m5-arrows-and-fly-to.md) |
 | M6: sidebar, filters, routing; assignment published | 2026-12-08 | 0/10 | [todo/sidebar-m6-sidebar-filters-routing.md](todo/sidebar-m6-sidebar-filters-routing.md) |

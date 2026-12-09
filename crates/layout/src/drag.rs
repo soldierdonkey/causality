@@ -1,0 +1,188 @@
+//! Dragging: holding a node, and where everything comes to rest on release.
+
+use cg_content_model::Position;
+
+use crate::grid::{cell_position, col_of, nearest_free, overlaps, row_of, x_of_col, y_of_row};
+use crate::{Held, LayoutState};
+
+impl LayoutState {
+    /// Picks up `node` with the pointer at `pointer` (world units). The node
+    /// stays where it is relative to the pointer until released.
+    pub fn drag_start(&mut self, node: usize, pointer: [f32; 2]) {
+        if node >= self.positions.len() {
+            return;
+        }
+        self.drag_end();
+        let p = self.positions[node];
+        self.held = Some(Held { node, offset: [p[0] - pointer[0], p[1] - pointer[1]] });
+        self.velocities[node] = [0.0; 2];
+        self.wake();
+    }
+
+    /// Moves the held node with the pointer. A dated node only moves
+    /// vertically.
+    pub fn drag_move(&mut self, pointer: [f32; 2]) {
+        let Some(Held { node, offset }) = self.held else { return };
+        if !pointer.iter().all(|v| v.is_finite()) {
+            return;
+        }
+        let x = if self.x_locked[node] { self.anchors[node][0] } else { pointer[0] + offset[0] };
+        self.positions[node] = [x, pointer[1] + offset[1]];
+        self.wake();
+    }
+
+    /// Releases the held node. The dropped node wins: its anchor snaps to the
+    /// nearest cell, even an occupied one. Each node whose anchor now overlaps
+    /// it moves to its nearest free cell; every other node keeps its anchor
+    /// and springs back to it.
+    pub fn drag_end(&mut self) {
+        let Some(Held { node, .. }) = self.held.take() else { return };
+        let p = self.positions[node];
+        let x = if self.x_locked[node] { self.anchors[node][0] } else { x_of_col(col_of(p[0])) };
+        self.anchors[node] = [x, y_of_row(row_of(p[1]))];
+
+        let dropped = self.anchors[node];
+        let (displaced, mut kept): (Vec<usize>, Vec<usize>) = self
+            .order
+            .iter()
+            .copied()
+            .filter(|&i| i != node)
+            .partition(|&i| overlaps(self.anchors[i], dropped));
+        kept.push(node);
+        for i in displaced {
+            let anchors = &self.anchors;
+            let free = nearest_free(anchors[i], self.x_locked[i], |p| kept.iter().all(|&j| !overlaps(p, anchors[j])));
+            self.anchors[i] = free;
+            kept.push(i);
+        }
+        self.wake();
+    }
+
+    /// The node being dragged.
+    pub fn held(&self) -> Option<usize> {
+        self.held.map(|h| h.node)
+    }
+
+    /// Every node whose anchor differs from where it was when the graph was
+    /// opened (authored or auto-placed): what the reader moved or displaced.
+    pub fn changed_anchors(&self) -> Vec<(usize, Position)> {
+        (0..self.anchors.len())
+            .filter_map(|i| {
+                let now = cell_position(self.anchors[i], self.x_locked[i]);
+                (now != cell_position(self.base[i], self.x_locked[i])).then_some((i, now))
+            })
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use cg_content_model::{Graph, Position};
+
+    use crate::sim::tests::run_to_sleep;
+    use crate::tests::graph;
+    use crate::{CELL_H, CELL_W, LayoutState};
+
+    fn free_graph() -> Graph {
+        graph(&[
+            ("a", "position: { x: 0, y: 0 }\n"),
+            ("b", "position: { x: 0, y: 4 }\n"),
+            ("c", "position: { x: 20, y: 0 }\n"),
+        ])
+    }
+
+    fn at(col: i64, row: i64) -> Position {
+        Position { x: Some(col), y: row }
+    }
+
+    /// Drags node `i` so its center follows the pointer to `to`, then drops it.
+    fn drag(l: &mut LayoutState, i: usize, to: [f32; 2]) {
+        l.drag_start(i, l.positions()[i]);
+        l.drag_move(to);
+        for _ in 0..30 {
+            l.step(1.0 / 60.0);
+        }
+        l.drag_end();
+        run_to_sleep(l);
+    }
+
+    #[test]
+    fn the_grab_point_is_kept() {
+        let mut l = LayoutState::new(&free_graph());
+        l.drag_start(0, [50.0, 10.0]);
+        l.drag_move([250.0, 110.0]);
+        assert_eq!(l.positions()[0], [200.0, 100.0]);
+        assert_eq!(l.held(), Some(0));
+    }
+
+    #[test]
+    fn a_drop_snaps_to_the_nearest_cell() {
+        let mut l = LayoutState::new(&free_graph());
+        drag(&mut l, 0, [10.3 * CELL_W, 9.8 * CELL_H]);
+        assert_eq!(l.positions()[0], [10.0 * CELL_W, 10.0 * CELL_H]);
+        assert_eq!(l.changed_anchors(), [(0, at(10, 10))]);
+        assert_eq!(l.held(), None);
+    }
+
+    #[test]
+    fn the_dropped_node_wins_and_the_neighbour_moves() {
+        let mut l = LayoutState::new(&free_graph());
+        // Drop `a` one row above `b`'s anchor: they would overlap.
+        drag(&mut l, 0, [0.0, 3.0 * CELL_H]);
+        // `b` goes to its nearest free cell from row 4: one down, on row 5.
+        assert_eq!(l.changed_anchors(), [(0, at(0, 3)), (1, at(0, 5))]);
+        assert_eq!(l.positions()[1], [0.0, 5.0 * CELL_H]);
+        assert_eq!(l.positions()[2], [20.0 * CELL_W, 0.0]);
+    }
+
+    #[test]
+    fn neighbours_that_do_not_overlap_the_drop_spring_back() {
+        let mut l = LayoutState::new(&free_graph());
+        l.drag_start(0, [0.0, 0.0]);
+        // Sweep past `b`, pushing it, and drop far away.
+        for y in 0..60 {
+            l.drag_move([0.0, y as f32 * 8.0]);
+            l.step(1.0 / 60.0);
+        }
+        l.drag_end();
+        run_to_sleep(&mut l);
+        assert_eq!(l.positions()[1], [0.0, 4.0 * CELL_H]);
+        assert_eq!(l.changed_anchors().len(), 1);
+    }
+
+    #[test]
+    fn a_dated_node_only_moves_vertically() {
+        let g = graph(&[("a", "date: 1900\n"), ("b", "date: 1950..1960\n")]);
+        let mut l = LayoutState::new(&g);
+        let x = l.positions()[1][0];
+        l.drag_start(1, l.positions()[1]);
+        l.drag_move([x + 500.0, 8.0 * CELL_H]);
+        assert_eq!(l.positions()[1], [x, 8.0 * CELL_H]);
+        l.step(1.0 / 60.0);
+        assert_eq!(l.positions()[1][0], x);
+        l.drag_end();
+        run_to_sleep(&mut l);
+        assert_eq!(l.positions()[1], [x, 8.0 * CELL_H]);
+        assert_eq!(l.changed_anchors(), [(1, Position { x: None, y: 8 })]);
+    }
+
+    #[test]
+    fn dragging_back_leaves_nothing_changed() {
+        let mut l = LayoutState::new(&free_graph());
+        drag(&mut l, 0, [400.0, 400.0]);
+        drag(&mut l, 0, [3.0, -2.0]);
+        assert!(l.changed_anchors().is_empty());
+    }
+
+    #[test]
+    fn stray_calls_are_ignored() {
+        let mut l = LayoutState::new(&free_graph());
+        l.drag_move([1.0, 1.0]);
+        l.drag_end();
+        l.drag_start(99, [0.0, 0.0]);
+        assert!(l.is_asleep() && l.held().is_none());
+        l.drag_start(0, [0.0, 0.0]);
+        l.drag_move([f32::NAN, 0.0]);
+        assert_eq!(l.positions()[0], [0.0, 0.0]);
+    }
+}

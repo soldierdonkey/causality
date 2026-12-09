@@ -5,12 +5,12 @@ The `cg-layout` crate. It turns a `Graph` into node positions and keeps them mov
 ## Files
 
 - `crates/layout/Cargo.toml`: depends only on `cg-content-model`.
-- `crates/layout/src/lib.rs`: the grid sizes `CELL_W`, `CELL_H`, `NODE_W`, `NODE_H`; the tunables; `authored_overlaps`; `LayoutState` with `new`, `positions`, `whiskers` and `timeline`. Planned for M3: `drag_start`, `drag_move`, `drag_end`.
+- `crates/layout/src/lib.rs`: the grid sizes `CELL_W`, `CELL_H`, `NODE_W`, `NODE_H`; the tunables; `authored_overlaps`; `LayoutState` with `new`, `positions`, `whiskers` and `timeline`.
 - `crates/layout/src/timeline.rs`: `Timeline` (date ↔ x), `Whisker`, and the automatic scale (`timeline_for`).
 - `crates/layout/src/grid.rs`: `col_of`, `row_of`, `x_of_col`, `y_of_row`, `overlaps`; `nearest_free`.
 - `crates/layout/src/place.rs`: `place` (authored positions, auto-placement and edge depth), `settle`, `Overlap`.
 - `crates/layout/src/sim.rs`: `step`, `is_asleep`; anchor springs, footprint collisions, damping, fixed timestep, sleep.
-- `crates/layout/src/drag.rs` (planned): pinning, axis locking, and the release rules.
+- `crates/layout/src/drag.rs`: `drag_start`, `drag_move`, `drag_end`, `held`, the release rules, and `changed_anchors`.
 
 ## How it works
 
@@ -54,13 +54,13 @@ The `cg-layout` crate. It turns a `Graph` into node positions and keeps them mov
 **Drawn size.** The renderer is given boxes inset by `NODE_INSET` on each side (152×48), so boxes whose footprints touch still show a gap.
 
 **Dragging:**
-- `drag_start` pins the node.
-- `drag_move` follows the pointer. In timeline mode, a dated node's x is locked, so it only moves vertically. Nodes in its path are pushed aside by the collision force.
-- `drag_end`:
-  1. The dragged node's anchor snaps to the nearest free cell.
-  2. Every other node springs back to its own anchor, *unless* that anchor now overlaps the dropped node.
-  3. In that case, the node's anchor moves to the nearest free cell (a breadth-first search outward), and the node glides there.
-  4. `changed_anchors()` reports what moved, for [persistence](persistence.md).
+- `drag_start(node, pointer)` holds the node, keeping the offset between the pointer and its center.
+- `drag_move(pointer)` moves it with the pointer. In timeline mode, a dated node's x is locked, so it only moves vertically. Nodes in its path are pushed aside by the collision force.
+- `drag_end()`, the **drop rule: the dropped node wins.**
+  1. Its anchor snaps to the nearest cell where it was released, even if that cell is occupied.
+  2. Every node whose anchor now overlaps it moves to its nearest free cell, taken in date then file order, and glides there.
+  3. Every other node keeps its anchor and springs back to it.
+- `changed_anchors()` lists the nodes whose anchor differs from the one it had when the graph was opened (authored or auto-placed), for [persistence](persistence.md).
 
 Readers and authors drag the same way. There is no separate layout mode.
 
@@ -86,6 +86,7 @@ These are constants in `crates/layout/src/lib.rs`, tuned by feel during M3.
 
 ## Tests
 
+- Dragging (unit): the grab point is kept; a drop snaps to a cell; the dropped node wins and the overlapped neighbour moves; others spring back; a dated node moves only vertically; dragging back changes nothing; stray and non-finite calls are ignored.
 - Simulation (unit): starts at rest; springs bring bodies home; bodies pass each other when nothing is held; a held node pushes others away; dated nodes are pushed only vertically; a long pause isn't a huge step.
 - Grid (unit): cell round trips, touching vs. overlapping, breadth-first order, a locked x kept exactly.
 - Timeline (unit): 1–2–5 steps, the busiest window setting the scale, the clamped total width, spans of one day and of millennia.
@@ -98,6 +99,8 @@ These are constants in `crates/layout/src/lib.rs`, tuned by feel during M3.
 - By hand: dragging feels smooth, and neighbors glide rather than jump. Say what was checked ([AGENTS.md](../../AGENTS.md) rule 7).
 
 ## Changes
+
+- 2026-12-08: Dragging with the drop rule, and `changed_anchors()` ([M3](../todo/layout-m3-timeline-and-drag.md)).
 
 - 2026-12-08: The simulation (springs, footprint collision while held, damping, sleep). Drawn boxes are inset to 152×48 ([M3](../todo/layout-m3-timeline-and-drag.md)).
 
