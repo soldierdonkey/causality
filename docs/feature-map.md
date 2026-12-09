@@ -12,7 +12,7 @@ Paths are repo-relative. **(planned)** marks paths that don't exist yet. Remove 
 | --- | --- | --- |
 | content-model | `crates/content-model/` | Parses and validates graph folders into `Graph`; `HistDate`; edge merging; position write-back |
 | layout | `crates/layout/` | Timeline mapping, grid, auto-placement, physics, drag rules |
-| renderer | `crates/renderer/` | wgpu/WebGL2 drawing of a `Scene`, camera, fly-to, picking, level of detail, bundled font |
+| renderer | `crates/renderer/` | wgpu/WebGL2 drawing of a `Scene`, camera, fly-to, picking, level of detail, title text (Canvas2D glyph atlas) |
 | cli | `crates/cli/` | `cg check`, `cg bundle`, `cg apply-layout`, `cg stress` |
 | app-shell | `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` | Workspace and toolchain |
 
@@ -22,6 +22,7 @@ Paths are repo-relative. **(planned)** marks paths that don't exist yet. Remove 
 | --- | --- | --- |
 | app-shell | `crates/app/Cargo.toml`, `index.html`, `style.css`, `src/main.rs`, `src/canvas.rs` | Mount, render loop, canvas sizing, page styles |
 | app-shell | `crates/app/src/load.rs`, `src/scene.rs` | Fetching the bundle and choosing the graph; building the `Scene` |
+| app-shell | `crates/app/fonts/` | Source Sans 3 (regular, bold) woff2, shared by the canvas titles and the DOM |
 | app-shell | `crates/app/src/state.rs`, `src/ruler.rs`, `src/tooltip.rs`, `src/landing.rs` (planned) | App state, time ruler, tooltips, landing page |
 | app-shell | `crates/app/graphs/` (generated, not tracked) | `cg bundle` output; Trunk copies it into `dist/` |
 | viewer | `crates/app/src/overlay.rs`, `crates/app/src/markdown.rs` (planned) | Overlay panel, open and close animation, Markdown rendering, wiki links, images |
@@ -51,7 +52,7 @@ Paths are repo-relative. **(planned)** marks paths that don't exist yet. Remove 
 | agent-commands | `AGENTS.md`, `CLAUDE.md`, `.claude/commands/resolve.md` | Contributor rules and the `/resolve` slash command |
 | (repo-wide) | `README.md`, `CHANGELOG.md`, `.gitignore` | Project overview, changes, ignore rules |
 | (repo-wide) | `docs/` | These docs: [README.md](README.md) is the index |
-| renderer | `THIRD_PARTY_NOTICES.md` (planned, M2) | License of the bundled font |
+| renderer | `THIRD_PARTY_NOTICES.md` | License of the self-hosted font |
 
 ## Research notes
 

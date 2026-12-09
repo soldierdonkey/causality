@@ -1,12 +1,30 @@
 /* Page shell only: layout, and later the overlay, sidebar and transitions. */
 
+/* Source Sans 3 (SIL OFL 1.1, see THIRD_PARTY_NOTICES.md), shared by the
+   canvas titles (FONT_FAMILY in src/canvas.rs) and the DOM. */
+@font-face {
+  font-family: "Source Sans 3";
+  src: url("fonts/SourceSans3-Regular.otf.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Source Sans 3";
+  src: url("fonts/SourceSans3-Bold.otf.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 html,
 body {
   margin: 0;
   height: 100%;
   overflow: hidden;
   background: #f7f5f0; /* matches BACKGROUND in src/scene.rs */
-  font-family: system-ui, sans-serif;
+  font-family: "Source Sans 3", system-ui, sans-serif;
 }
 
 /* Full-window drawing surface, behind every DOM layer. */

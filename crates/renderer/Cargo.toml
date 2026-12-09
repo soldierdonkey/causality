@@ -1,6 +1,6 @@
 [package]
 name = "cg-renderer"
-description = "Draws a Scene with wgpu on WebGL2: node boxes, camera, picking"
+description = "Draws a Scene with wgpu on WebGL2: nodes, titles, edges, camera, picking"
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
@@ -12,3 +12,17 @@ wgpu = { version = "31", default-features = false, features = ["webgl", "wgsl", 
 [dev-dependencies]
 # Validates the WGSL and translates it to GLSL ES 3.0, as WebGL2 will.
 naga = { version = "31", features = ["wgsl-in", "glsl-out"] }
+
+# Canvas2D text measuring and glyph rasterizing (text.rs); natively a stub is used.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = [
+    "CanvasRenderingContext2d",
+    "Document",
+    "Element",
+    "HtmlCanvasElement",
+    "ImageData",
+    "TextMetrics",
+    "Window",
+] }

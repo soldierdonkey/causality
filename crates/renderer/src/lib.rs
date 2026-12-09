@@ -4,12 +4,18 @@
 mod camera;
 mod nodes;
 mod scene;
+pub mod text;
 
-pub use camera::Camera;
+pub use camera::{Camera, SCALE_MAX, SCALE_MIN};
 pub use nodes::{NodeInstance, hex};
 pub use scene::{Emphasis, NodeKind, Rect, Scene, SceneNode};
+pub use text::{TextRenderer, platform_text};
+
+use std::borrow::Cow;
+use std::collections::{BTreeSet, HashMap};
 
 use bytemuck::{Pod, Zeroable};
+use text::{Atlas, GlyphInstance, PlacedTitle, TitleLayout, Weight};
 
 /// A failure while setting up the GPU. Shown to the reader by the app.
 #[derive(Debug)]
@@ -27,7 +33,7 @@ fn err(context: &str, e: impl std::fmt::Display) -> RendererError {
     RendererError(format!("{context}: {e}"))
 }
 
-/// Must match `Globals` in `shaders/nodes.wgsl`.
+/// Must match `Globals` in `shaders/common.wgsl`.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Globals {
@@ -36,7 +42,58 @@ struct Globals {
     scale: f32,
     /// 0–1: how far minor nodes have turned into pills (level of detail).
     pill: f32,
-    _pad: [f32; 2],
+    pixel_ratio: f32,
+    /// The atlas level the glyph quads were built for.
+    text_level: f32,
+}
+
+/// A vertex buffer that grows to fit what is written to it.
+struct GrowBuffer {
+    label: &'static str,
+    usage: wgpu::BufferUsages,
+    buffer: wgpu::Buffer,
+    capacity: u64,
+    /// Number of items last written.
+    len: u32,
+}
+
+impl GrowBuffer {
+    fn new(device: &wgpu::Device, label: &'static str) -> Self {
+        let usage = wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST;
+        let capacity = 4096;
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size: capacity, usage, mapped_at_creation: false });
+        GrowBuffer { label, usage, buffer, capacity, len: 0 }
+    }
+
+    fn write<T: Pod>(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, items: &[T]) {
+        let bytes: &[u8] = bytemuck::cast_slice(items);
+        if bytes.len() as u64 > self.capacity {
+            self.capacity = (bytes.len() as u64).next_power_of_two();
+            self.buffer = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some(self.label),
+                size: self.capacity,
+                usage: self.usage,
+                mapped_at_creation: false,
+            });
+        }
+        if !bytes.is_empty() {
+            queue.write_buffer(&self.buffer, 0, bytes);
+        }
+        self.len = items.len() as u32;
+    }
+}
+
+/// The glyph atlas on the GPU, and the titles that use it.
+struct TextState {
+    backend: Box<dyn TextRenderer>,
+    /// Every (glyph, weight) in the atlas.
+    glyphs: BTreeSet<(char, Weight)>,
+    atlas: Option<Atlas>,
+    bind_group: Option<wgpu::BindGroup>,
+    layouts: HashMap<(String, Weight), TitleLayout>,
+    titles: Vec<PlacedTitle>,
+    /// The level the glyph buffer was built for; 0 when it must be rebuilt.
+    built_level: u32,
 }
 
 pub struct Renderer {
@@ -47,22 +104,27 @@ pub struct Renderer {
     /// Physical pixels per CSS pixel (the browser's `devicePixelRatio`).
     pixel_ratio: f32,
     globals: wgpu::Buffer,
-    bind_group: wgpu::BindGroup,
+    globals_bind_group: wgpu::BindGroup,
+    atlas_layout: wgpu::BindGroupLayout,
+    atlas_sampler: wgpu::Sampler,
     node_pipeline: wgpu::RenderPipeline,
-    node_buffer: wgpu::Buffer,
-    node_capacity: usize,
-    node_count: usize,
+    text_pipeline: wgpu::RenderPipeline,
+    nodes: GrowBuffer,
+    glyphs: GrowBuffer,
+    text: TextState,
     background: [f32; 4],
 }
 
 impl Renderer {
     /// Sets up WebGL2 on `target` (in the app, `SurfaceTarget::Canvas`).
-    /// `width` and `height` are in physical pixels.
+    /// `width` and `height` are in physical pixels. `text` measures and
+    /// rasterizes titles ([`platform_text`]).
     pub async fn new(
         target: impl Into<wgpu::SurfaceTarget<'static>>,
         width: u32,
         height: u32,
         pixel_ratio: f32,
+        text: Box<dyn TextRenderer>,
     ) -> Result<Self, RendererError> {
         let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
         desc.backends = wgpu::Backends::GL;
@@ -116,7 +178,7 @@ impl Renderer {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        let globals_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("globals"),
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
@@ -129,57 +191,79 @@ impl Renderer {
                 count: None,
             }],
         });
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let globals_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("globals"),
-            layout: &bind_group_layout,
+            layout: &globals_layout,
             entries: &[wgpu::BindGroupEntry { binding: 0, resource: globals.as_entire_binding() }],
         });
-        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("nodes"),
-            bind_group_layouts: &[Some(&bind_group_layout)],
-            immediate_size: 0,
+        let atlas_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("atlas"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
         });
-        let shader = device.create_shader_module(wgpu::include_wgsl!("shaders/nodes.wgsl"));
-        let node_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("nodes"),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                compilation_options: Default::default(),
-                buffers: &[Some(NodeInstance::layout())],
-            },
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format,
-                    blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            multiview_mask: None,
-            cache: None,
+        let atlas_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("atlas"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            ..Default::default()
         });
 
-        let node_capacity = 64;
-        let node_buffer = create_node_buffer(&device, node_capacity);
+        let pipelines = Pipelines { device: &device, format, globals: &globals_layout };
+        let node_pipeline = pipelines.build(
+            "nodes",
+            include_str!("shaders/nodes.wgsl"),
+            &[],
+            NodeInstance::layout(),
+            wgpu::PrimitiveTopology::TriangleList,
+        );
+        let text_pipeline = pipelines.build(
+            "text",
+            include_str!("shaders/text.wgsl"),
+            &[&atlas_layout],
+            GlyphInstance::layout(),
+            wgpu::PrimitiveTopology::TriangleList,
+        );
+
         let mut renderer = Self {
+            nodes: GrowBuffer::new(&device, "nodes"),
+            glyphs: GrowBuffer::new(&device, "glyphs"),
             surface,
             device,
             queue,
             config,
             pixel_ratio,
             globals,
-            bind_group,
+            globals_bind_group,
+            atlas_layout,
+            atlas_sampler,
             node_pipeline,
-            node_buffer,
-            node_capacity,
-            node_count: 0,
+            text_pipeline,
+            text: TextState {
+                backend: text,
+                glyphs: BTreeSet::new(),
+                atlas: None,
+                bind_group: None,
+                layouts: HashMap::new(),
+                titles: Vec::new(),
+                built_level: 0,
+            },
             background: [1.0; 4],
         };
         renderer.resize(width, height, pixel_ratio);
@@ -200,19 +284,99 @@ impl Renderer {
     pub fn set_scene(&mut self, scene: &Scene) {
         self.background = scene.background;
         let instances: Vec<NodeInstance> = scene.nodes.iter().map(nodes::instance).collect();
-        if instances.len() > self.node_capacity {
-            self.node_capacity = instances.len().next_power_of_two();
-            self.node_buffer = create_node_buffer(&self.device, self.node_capacity);
+        self.nodes.write(&self.device, &self.queue, &instances);
+        self.set_titles(scene);
+    }
+
+    /// Whether node `i`'s title was cut short with "…" in the last scene.
+    pub fn title_truncated(&self, i: usize) -> bool {
+        self.text.titles.get(i).is_some_and(|t| t.layout.truncated)
+    }
+
+    fn set_titles(&mut self, scene: &Scene) {
+        let t = &mut self.text;
+        t.titles.clear();
+        let mut missing = false;
+        for node in &scene.nodes {
+            let weight = match node.kind {
+                NodeKind::Major => Weight::Bold,
+                NodeKind::Minor => Weight::Regular,
+            };
+            let max_width = node.size[0] - 2.0 * text::TITLE_PAD_X;
+            let layout = t
+                .layouts
+                .entry((node.title.clone(), weight))
+                .or_insert_with(|| text::layout_title(t.backend.as_mut(), &node.title, weight, max_width))
+                .clone();
+            for line in &layout.lines {
+                for &(c, _) in &line.glyphs {
+                    missing |= t.glyphs.insert((c, weight));
+                }
+            }
+            let style = nodes::style(node);
+            let color = [style.title[0], style.title[1], style.title[2], style.title[3] * style.opacity];
+            t.titles.push(PlacedTitle { layout, weight, center: node.center, color, minor: node.kind == NodeKind::Minor });
         }
-        if !instances.is_empty() {
-            self.queue.write_buffer(&self.node_buffer, 0, bytemuck::cast_slice(&instances));
+        if missing || t.atlas.is_none() {
+            self.rebuild_atlas();
         }
-        self.node_count = instances.len();
+        self.text.built_level = 0;
+    }
+
+    /// Draws every known glyph into a new atlas texture, with mipmaps.
+    fn rebuild_atlas(&mut self) {
+        let max = self.device.limits().max_texture_dimension_2d;
+        let atlas = Atlas::build(self.text.backend.as_mut(), &self.text.glyphs, max);
+        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("atlas"),
+            size: wgpu::Extent3d { width: atlas.width, height: atlas.height, depth_or_array_layers: 1 },
+            mip_level_count: text::MIP_LEVELS,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::R8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+            texture_binding_view_dimension: Some(wgpu::TextureViewDimension::D2),
+        });
+        let levels = std::iter::once((atlas.width, atlas.height, atlas.pixels.clone()))
+            .chain(text::mipmaps(&atlas.pixels, atlas.width, atlas.height, text::MIP_LEVELS));
+        for (mip, (w, h, pixels)) in levels.enumerate() {
+            self.queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &texture,
+                    mip_level: mip as u32,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                &pixels,
+                wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(w), rows_per_image: Some(h) },
+                wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+            );
+        }
+        let view = texture.create_view(&Default::default());
+        self.text.bind_group = Some(self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("atlas"),
+            layout: &self.atlas_layout,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) },
+                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&self.atlas_sampler) },
+            ],
+        }));
+        self.text.atlas = Some(atlas);
     }
 
     /// Draws one frame of the last scene set. The app calls this only when
     /// something changed.
     pub fn render(&mut self, camera: &Camera) {
+        let level = self.text.atlas.as_ref().map_or(1, |a| a.level_for(camera.scale * self.pixel_ratio));
+        if level != self.text.built_level
+            && let Some(atlas) = &self.text.atlas
+        {
+            let quads = text::glyph_instances(&self.text.titles, atlas, level);
+            self.glyphs.write(&self.device, &self.queue, &quads);
+            self.text.built_level = level;
+        }
+
         let globals = Globals {
             viewport: [
                 self.config.width as f32 / self.pixel_ratio,
@@ -221,7 +385,8 @@ impl Renderer {
             center: camera.center,
             scale: camera.scale,
             pill: 0.0,
-            _pad: [0.0; 2],
+            pixel_ratio: self.pixel_ratio,
+            text_level: level as f32,
         };
         self.queue.write_buffer(&self.globals, 0, bytemuck::bytes_of(&globals));
 
@@ -250,11 +415,19 @@ impl Renderer {
                 })],
                 ..Default::default()
             });
-            if self.node_count > 0 {
+            pass.set_bind_group(0, &self.globals_bind_group, &[]);
+            if self.nodes.len > 0 {
                 pass.set_pipeline(&self.node_pipeline);
-                pass.set_bind_group(0, &self.bind_group, &[]);
-                pass.set_vertex_buffer(0, self.node_buffer.slice(..));
-                pass.draw(0..6, 0..self.node_count as u32);
+                pass.set_vertex_buffer(0, self.nodes.buffer.slice(..));
+                pass.draw(0..6, 0..self.nodes.len);
+            }
+            if self.glyphs.len > 0
+                && let Some(atlas) = &self.text.bind_group
+            {
+                pass.set_pipeline(&self.text_pipeline);
+                pass.set_bind_group(1, atlas, &[]);
+                pass.set_vertex_buffer(0, self.glyphs.buffer.slice(..));
+                pass.draw(0..6, 0..self.glyphs.len);
             }
         }
         self.queue.submit([encoder.finish()]);
@@ -262,13 +435,61 @@ impl Renderer {
     }
 }
 
-fn create_node_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
-    device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("nodes"),
-        size: (capacity * size_of::<NodeInstance>()) as u64,
-        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-        mapped_at_creation: false,
-    })
+/// Builds the render pipelines, which all share the globals and blending.
+struct Pipelines<'a> {
+    device: &'a wgpu::Device,
+    format: wgpu::TextureFormat,
+    globals: &'a wgpu::BindGroupLayout,
+}
+
+impl Pipelines<'_> {
+    /// `body` is a shader from `shaders/`; `common.wgsl` is prepended.
+    fn build(
+        &self,
+        label: &str,
+        body: &str,
+        extra_groups: &[&wgpu::BindGroupLayout],
+        buffer: wgpu::VertexBufferLayout<'static>,
+        topology: wgpu::PrimitiveTopology,
+    ) -> wgpu::RenderPipeline {
+        let source = format!("{}\n{body}", include_str!("shaders/common.wgsl"));
+        let shader = self.device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some(label),
+            source: wgpu::ShaderSource::Wgsl(Cow::Owned(source)),
+        });
+        let groups: Vec<Option<&wgpu::BindGroupLayout>> =
+            std::iter::once(self.globals).chain(extra_groups.iter().copied()).map(Some).collect();
+        let layout = self.device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some(label),
+            bind_group_layouts: &groups,
+            immediate_size: 0,
+        });
+        self.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some(label),
+            layout: Some(&layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs_main"),
+                compilation_options: Default::default(),
+                buffers: &[Some(buffer)],
+            },
+            primitive: wgpu::PrimitiveState { topology, ..Default::default() },
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs_main"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: self.format,
+                    blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            multiview_mask: None,
+            cache: None,
+        })
+    }
 }
 
 #[cfg(test)]
@@ -279,5 +500,11 @@ mod tests {
     fn globals_is_a_multiple_of_16_bytes() {
         // WebGL2 uniform blocks use std140 layout.
         assert_eq!(size_of::<Globals>() % 16, 0);
+    }
+
+    #[test]
+    fn instance_strides_match_attributes() {
+        let last = GlyphInstance::ATTRIBUTES.last().unwrap();
+        assert_eq!(size_of::<GlyphInstance>() as u64, last.offset + last.format.size());
     }
 }

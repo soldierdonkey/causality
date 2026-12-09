@@ -4,7 +4,7 @@ The `cg-renderer` crate. It draws a `Scene` (node boxes, whiskers, edges, titles
 
 ## Files
 
-- `crates/renderer/Cargo.toml`: wgpu 31 (`webgl` and `wgsl` features only), bytemuck; naga as a dev-dependency. glyphon and lyon arrive in M2.
+- `crates/renderer/Cargo.toml`: wgpu 31 (`webgl` and `wgsl` features only), bytemuck; on `wasm32` only, web-sys, js-sys and wasm-bindgen for Canvas2D text; naga as a dev-dependency.
 - `crates/renderer/src/lib.rs`: `Renderer` (`new`, `resize`, `set_scene`, `render`), `RendererError`.
 - `crates/renderer/src/scene.rs`: `Scene`, `SceneNode`, `NodeKind`, `Emphasis`, `Rect` (world-space rectangles and `Scene::bounds`).
 - `crates/renderer/src/camera.rs`: `Camera { center, scale }`, `world_to_screen`, `screen_to_world`, `visible`, `pan_by`, `zoom_at`, `clamp_to`, `fit`; `SCALE_MIN`, `SCALE_MAX`. Planned for M5: `frame()` and the fly-to animation.
@@ -12,10 +12,11 @@ The `cg-renderer` crate. It draws a `Scene` (node boxes, whiskers, edges, titles
 - `crates/renderer/tests/shaders.rs`: checks that every shader validates and translates to GLSL ES 3.0, as WebGL2 needs.
 - `crates/renderer/src/whiskers.rs` (planned): instanced whisker lines and caps.
 - `crates/renderer/src/edges.rs`, `crates/renderer/src/shaders/edges.wgsl` (planned): Bézier tessellation, dashes, arrowheads.
-- `crates/renderer/src/text.rs` (planned): the `TextRenderer` trait and its glyphon implementation.
+- `crates/renderer/src/text.rs`: the `TextRenderer` trait with `Canvas2dText` (wasm32) and `StubText` (native); `layout_title` (two-line wrapping with "…"); the glyph `Atlas` (shelf packing, levels, `mipmaps`); `GlyphInstance` quads.
+- `crates/renderer/src/shaders/common.wgsl`: `Globals` and helpers, prepended to every shader by `Pipelines::build`.
+- `crates/renderer/src/shaders/text.wgsl`: glyph quads sampling the atlas.
 - `crates/renderer/src/pick.rs` (planned): spatial grid; hit-tests nodes and edges.
 - `crates/renderer/src/lod.rs` (planned): zoom thresholds.
-- `crates/renderer/fonts/` (planned): the bundled font. Its license goes in `THIRD_PARTY_NOTICES.md`.
 
 ## How it works
 
@@ -25,6 +26,8 @@ The `cg-renderer` crate. It draws a `Scene` (node boxes, whiskers, edges, titles
 3. Edges and arrowheads.
 4. Node boxes.
 5. Node titles.
+
+Every pipeline shares the `Globals` uniform (viewport, camera, `pill`, pixel ratio, text level) from `common.wgsl` and premultiplied-alpha blending; `Pipelines::build` prepends `common.wgsl` to each shader.
 
 Hover labels and tooltips are DOM, positioned by the app using `Camera::world_to_screen` ([app-shell](app-shell.md)).
 
@@ -42,6 +45,13 @@ Hover labels and tooltips are DOM, positioned by the app using `Camera::world_to
 | dimmed (another node is hovered, and this one isn't a direct neighbour) | 25% opacity (`DIM_OPACITY`) |
 
 Titles wrap to two lines and end with "…" if longer. The full title is in a DOM tooltip on hover.
+
+**Text.** Titles are drawn from a glyph atlas that the browser rasterizes:
+- `TextRenderer` is the platform's text engine: `measure(text, weight, px)` and `draw_atlas(width, height, draws)`. `Canvas2dText` uses an offscreen Canvas2D (`willReadFrequently`) with the app's `font-family`, so titles look like the DOM text. `StubText` (half an em per character, empty bitmap) keeps native builds and tests working.
+- `layout_title` wraps a title to at most two lines within the box width minus `TITLE_PAD_X` on each side, breaking between words (or inside a word that alone is too long). If the rest doesn't fit on line two, it is cut and ends with "…", and the layout is marked `truncated` (the app's tooltip reads `Renderer::title_truncated`). Pen positions are measured prefixes (`measureText` of the line up to each glyph), so kerning is kept. Major titles are bold, minor regular. Layouts are cached by (title, weight).
+- The `Atlas` holds every (glyph, weight) used by the scene at 1×, 2× and 4× of `TITLE_SIZE` pixels, shelf-packed into one 2048-wide R8 texture with 8 px of padding per glyph and 4 CPU box-filtered mip levels. If it would be taller than the device allows, the largest levels are dropped. It is rebuilt only when a new glyph appears.
+- Each frame picks the smallest level at least as large as the text on screen (`scale × pixel_ratio`); glyph quads are rebuilt only when that level changes. When one atlas pixel maps to one device pixel, `text.wgsl` snaps each glyph to the pixel grid, so it is drawn exactly as Canvas2D rasterized it.
+- The font is Source Sans 3, self-hosted by the app (`crates/app/fonts/`, [app-shell](app-shell.md)). The app awaits `document.fonts.load` for both weights before the renderer builds the atlas.
 
 **Whiskers.** A thin line at the node's vertical center, from start x to end x, with short vertical caps at both ends: `|----[Battle of the Bulge]----|`.
 - It is drawn in the node's category color at low opacity.
@@ -88,7 +98,8 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 ## Tests
 
 - Native unit tests: camera round-trips, panning, cursor-anchored zoom at and beyond the limits, `clamp_to`, `fit`, the `NodeInstance` stride against its vertex attributes, node styles for each kind and state, the `Globals` uniform size (std140), `hex()`.
-- `tests/shaders.rs`: every WGSL shader parses, validates, and translates to GLSL ES 3.0 with naga, so shader errors show up in `cargo test` instead of in the browser.
+- Text (unit, with `StubText`): one-line titles and pen positions, wrapping between words, "…" on the second line, a word too long for a line, non-ASCII titles; atlas packing without overlaps, level choice, dropping levels when too tall; mip averaging; glyph quads centered in the box at every level.
+- `tests/shaders.rs`: every WGSL shader (with `common.wgsl` prepended) parses, validates, and translates to GLSL ES 3.0 with naga, so shader errors show up in `cargo test` instead of in the browser.
 - Camera math for `frame` (M5). Native.
 - Picking near curves, at arrowheads, and where nodes overlap edges. Also native.
 - Performance: `content/_stress/` at 60 fps on a typical laptop; record the figure in Changes.
@@ -96,12 +107,14 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 
 ## Changes
 
+- 2026-12-08: Titles: a Canvas2D glyph atlas (1×, 2×, 4×, mipmapped) behind `TextRenderer`, two-line wrapping with "…", bold for major and regular for minor nodes, in self-hosted Source Sans 3. Checked by eye in headless Chrome at 1× and 2× pixel ratio: sharp, wrapped, accented letters and „quotes“ correct ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Node styles: major, minor, root (thicker border and glow), greyed, hovered and dimmed, computed in `nodes::style()`; the shader draws the glow and is ready for the pill morph ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: wgpu 31 on WebGL2 clears the canvas and draws `Scene.nodes` as instanced SDF rounded rectangles. Checked by hand in headless Chrome (SwiftShader) at 1× and 2× pixel ratio: one sharp box, centered. Release WASM is 1.8 MB before compression. No stress graph yet, so no fps figure ([M0](../roadmap.md)).
 - 2026-12-08: Planned. Not yet built ([M2](../todo/renderer-m2-draw-graph.md)).
 
 ## Gotchas
 
-- **Text** is the main risk: glyphon and wgpu must use matching versions, and text quality on WebGL varies. Keep text behind the `TextRenderer` trait. The fallback draws titles with Canvas2D into a texture atlas, at 1×, 2× and 4×.
+- **Text** stays behind the `TextRenderer` trait. glyphon was ruled out (it needs wgpu 30); an MSDF atlas could replace Canvas2D later behind the same trait. Above 4× (scale 4 on a 2× screen is 8 device px per unit) the 4× level is magnified and slightly soft.
+- The atlas is a per-glyph atlas, so ligatures and complex scripts (Arabic shaping, Indic clusters) are not shaped; titles in those scripts would need a per-title atlas.
 - **WASM size:** wgpu adds about 1–2 MB. Use `wasm-opt -Oz` and compression on the server, and show a loading screen.
-- The bundled font must have a license that allows redistribution (for example the OFL). Record it in `THIRD_PARTY_NOTICES.md`.
+- The font's license (SIL OFL 1.1) is in `THIRD_PARTY_NOTICES.md`; keep it there if the font files change.

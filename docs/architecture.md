@@ -12,7 +12,7 @@ All logic is in Rust (a hard requirement, see [decisions](decisions.md)). HTML a
 | Graph rendering | **wgpu** with its **WebGL2** backend, drawing to a `<canvas>` behind the DOM | Draws 100–200+ nodes at 60 fps while the physics runs. Can switch to WebGPU later without a rewrite. |
 | Node shapes | Instanced quads with an SDF rounded-rectangle shader; whiskers in an earlier instanced pass | Cheap at any node count and sharp at any zoom |
 | Edges | Quadratic Béziers tessellated with `lyon`; arrowheads drawn as instances | Simple, and curves show no visible faceting |
-| Text in the canvas | **glyphon** (cosmic-text) with a bundled font | Node titles. Fallback: an atlas of titles drawn with Canvas2D ([renderer](features/renderer.md#gotchas)). |
+| Text in the canvas | A **Canvas2D glyph atlas** (1×, 2×, 4×, mipmapped) sampled by a textured-quad pass, behind the `TextRenderer` trait; self-hosted Source Sans 3 | Browser font rendering that matches the DOM, and no wgpu version coupling (glyphon lagged behind wgpu 31). An MSDF atlas can replace it later behind the same trait ([renderer](features/renderer.md#how-it-works)). |
 | Picking | A Rust spatial grid over node rectangles and sampled edge curves | WebGL has no built-in hit-testing |
 | Layout and physics | A custom pure-Rust crate | Deterministic and unit-testable |
 | Markdown | `pulldown-cmark`, plus a wiki-link pass | The standard parser |
@@ -36,7 +36,7 @@ All logic is in Rust (a hard requirement, see [decisions](decisions.md)). HTML a
 | --- | --- | --- | --- | --- |
 | `crates/content-model/` | `cg-content-model` | native + wasm | serde, saphyr, indexmap | [content-model](features/content-model.md) |
 | `crates/layout/` | `cg-layout` | native + wasm | `cg-content-model` | [layout](features/layout.md) |
-| `crates/renderer/` | `cg-renderer` | wasm (camera and picking math also native, for tests) | wgpu, glyphon, lyon | [renderer](features/renderer.md) |
+| `crates/renderer/` | `cg-renderer` | wasm (camera and picking math also native, for tests) | wgpu, bytemuck; web-sys on wasm (Canvas2D text) | [renderer](features/renderer.md) |
 | `crates/cli/` | `cg` | native | `cg-content-model`, `cg-layout` | [cli](features/cli.md) |
 | `crates/app/` | `cg-app` | wasm | all of the above except `cg`; leptos, pulldown-cmark, zip | [app-shell](features/app-shell.md) and the app feature docs |
 

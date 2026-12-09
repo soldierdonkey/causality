@@ -14,6 +14,9 @@ use web_sys::{HtmlCanvasElement, PointerEvent, WheelEvent};
 
 use crate::scene;
 
+/// The canvas titles' font, matching `@font-face` in `style.css`.
+const FONT_FAMILY: &str = "'Source Sans 3', system-ui, sans-serif";
+
 /// Space kept around the graph by the first `fit`, in CSS pixels.
 const FIT_PADDING_PX: f32 = 48.0;
 /// The first view never starts more zoomed out than this, so titles stay
@@ -53,8 +56,10 @@ impl CanvasState {
 
 /// Sets up the renderer on `canvas`, places `graph`, and draws the first frame.
 pub async fn start(canvas: HtmlCanvasElement, graph: Graph) -> Result<(), String> {
+    load_fonts().await;
     let (width, height, ratio) = fit_to_window(&canvas);
-    let mut renderer = Renderer::new(surface_target(&canvas)?, width, height, ratio)
+    let text = cg_renderer::platform_text(FONT_FAMILY);
+    let mut renderer = Renderer::new(surface_target(&canvas)?, width, height, ratio, text)
         .await
         .map_err(|e| e.to_string())?;
     let layout = LayoutState::new(&graph);
@@ -95,6 +100,17 @@ pub async fn start(canvas: HtmlCanvasElement, graph: Graph) -> Result<(), String
 
     request_redraw(&state);
     Ok(())
+}
+
+/// Waits until both weights of the title font are loaded, so the glyph atlas
+/// isn't drawn with a fallback font. A font that fails to load is skipped:
+/// titles then use the fallback.
+async fn load_fonts() {
+    let Some(document) = window().document() else { return };
+    for weight in [400, 700] {
+        let promise = document.fonts().load(&format!("{weight} 16px {FONT_FAMILY}"));
+        let _ = wasm_bindgen_futures::JsFuture::from(promise).await;
+    }
 }
 
 /// The whole graph if it fits at a readable scale; otherwise a readable

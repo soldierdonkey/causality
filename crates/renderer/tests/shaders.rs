@@ -1,12 +1,16 @@
 //! Every shader must parse, validate, and translate to GLSL ES 3.0 (WebGL2).
-//! This catches shader errors natively, without a browser.
+//! This catches shader errors natively, without a browser. Each shader is
+//! checked with `common.wgsl` prepended, as `shader()` in lib.rs does.
 
 use naga::back::glsl;
 use naga::valid::{Capabilities, ValidationFlags, Validator};
 
-fn check_webgl2(name: &str, source: &str) {
-    let module = naga::front::wgsl::parse_str(source)
-        .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(source)));
+const COMMON: &str = include_str!("../src/shaders/common.wgsl");
+
+fn check_webgl2(name: &str, body: &str) {
+    let source = format!("{COMMON}\n{body}");
+    let module = naga::front::wgsl::parse_str(&source)
+        .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(&source)));
     let info = Validator::new(ValidationFlags::all(), Capabilities::empty())
         .validate(&module)
         .unwrap_or_else(|e| panic!("{name}: {e:?}"));
@@ -30,4 +34,9 @@ fn check_webgl2(name: &str, source: &str) {
 #[test]
 fn nodes_shader_translates_to_webgl2() {
     check_webgl2("nodes.wgsl", include_str!("../src/shaders/nodes.wgsl"));
+}
+
+#[test]
+fn text_shader_translates_to_webgl2() {
+    check_webgl2("text.wgsl", include_str!("../src/shaders/text.wgsl"));
 }
