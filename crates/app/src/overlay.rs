@@ -25,6 +25,8 @@ use crate::panel::{self, Connections, Panel};
 /// for a while doesn't skip the whole transition in one jump.
 const MAX_FRAME_MS: f64 = 250.0;
 /// What Tab can reach inside the panel.
+/// The ruler's background opacity when no overlay is open, matching `.ruler` in `style.css`.
+const RULER_ALPHA: f32 = 0.9;
 const FOCUSABLE: &str = "button, a[href], [tabindex]:not([tabindex='-1'])";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -69,6 +71,8 @@ struct Run {
 struct Inner {
     panel: RwSignal<Option<Panel>>,
     phase: RwSignal<Phase>,
+    /// The graph has a timeline, so the time ruler stays visible above the panel.
+    dated: RwSignal<bool>,
     dialog: NodeRef<Dialog>,
     backdrop: NodeRef<Div>,
     frame: NodeRef<Div>,
@@ -91,6 +95,7 @@ impl Handle {
         Handle(Rc::new(Inner {
             panel: RwSignal::new(None),
             phase: RwSignal::new(Phase::Closed),
+            dated: RwSignal::new(false),
             dialog: NodeRef::new(),
             backdrop: NodeRef::new(),
             frame: NodeRef::new(),
@@ -115,11 +120,12 @@ impl Handle {
             return;
         }
         canvas::set_modal(&canvas, true);
-        let (from, to, panel) = {
+        let (from, to, panel, dated) = {
             let s = canvas.borrow();
             let from = s.camera;
-            (from, dive::dive_camera(from, s.scene.nodes[node].center), panel::build(&s.graph, node))
+            (from, dive::dive_camera(from, s.scene.nodes[node].center), panel::build(&s.graph, node), s.graph.timeline)
         };
+        self.0.dated.set(dated);
         {
             let mut run = self.0.run.borrow_mut();
             *run = Run {
@@ -232,6 +238,11 @@ impl Handle {
         if let Some(backdrop) = self.0.backdrop.get_untracked() {
             set(&css(&backdrop), "opacity", &pose.backdrop_opacity.to_string());
         }
+        // The ruler stays above the panel; the map shows through it less as the backdrop fades in.
+        if let Some(ruler) = ruler() {
+            let alpha = RULER_ALPHA + (1.0 - RULER_ALPHA) * pose.backdrop_opacity;
+            set(&css(&ruler), "background-color", &format!("rgba(247, 245, 240, {alpha})"));
+        }
     }
 
     /// The panel's final rectangle on screen, ignoring any transform on it.
@@ -269,6 +280,9 @@ impl Handle {
             run.return_focus.take()
         };
         self.clear_styles();
+        if let Some(ruler) = ruler() {
+            let _ = css(&ruler).remove_property("background-color");
+        }
         self.0.phase.set(Phase::Closed);
         if let Some(dialog) = self.0.dialog.get_untracked()
             && dialog.open()
@@ -384,6 +398,11 @@ fn css(element: &HtmlElement) -> CssStyleDeclaration {
     HtmlElement::style(element)
 }
 
+/// The time ruler, if the page has one.
+fn ruler() -> Option<HtmlElement> {
+    window().document()?.query_selector(".ruler").ok()??.dyn_into().ok()
+}
+
 fn set(style: &CssStyleDeclaration, prop: &str, value: &str) {
     let _ = style.set_property(prop, value);
 }
@@ -404,7 +423,7 @@ fn prefers_reduced_motion() -> bool {
 #[component]
 pub fn Overlay(handle: Handle) -> impl IntoView {
     let inner = &handle.0;
-    let (panel, phase) = (inner.panel, inner.phase);
+    let (panel, phase, dated) = (inner.panel, inner.phase, inner.dated);
     let (dialog, backdrop, frame, article, content) =
         (inner.dialog, inner.backdrop, inner.frame, inner.article, inner.content);
     let (h_cancel, h_close, h_press, h_click, h_button, h_key) =
@@ -415,6 +434,7 @@ pub fn Overlay(handle: Handle) -> impl IntoView {
             node_ref=dialog
             class="overlay"
             data-phase=move || phase.get().name()
+            data-dated=move || dated.get().then_some("")
             aria-labelledby="overlay-title"
             on:cancel=move |e: web_sys::Event| {
                 // Esc: run the closing transition instead of closing at once.

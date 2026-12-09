@@ -34,7 +34,7 @@ Settled on 2026-12-08. Change them here if the plan changes, and update the feat
 | Node style | Uniform rounded rectangles with the title inside |
 | Clicks in the overlay margin | A click on empty margin closes the overlay. The margins are plain background, with no map nodes or arrows to click ([viewer](features/viewer.md)). |
 | Connections in the overlay | Arrow buttons in the side margins, one per connection (causes left, effects right), and the "Caused by" / "Led to" footer lists. Navigation is built in M5. |
-| Overlay margins | Fixed 96 px at the sides and 32 px above and below, plain background; the panel and its text take the rest of the width |
+| Overlay margins | Fixed 96 px at the sides and 32 px above and below, plain background; the panel and its text take the rest of the width. In a dated graph the time ruler stays visible on top and the panel starts 32 px below it. |
 | Arrow click on the canvas | Flies to frame both endpoint nodes |
 | Viewer editing | Read-only |
 | Sidebar contents | Thesis and essay, legend, filters, and a collapsible index |

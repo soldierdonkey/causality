@@ -33,7 +33,7 @@ Each frame sets the camera, draws the canvas (`canvas::draw_now`), and sets the 
 
 **Reduced motion** (`prefers-reduced-motion: reduce`, read each time a node opens): the camera doesn't move; the backdrop, panel and content crossfade over `REDUCED_DURATION_MS` (150).
 
-**Panel layout.** The panel fills a frame with fixed margins of `--overlay-side` (96 px) on the left and right and `--overlay-vertical` (32 px) above and below, over a plain-background backdrop: no map nodes or arrows show in the margins. The text fills the panel's width, with no maximum. A thin bar in the node's color runs along the top. From top to bottom:
+**Panel layout.** The panel fills a frame with fixed margins of `--overlay-side` (96 px) on the left and right and `--overlay-vertical` (32 px) above and below, over a plain-background backdrop: no map nodes or arrows show in the margins. **In a graph with a timeline** the [time ruler](app-shell.md) stays visible along the top and the panel starts `--overlay-vertical` below it (`--overlay-top` = `--ruler-height`, set by `data-dated` on the dialog). The ruler keeps following the camera while it dives, so its date marks go from decades to years or months, which makes the jump read as a jump through time; its background goes from 90% to fully opaque with the backdrop, so the map doesn't show through it. The text fills the panel's width, with no maximum. A thin bar in the node's color runs along the top. From top to bottom:
 1. The title, then the date in readable form, a category chip (the category name with a dot in the node's color), and a "Minor" tag for minor nodes.
 2. The rendered Markdown body, if any.
 3. **Sources**, if any.
@@ -66,16 +66,18 @@ The panel scrolls inside itself when the content is taller than the window. **Sh
 | `PANEL_RADIUS_PX`, `PAPER` | `dive.rs` | 8, `#fffdf9` | The panel's corners and final color. `PAPER` matches `--paper` in `style.css`. |
 | `MAX_FRAME_MS` | `overlay.rs` | 250 | The longest gap between frames that counts as time passing |
 | `--overlay-side` / `--overlay-vertical` | `style.css` | 96 px / 32 px | Margins around the panel |
+| `--ruler-height` | `style.css` | 1.75rem | The ruler strip the panel starts below in a dated graph. Matches `.ruler`. |
 
 ## Tests
 
 - Unit: `dive.rs` (the dive camera never zooms out or past `SCALE_MAX`; closed and open states; the panel starts on the node and follows it while the camera moves; the zoom is even; reduced motion keeps the camera), `markdown.rs` (HTML escaped, link rules, wiki links, images, headings), `panel.rs` (date, body, sources, short panel, footer order, `relation` headings).
-- e2e (`overlay.spec.ts`): open by click, with the camera centered on the node at `max(scale, 2)`; Esc, ✕, and clicks left, right, above and below the panel close it and restore the camera exactly; a click inside doesn't close; sources, both lists, the image; web and mail links in a new tab, other links and raw HTML as text, a bare wiki link as the node's title; short panels for a major and a minor node without a body (centered, full width); no input while open; closing halfway through opening; the transition's samples (scale and panel width never go backwards, ends at the resting state); reduced motion; focus return; Tab stays inside; renamed `relation` headings (`_feature-test-undated`); the 200-node `_stress` graph.
+- e2e (`overlay.spec.ts`): open by click, with the camera centered on the node at `max(scale, 2)`; Esc, ✕, and clicks left, right, above and below the panel close it and restore the camera exactly; a click inside doesn't close; sources, both lists, the image; web and mail links in a new tab, other links and raw HTML as text, a bare wiki link as the node's title; short panels for a major and a minor node without a body (centered, full width); no input while open; closing halfway through opening; the transition's samples (scale and panel width never go backwards, ends at the resting state); reduced motion; focus return; Tab stays inside; the ruler stays above the panel in a dated graph and its marks change, and the panel starts at 32 px without one; renamed `relation` headings (`_feature-test-undated`); the 200-node `_stress` graph.
 - Not yet: opening by deep link and wiki-link navigation (M5, M6).
 - By hand: the transition reads as "diving into the node" and the reverse returns to the same view. See Changes for what has been checked.
 
 ## Changes
 
+- 2026-12-08: In graphs with a timeline the ruler stays above the panel, which starts 32 px below it; the dive rescales its date marks. Checked in screenshots mid-dive and open, and e2e.
 - 2026-12-08: Built ([M4](../roadmap.md)). Checked: unit and e2e (36/36 on the release build; the overlay and drag scenarios again with `--repeat-each 2`, 40/40); screenshots of `_feature-test` with time slowed 25× (the `requestAnimationFrame` timestamps divided by 25, so the transition lasts about 11 s), taken every half second, which showed the panel appearing in the node's color over the node, growing while the map zooms behind it, turning to paper, and the content fading in last; a short panel. **Not confirmed by hand:** the feel at real speed on a real GPU; the e2e runs use software rendering, where frames are slow. The 60 fps check for `_stress` doesn't apply, since `renderer` and `layout` weren't touched; the overlay test on `_stress` passes.
 
 ## Gotchas
@@ -85,4 +87,5 @@ The panel scrolls inside itself when the content is taller than the window. **Sh
 - `dialog.close()` queues a `close` event that arrives after the fact; `closed_by_browser` ignores it if the dialog has already been opened again. (Without that check, opening a node right after closing one sometimes closed it again.)
 - Leptos's `ElementExt::style` is in scope in `overlay.rs`, so `element.style()` is ambiguous there; use the `css()` helper.
 - The per-frame inline styles (`transform`, `opacity`, `background-color`, `border-radius`) are removed when the transition ends. Don't leave rules for them in `style.css` that assume they are set.
+- `RULER_ALPHA` (0.9) in `overlay.rs` must match the ruler's background in `style.css`; the driver sets the ruler's `background-color` inline while the overlay runs and removes it on close.
 - In M4 there is no navigation between nodes: footer items and wiki links are plain text. Deep links arrive with the router in [M6](../roadmap.md).

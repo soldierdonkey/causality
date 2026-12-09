@@ -4,8 +4,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { camera, center, node, nodes, onScreen, openGraph, openNode, overlayDialog, overlayPhase, panel } from './hooks';
 
 const VIEWPORT = { width: 1280, height: 800 };
-/** The panel's resting rectangle: 96 px at the sides, 32 px above and below. */
-const FULL = { x: 96, y: 32, width: 1280 - 192, height: 800 - 64 };
+/** The panel's resting rectangle in a dated graph: 96 px at the sides, 32 px
+ * below the 28 px time ruler, 32 px above the bottom. */
+const FULL = { x: 96, y: 28 + 32, width: 1280 - 192, height: 800 - 28 - 32 - 32 };
 
 const box = async (page: Page) => (await panel(page).boundingBox())!;
 
@@ -131,7 +132,7 @@ test('a node without a body gets a short panel, centered', async ({ page }) => {
     expect(b.x).toBe(FULL.x);
     expect(b.width).toBe(FULL.width);
     expect(b.height).toBeLessThan(FULL.height / 2);
-    expect(b.y + b.height / 2).toBeCloseTo(VIEWPORT.height / 2, 0);
+    expect(b.y + b.height / 2).toBeCloseTo(FULL.y + FULL.height / 2, 0);
     await expect(panel(page)).toHaveClass(/short/);
     await expect(page.locator('.overlay-body')).toHaveCount(0);
     await expect(page.locator('.overlay-tag')).toHaveCount(minor ? 1 : 0);
@@ -262,4 +263,29 @@ test('the 200-node stress graph opens and closes a node too', async ({ page }) =
   await page.keyboard.press('Escape');
   await overlayPhase(page, 'closed');
   expect(await camera(page)).toEqual(before);
+});
+
+test('a dated graph keeps the time ruler above the panel, rescaled by the dive', async ({ page }) => {
+  await openGraph(page, '_feature-test');
+  const labels = () => page.locator('.ruler .tick').allInnerTexts();
+  const before = await labels();
+  expect(before.length).toBeGreaterThan(0);
+  await openNode(page, 'first-event');
+  // The marks follow the zoomed camera, and the map no longer shows through the strip.
+  await expect.poll(labels).not.toEqual(before);
+  expect(await page.locator('.ruler').evaluate((r) => getComputedStyle(r).backgroundColor)).toBe('rgb(247, 245, 240)');
+  const ruler = (await page.locator('.ruler').boundingBox())!;
+  expect(ruler.y).toBe(0);
+  expect((await box(page)).y).toBe(28 + 32); // the ruler's height, then the margin
+  await page.keyboard.press('Escape');
+  await overlayPhase(page, 'closed');
+  expect(await page.locator('.ruler').evaluate((r) => getComputedStyle(r).backgroundColor)).toBe('rgba(247, 245, 240, 0.9)');
+});
+
+test('a graph without dates has no ruler, so the panel starts 32 px from the top', async ({ page }) => {
+  await openGraph(page, '_feature-test-undated');
+  await openNode(page, 'middle');
+  expect((await box(page)).y).toBe(32);
+  await page.keyboard.press('Escape');
+  await overlayPhase(page, 'closed');
 });

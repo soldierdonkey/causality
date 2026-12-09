@@ -184,6 +184,7 @@ body {
   --paper: #fffdf9; /* matches PAPER in src/dive.rs */
   --overlay-side: 96px;
   --overlay-vertical: 32px;
+  --ruler-height: 1.75rem; /* matches .ruler */
 }
 
 .overlay {
@@ -199,6 +200,13 @@ body {
   background: transparent;
   color: #1f2328;
   overflow: hidden;
+  --overlay-top: 0px;
+}
+
+/* In a graph with a timeline the ruler stays visible along the top, so its
+   date marks follow the camera's zoom; the panel starts below it. */
+.overlay[data-dated] {
+  --overlay-top: var(--ruler-height);
 }
 
 .overlay::backdrop {
@@ -207,14 +215,14 @@ body {
 
 .overlay-backdrop {
   position: fixed;
-  inset: 0;
+  inset: var(--overlay-top) 0 0 0;
   background: #f7f5f0; /* matches BACKGROUND in src/scene.rs */
 }
 
 /* The area the panel may use. A short panel is centered in it. */
 .overlay-frame {
   position: fixed;
-  inset: var(--overlay-vertical) var(--overlay-side);
+  inset: calc(var(--overlay-top) + var(--overlay-vertical)) var(--overlay-side) var(--overlay-vertical);
   display: flex;
   flex-direction: column;
   justify-content: center;
