@@ -18,7 +18,7 @@ Moving between nodes: arrow clicks, links inside the overlay, wiki links, fly-to
 | "← Caused by" / "Led to →" item, or a wiki link | Opens that node |
 | Index entry in the [sidebar](sidebar.md) | Flies to that node and opens it |
 
-**Opening while the overlay is already open:** the panel content cross-fades while the camera flies behind the overlay (van Wijk–Nuij fly-to, [renderer](renderer.md)). The margins are plain background, so the flight isn't seen. Clicking a node on the canvas opens its overlay already ([viewer](viewer.md)); the rest of this page is built in M5.
+**Opening while the overlay is already open:** the panel content cross-fades while the camera flies to the new node (van Wijk–Nuij fly-to, [renderer](renderer.md)), with a short capped duration of about 400 ms so the two finish together. The margins are plain background, so the flight isn't seen. Closing zooms out from the last node; no pre-open camera view is saved. Clicking a node on the canvas opens its overlay already ([viewer](viewer.md)); the rest of this page is built in M5.
 
 **Initial view:** centered on `root` if `overview.md` sets one; otherwise the whole graph fitted to the view.
 
@@ -45,6 +45,7 @@ None of its own. Fly-to timing is in [renderer](renderer.md#config--tunables).
 
 ## Changes
 
+- 2026-12-08: In-overlay navigation decisions from [M5](../todo/navigation-m5-arrows-and-fly-to.md#decisions) added: capped fly-to, and closing returns to the last node.
 - 2026-12-08: Planned. Not yet built ([M5](../todo/navigation-m5-arrows-and-fly-to.md); routing in [M6](../todo/sidebar-m6-sidebar-filters-routing.md)).
 
 ## Gotchas
