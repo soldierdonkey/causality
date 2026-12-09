@@ -9,7 +9,7 @@ Make arrows and links take readers between nodes: arrow clicks on the canvas, th
 
 ## Open questions
 
-Raised by [viewer-m4-overlay](viewer-m4-overlay.md), which made the overlay margins plain background. Run `/resolve` on this plan before starting.
+Raised by M4 ([viewer](../features/viewer.md)), which made the overlay margins plain background. Run `/resolve` on this plan before starting.
 
 - **Many connections:** how do the arrow buttons behave when a node has more than a few (a tall stack, scrolling, a cap)? What do they show on hover or focus (title, edge label)?
 - **Fly-to behind the overlay:** the camera now moves behind plain margins, so the fly-to can't be seen while the overlay is open. Is it kept (so closing returns to the new node), or replaced by a plain cross-fade with a camera jump?

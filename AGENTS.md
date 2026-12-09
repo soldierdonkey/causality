@@ -74,4 +74,4 @@ Settled design decisions are in [docs/decisions.md](docs/decisions.md). If a cha
 
 The workflow is in [docs/todo/README.md](docs/todo/README.md). Milestones are todos, and their order is in [docs/roadmap.md](docs/roadmap.md).
 
-- **When given just a todo's path** (for example `docs/todo/viewer-m4-overlay.md`): first check whether the todo is fleshed out enough to complete: clear steps, decisions made, nothing left to ask. If it is, complete it. If not, run `/resolve` on it.
+- **When given just a todo's path** (for example `docs/todo/navigation-m5-arrows-and-fly-to.md`): first check whether the todo is fleshed out enough to complete: clear steps, decisions made, nothing left to ask. If it is, complete it. If not, run `/resolve` on it.
