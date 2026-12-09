@@ -17,4 +17,4 @@ sources:
   - "Locke, Joseph L., and Ben Wright, eds. The American Yawp: A Massively Collaborative Open U.S. History Textbook. Stanford, CA: Stanford University Press, 2019. <https://www.americanyawp.com>."
 ---
 
-Mexico ceded [[california-gold-rush|California]] and the Southwest, requiring even more the question of slavery in a vast new territory.
+Mexico ceded [[california-gold-rush|California]] and the Southwest, requiring a new resolution to the question of slavery in a vast new territory.
