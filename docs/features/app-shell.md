@@ -11,11 +11,11 @@ The `cg-app` crate's frame. It mounts the Leptos app and holds the app state. It
 - `crates/app/fonts/`: Source Sans 3 regular and bold (`.otf.woff2`), copied to `dist/fonts/` by `<link data-trunk rel="copy-dir" href="fonts">`. License: `THIRD_PARTY_NOTICES.md`.
 - `crates/app/src/main.rs`: mounts the app and the canvas, loads the graph, and shows a message if loading or the renderer fails.
 - `crates/app/src/load.rs`: fetches `graphs/index.json` and the chosen `<graph>.json`, and checks `bundle_version`.
-- `crates/app/src/scene.rs`: builds the renderer's `Scene` from the `Graph` and its `LayoutState` (colors, kinds, root); `BACKGROUND`.
+- `crates/app/src/scene.rs`: builds the renderer's `Scene` from the `Graph` and its `LayoutState` (colors, kinds, root, edges, whiskers); `apply_hover` (hover lighting); `edge_tooltip`; `BACKGROUND`.
 - `crates/app/src/state.rs` (planned): `AppState`.
-- `crates/app/src/canvas.rs`: renderer setup, sizing the canvas to the window and the device pixel ratio, `request_redraw()`. Pointer routing and building the `Scene` from a graph arrive in M2; M0 draws one fixed node box.
+- `crates/app/src/canvas.rs`: renderer setup, sizing the canvas to the window and the device pixel ratio, `request_redraw()`, pointer events (pan, zoom, hover through `Picker`), the tooltip timer.
 - `crates/app/src/ruler.rs` (planned): sticky time ruler.
-- `crates/app/src/tooltip.rs` (planned): DOM tooltips (full node title, edge label).
+- `crates/app/src/tooltip.rs`: the `Tooltip` component (a DOM tooltip at the pointer), `Tip`, `TOOLTIP_DELAY_MS`.
 - `crates/app/src/landing.rs` (planned): the graph list at `#/`.
 - `crates/app/graphs/` (generated, not tracked): output of `cg bundle`.
 
@@ -52,6 +52,13 @@ struct AppState {
 | an edge | Arrow click ([navigation](navigation.md)) |
 | empty space | Pan |
 
+**Hover.** On every pointer move that isn't a pan, the canvas picks what is under the pointer (`Picker::pick`). When that changes, `scene::apply_hover` restyles the scene and the renderer gets it again:
+- a hovered node is `Hovered`; its direct causes and effects are `Lit`, and so are the edges joining it to them; edges between two lit neighbours stay normal; everything else is `Dimmed`;
+- a hovered edge is `Hovered` and its two ends are `Lit`; everything else is `Dimmed`.
+The cursor becomes a pointer over a node or an edge. Leaving the canvas clears the hover.
+
+**Tooltips.** After the pointer rests on an item for `TOOLTIP_DELAY_MS` (300 ms) a DOM tooltip appears next to it: a node's full title, only if it was cut short with "…" (`Renderer::title_truncated`) or the node is a pill; an edge's label, else "Cause → Effect". A hover change, a pan or a zoom hides it. The timer checks a hover generation counter, so a stale timer shows nothing.
+
 The wheel and trackpad pinch (a wheel event with `ctrlKey`) zoom at the cursor; the canvas has `touch-action: none`. Until picking lands, every drag pans. The camera stays clamped to the graph's bounds.
 
 **First view.** `Camera::fit` over the whole graph, with `FIT_PADDING_PX` around it. If that would be smaller than `INITIAL_SCALE_MIN` (titles unreadable), the view opens at `INITIAL_SCALE_MIN` on the root node, or on the graph's middle if there is no root.
@@ -79,14 +86,17 @@ The DOM layers (sidebar, overlay) sit above the canvas and receive their own eve
 | `INITIAL_SCALE_MIN` | `canvas.rs` | 0.5 | The first view is never more zoomed out than this |
 | `WHEEL_ZOOM` / `PINCH_ZOOM` | `canvas.rs` | 0.0015 / 0.01 | Zoom per wheel pixel / per pinch step |
 | `?debug` | URL | off | Shows hidden graphs on the landing page |
+| `TOOLTIP_DELAY_MS` | `tooltip.rs` | 300 | Hover time before a tooltip appears |
 
 ## Tests
 
+- Unit: `apply_hover` for a node and an edge, `edge_tooltip` with and without a label; graph choice from the hash.
 - e2e ([testing](testing.md)): the graph loads; the node count matches the bundle; pan and zoom change the camera; `?debug` lists the test graphs.
 - By hand: no CPU use when idle (check the browser's performance panel).
 
 ## Changes
 
+- 2026-12-08: Hover lights a node's direct neighbours and dims the rest; tooltips show cut-off titles and edge labels after 300 ms. Checked by hand with Playwright in headless Chromium: node hover, edge hover, truncated-title tooltip ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Drag pans, the wheel and pinch zoom at the cursor, and the first view fits the graph (no smaller than 0.5×) ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: The app loads the graph named in `#/<graph>` (else the first visible one) from the bundle and draws its nodes at their temporary positions ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Leptos app with a full-window canvas that draws one node box and redraws only on resize. Checked by hand: a release build served under `/causality/` in headless Chrome, at 1× and 2× ([M0](../roadmap.md)).

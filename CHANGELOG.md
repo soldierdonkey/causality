@@ -6,6 +6,7 @@ Newest first. One line per change that a reader or author would notice, starting
 
 ### Features:
 
+- app-shell: hovering an event highlights it with its direct causes and effects and fades the rest. Resting on an event whose title was cut short, or on an arrow, shows its full title or the arrow's label.
 - renderer: causes are joined to their effects by curved arrows: dashed for weak links, thicker for strong ones. Arrows between the same two events in both directions curve apart.
 - renderer: an event with a date range shows a faint bar with end caps, `|----[event]----|`, from its start to its end.
 - renderer: node titles are drawn inside their boxes in Source Sans 3: bold for major nodes, regular for minor ones, wrapped to two lines and ending with "…" when too long.

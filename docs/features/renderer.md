@@ -29,7 +29,7 @@ The `cg-renderer` crate. It draws a `Scene` (node boxes, whiskers, edges, titles
 
 Every pipeline shares the `Globals` uniform (viewport, camera, `pill`, pixel ratio, text level) from `common.wgsl` and premultiplied-alpha blending; `Pipelines::build` prepends `common.wgsl` to each shader.
 
-Hover labels and tooltips are DOM, positioned by the app using `Camera::world_to_screen` ([app-shell](app-shell.md)).
+Hover lighting is chosen by the app (`Emphasis` on each node and edge) and drawn here; tooltips are DOM, positioned at the pointer by the app ([app-shell](app-shell.md#how-it-works)).
 
 **Scene.** The app builds a `Scene` (background, nodes with center, size, category color, title, kind and root flag) and hands it to `set_scene` when it changes. `set_scene` turns each `SceneNode` into styled instances and uploads them; `render(&camera)` only draws. A later node in `Scene.nodes` is drawn on top.
 

@@ -7,12 +7,14 @@ use std::rc::Rc;
 
 use cg_content_model::Graph;
 use cg_layout::LayoutState;
-use cg_renderer::{Camera, Rect, Renderer, Scene};
+use cg_renderer::{Camera, Hit, NodeKind, Picker, Rect, Renderer, Scene};
+use leptos::prelude::{RwSignal, Set};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::closure::Closure;
 use web_sys::{HtmlCanvasElement, PointerEvent, WheelEvent};
 
 use crate::scene;
+use crate::tooltip::{TOOLTIP_DELAY_MS, Tip};
 
 /// The canvas titles' font, matching `@font-face` in `style.css`.
 const FONT_FAMILY: &str = "'Source Sans 3', system-ui, sans-serif";
@@ -32,12 +34,18 @@ type Shared = Rc<RefCell<CanvasState>>;
 struct CanvasState {
     canvas: HtmlCanvasElement,
     renderer: Renderer,
-    #[allow(dead_code)] // read by hover and picking
     graph: Graph,
     #[allow(dead_code)] // read by the ruler
     layout: LayoutState,
-    #[allow(dead_code)] // read by picking
     scene: Scene,
+    picker: Picker,
+    /// What the pointer is over.
+    hovered: Option<Hit>,
+    /// The pointer over the canvas, in CSS pixels.
+    pointer: Option<[f32; 2]>,
+    tooltip: RwSignal<Option<Tip>>,
+    /// Bumped on every hover change, so a pending tooltip timer can tell it is stale.
+    hover_generation: u32,
     /// Where the camera may go: the graph, so it never scrolls away.
     bounds: Rect,
     camera: Camera,
@@ -54,8 +62,9 @@ impl CanvasState {
     }
 }
 
-/// Sets up the renderer on `canvas`, places `graph`, and draws the first frame.
-pub async fn start(canvas: HtmlCanvasElement, graph: Graph) -> Result<(), String> {
+/// Sets up the renderer on `canvas`, places `graph`, and draws the first
+/// frame. Tooltips are shown through `tooltip`.
+pub async fn start(canvas: HtmlCanvasElement, graph: Graph, tooltip: RwSignal<Option<Tip>>) -> Result<(), String> {
     load_fonts().await;
     let (width, height, ratio) = fit_to_window(&canvas);
     let text = cg_renderer::platform_text(FONT_FAMILY);
@@ -69,12 +78,18 @@ pub async fn start(canvas: HtmlCanvasElement, graph: Graph) -> Result<(), String
     let viewport = [canvas.client_width() as f32, canvas.client_height() as f32];
     let root = graph.overview.root.as_deref().and_then(|r| graph.nodes.iter().position(|n| n.id == r));
     let camera = initial_camera(bounds, viewport, root.map(|i| scene.nodes[i].center));
+    let picker = Picker::new(&scene);
     let state = Rc::new(RefCell::new(CanvasState {
         canvas: canvas.clone(),
         renderer,
         graph,
         layout,
         scene,
+        picker,
+        hovered: None,
+        pointer: None,
+        tooltip,
+        hover_generation: 0,
         bounds,
         camera,
         pan: None,
@@ -131,19 +146,33 @@ fn listen_pointer(canvas: &HtmlCanvasElement, state: &Shared) -> Result<(), Stri
         }
         let _ = s.canvas.set_pointer_capture(e.pointer_id());
         s.pan = Some((e.pointer_id(), [e.offset_x() as f32, e.offset_y() as f32]));
+        s.tooltip.set(None);
         false
     })?;
-    on(canvas, "pointermove", state, |s, e: PointerEvent| {
+    on_shared(canvas, "pointermove", state, |state, e: PointerEvent| {
         let p = [e.offset_x() as f32, e.offset_y() as f32];
+        let mut s = state.borrow_mut();
+        s.pointer = Some(p);
         match s.pan {
             Some((id, last)) if id == e.pointer_id() => {
+                let bounds = s.bounds;
                 s.camera.pan_by([p[0] - last[0], p[1] - last[1]]);
-                s.camera.clamp_to(s.bounds);
+                s.camera.clamp_to(bounds);
                 s.pan = Some((id, p));
                 true
             }
-            _ => false,
+            _ => {
+                let viewport = s.viewport();
+                let world = s.camera.screen_to_world(p, viewport);
+                let hit = s.picker.pick(world, s.camera.scale);
+                drop(s);
+                set_hover(state, hit)
+            }
         }
+    })?;
+    on_shared(canvas, "pointerleave", state, |state, _: PointerEvent| {
+        state.borrow_mut().pointer = None;
+        set_hover(state, None)
     })?;
     for end in ["pointerup", "pointercancel"] {
         on(canvas, end, state, |s, e: PointerEvent| {
@@ -160,6 +189,7 @@ fn listen_pointer(canvas: &HtmlCanvasElement, state: &Shared) -> Result<(), Stri
             WheelEvent::DOM_DELTA_PAGE => s.viewport()[1],
             _ => 1.0,
         };
+        s.tooltip.set(None);
         let speed = if e.ctrl_key() { PINCH_ZOOM } else { WHEEL_ZOOM };
         let factor = (-(e.delta_y() as f32) * line * speed).exp();
         let viewport = s.viewport();
@@ -170,6 +200,51 @@ fn listen_pointer(canvas: &HtmlCanvasElement, state: &Shared) -> Result<(), Stri
     Ok(())
 }
 
+/// Changes what the pointer is over: restyles the scene (hover lighting),
+/// updates the cursor, and schedules the tooltip. Returns whether to redraw.
+fn set_hover(state: &Shared, hit: Option<Hit>) -> bool {
+    let mut s = state.borrow_mut();
+    if s.hovered == hit {
+        return false;
+    }
+    s.hovered = hit;
+    s.hover_generation = s.hover_generation.wrapping_add(1);
+    s.tooltip.set(None);
+    let CanvasState { scene, renderer, .. } = &mut *s;
+    scene::apply_hover(scene, hit);
+    renderer.set_scene(scene);
+    let _ = s.canvas.style().set_property("cursor", if hit.is_some() { "pointer" } else { "" });
+
+    if hit.is_some() {
+        let generation = s.hover_generation;
+        let state = state.clone();
+        let show = Closure::once_into_js(move || {
+            let s = state.borrow();
+            if s.hover_generation != generation || s.pan.is_some() {
+                return;
+            }
+            if let (Some(text), Some(at)) = (tooltip_text(&s), s.pointer) {
+                s.tooltip.set(Some(Tip { text, at }));
+            }
+        });
+        let _ = window().set_timeout_with_callback_and_timeout_and_arguments_0(show.unchecked_ref(), TOOLTIP_DELAY_MS);
+    }
+    true
+}
+
+/// What the hovered item's tooltip says, if it has one: a node's title only
+/// when it was cut short or the node is drawn as a pill; an edge's label.
+fn tooltip_text(s: &CanvasState) -> Option<String> {
+    match s.hovered? {
+        Hit::Node(i) => {
+            let node = &s.scene.nodes[i];
+            let pill = node.kind == NodeKind::Minor && false; // pills arrive with level of detail
+            (s.renderer.title_truncated(i) || pill).then(|| node.title.clone())
+        }
+        Hit::Edge(i) => Some(scene::edge_tooltip(&s.graph, &s.scene.edges[i])),
+    }
+}
+
 /// Adds a listener for the life of the page. `handler` returns whether the
 /// frame needs redrawing.
 fn on<E: JsCast + 'static>(
@@ -178,9 +253,20 @@ fn on<E: JsCast + 'static>(
     state: &Shared,
     handler: impl Fn(&mut CanvasState, E) -> bool + 'static,
 ) -> Result<(), String> {
+    on_shared(target, event, state, move |state, e| handler(&mut state.borrow_mut(), e))
+}
+
+/// Like [`on`], for handlers that need the shared state itself (to borrow
+/// it in steps, or to hand it to a timer).
+fn on_shared<E: JsCast + 'static>(
+    target: &web_sys::EventTarget,
+    event: &str,
+    state: &Shared,
+    handler: impl Fn(&Shared, E) -> bool + 'static,
+) -> Result<(), String> {
     let state = state.clone();
     let closure = Closure::<dyn FnMut(web_sys::Event)>::new(move |e: web_sys::Event| {
-        let redraw = handler(&mut state.borrow_mut(), e.unchecked_into());
+        let redraw = handler(&state, e.unchecked_into());
         if redraw {
             request_redraw(&state);
         }

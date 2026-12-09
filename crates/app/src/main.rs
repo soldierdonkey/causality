@@ -3,6 +3,7 @@
 mod canvas;
 mod load;
 mod scene;
+mod tooltip;
 
 use leptos::html::Canvas;
 use leptos::prelude::*;
@@ -16,10 +17,11 @@ fn main() {
 fn App() -> impl IntoView {
     let canvas_ref = NodeRef::<Canvas>::new();
     let error = RwSignal::new(None::<String>);
+    let tip = RwSignal::new(None::<tooltip::Tip>);
     canvas_ref.on_load(move |canvas| {
         wasm_bindgen_futures::spawn_local(async move {
             let result = match load::load_graph().await {
-                Ok(graph) => canvas::start(canvas, graph).await,
+                Ok(graph) => canvas::start(canvas, graph, tip).await,
                 Err(e) => Err(e),
             };
             if let Err(e) = result {
@@ -30,6 +32,7 @@ fn App() -> impl IntoView {
 
     view! {
         <canvas node_ref=canvas_ref class="graph-canvas" aria-hidden="true"></canvas>
+        <tooltip::Tooltip tip=tip />
         {move || error.get().map(|e| view! {
             <p class="canvas-error" role="alert">"The graph can't be shown: " {e}</p>
         })}
