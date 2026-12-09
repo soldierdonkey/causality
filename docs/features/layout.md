@@ -11,6 +11,7 @@ The `cg-layout` crate. It turns a `Graph` into node positions and keeps them mov
 - `crates/layout/src/place.rs`: `place` (authored positions, auto-placement and edge depth), `settle`, `Overlap`.
 - `crates/layout/src/sim.rs`: `step`, `is_asleep`; anchor springs, footprint collisions, damping, fixed timestep, sleep.
 - `crates/layout/src/drag.rs`: `drag_start`, `drag_move`, `drag_end`, `held`, the release rules, and `changed_anchors`.
+- `crates/layout/tests/properties.rs`: property tests on random graphs.
 
 ## How it works
 
@@ -91,15 +92,17 @@ These are constants in `crates/layout/src/lib.rs`, tuned by feel during M3.
 - Grid (unit): cell round trips, touching vs. overlapping, breadth-first order, a locked x kept exactly.
 - Timeline (unit): 1–2–5 steps, the busiest window setting the scale, the clamped total width, spans of one day and of millennia.
 - Placement (unit): dated nodes on their midpoints and in date order, whiskers only for ranges, edge depth with a cycle, free rows nearest first and near neighbors, `{ y }` alone, the later of two overlapping nodes moving, undated nodes between causes and effects.
-- No NaN; the simulation always reaches sleep.
-- No overlaps after settling.
-- Dated nodes keep x at their date (the midpoint, for ranges), even while dragged.
-- Grid reassignment never places a node on top of another.
-- Property tests on random graphs, including the `cg stress` shape.
+- Property tests (`tests/properties.rs`) on seeded random graphs: small crowded ones, free mode, the `cg stress` shape (200 nodes), and spans of a month and of two millennia, each dragged repeatedly, often onto other nodes:
+  - nothing overlaps on load or at rest, so grid reassignment never places a node on top of another;
+  - dated nodes keep x at their date (the midpoint, for ranges), even while dragged;
+  - no NaN; the simulation always reaches sleep, including while a node is held still;
+  - the dropped node ends in the cell where it was released.
 - e2e ([testing](testing.md), `tests/drag.spec.ts`): every test graph opens asleep with nothing overlapping; a free-mode drag snaps to the grid and the page goes idle again; the dropped node wins; a dated node moves only vertically; a 2 px press moves nothing.
 - By hand: dragging feels smooth, and neighbors glide rather than jump. Say what was checked ([AGENTS.md](../../AGENTS.md) rule 7).
 
 ## Changes
+
+- 2026-12-08: Property tests on random graphs ([M3](../todo/layout-m3-timeline-and-drag.md)).
 
 - 2026-12-08: Nodes can be dragged in the app. `PUSH_K` raised from 1500 to 6000: at 1500 a held node overlapped its neighbour by two thirds of a box. Checked in `trunk serve` with screenshots of `_feature-test` held, released and at rest ([M3](../todo/layout-m3-timeline-and-drag.md)).
 

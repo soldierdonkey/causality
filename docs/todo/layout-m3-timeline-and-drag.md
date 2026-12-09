@@ -4,7 +4,7 @@ Replace the temporary placement with the real layout: timeline mapping, grid, au
 
 - **Feature:** `layout` ([doc](../features/layout.md)); also [persistence](../features/persistence.md), [content-model](../features/content-model.md) (write-back), [cli](../features/cli.md) (`apply-layout`)
 - **Added:** 2026-12-08
-- **Progress:** 6/11 (keep in sync with the row in [../TODO.md](../TODO.md))
+- **Progress:** 7/11 (keep in sync with the row in [../TODO.md](../TODO.md))
 - **Done when:**
   - dragging feels smooth;
   - nothing overlaps at rest;
@@ -38,7 +38,7 @@ Settled on 2026-12-08. Change them here if the plan changes.
 - [x] Simulation: anchor spring, footprint collision (box only, vertical only for dated nodes), damping, fixed step, sleep; renderer draws the box inset by `NODE_INSET`
 - [x] Drag: pin, x locked for dated nodes, release rules (dropped node snaps to the nearest cell even if occupied, others spring back, overlapped neighbours reassigned to the nearest free cell), `changed_anchors()`
 - [x] Wire into the app: click vs. drag threshold (4 px); redraw while awake; first frame already at rest
-- [ ] Layout tests (the list in the [layout doc](../features/layout.md#tests))
+- [x] Layout tests (the list in the [layout doc](../features/layout.md#tests))
 - [ ] localStorage save and load, and Reset layout (top-right toolbar, shown only while the key exists)
 - [ ] `content-model` write-back (line scanner) plus byte-for-byte round-trip tests
 - [ ] Download layout (`zip` crate + upload-instructions dialog; every node whose anchor differs from its file, see Decisions) and `cg apply-layout`
