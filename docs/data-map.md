@@ -210,7 +210,7 @@ Key `cg:layout:<graph-id>`:
 { "version": 1, "anchors": { "treaty-of-versailles": { "y": 6 }, "league-of-nations": { "x": 12, "y": 3 } } }
 ```
 
-Only nodes the reader has moved (or that were pushed onto a new cell) are stored. Entries for ids no longer in the graph are ignored. **Reset layout** deletes the key.
+Only nodes whose anchor differs from the one the graph opened with are stored: those the reader dragged, and those a drop displaced. A dated node in timeline mode has only `y`. Entries for ids no longer in the graph are ignored. **Reset layout** deletes the key.
 
 ## Layout download
 

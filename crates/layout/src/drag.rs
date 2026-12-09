@@ -3,6 +3,7 @@
 use cg_content_model::Position;
 
 use crate::grid::{cell_position, col_of, nearest_free, overlaps, row_of, x_of_col, y_of_row};
+use crate::place::settle;
 use crate::{Held, LayoutState};
 
 impl LayoutState {
@@ -61,6 +62,37 @@ impl LayoutState {
     /// The node being dragged.
     pub fn held(&self) -> Option<usize> {
         self.held.map(|h| h.node)
+    }
+
+    /// Puts saved anchors back, before the first frame: nodes rest on them at
+    /// once. Saved nodes take precedence; any other node they now overlap
+    /// moves to a free cell. A dated node's saved `x` is ignored.
+    pub fn restore(&mut self, saved: &[(usize, Position)]) {
+        self.anchors.clone_from(&self.base);
+        let mut is_saved = vec![false; self.anchors.len()];
+        for &(i, p) in saved {
+            let Some(base) = self.base.get(i) else { continue };
+            let x = match p.x {
+                Some(col) if !self.x_locked[i] => x_of_col(col),
+                _ => base[0],
+            };
+            self.anchors[i] = [x, y_of_row(p.y)];
+            is_saved[i] = true;
+        }
+        let (mut nodes, rest): (Vec<usize>, Vec<usize>) = self.order.iter().partition(|&&i| is_saved[i]);
+        nodes.extend(rest);
+        settle(&mut self.anchors, &self.x_locked, &nodes);
+        self.positions.clone_from(&self.anchors);
+        self.velocities.fill([0.0; 2]);
+        self.held = None;
+        self.asleep = true;
+    }
+
+    /// Sends every node gliding back to the anchor the graph opened with.
+    pub fn reset(&mut self) {
+        self.held = None;
+        self.anchors.clone_from(&self.base);
+        self.wake();
     }
 
     /// Every node whose anchor differs from where it was when the graph was
@@ -172,6 +204,50 @@ mod tests {
         drag(&mut l, 0, [400.0, 400.0]);
         drag(&mut l, 0, [3.0, -2.0]);
         assert!(l.changed_anchors().is_empty());
+    }
+
+    #[test]
+    fn a_restored_layout_is_at_rest_at_once() {
+        let g = free_graph();
+        let mut dragged = LayoutState::new(&g);
+        drag(&mut dragged, 0, [0.0, 3.0 * CELL_H]);
+        let mut l = LayoutState::new(&g);
+        l.restore(&dragged.changed_anchors());
+        assert!(l.is_asleep());
+        assert_eq!(l.positions(), dragged.positions());
+        assert_eq!(l.changed_anchors(), dragged.changed_anchors());
+    }
+
+    #[test]
+    fn a_saved_anchor_pushes_others_aside() {
+        let mut l = LayoutState::new(&free_graph());
+        // `c` was saved where `a` now is: the content changed since.
+        l.restore(&[(2, at(0, 0)), (99, at(0, 0))]);
+        assert_eq!(l.positions()[2], [0.0, 0.0]);
+        assert_ne!(l.positions()[0], [0.0, 0.0]);
+        assert_eq!(l.changed_anchors().len(), 2);
+    }
+
+    #[test]
+    fn a_saved_x_does_not_move_a_dated_node() {
+        let g = graph(&[("a", "date: 1900\n")]);
+        let mut l = LayoutState::new(&g);
+        let x = l.positions()[0][0];
+        l.restore(&[(0, at(50, 6))]);
+        assert_eq!(l.positions()[0], [x, 6.0 * CELL_H]);
+    }
+
+    #[test]
+    fn reset_glides_back() {
+        let g = free_graph();
+        let mut l = LayoutState::new(&g);
+        let opened = l.positions().to_vec();
+        drag(&mut l, 0, [0.0, 3.0 * CELL_H]);
+        l.reset();
+        assert!(!l.is_asleep());
+        assert!(l.changed_anchors().is_empty());
+        run_to_sleep(&mut l);
+        assert_eq!(l.positions(), opened);
     }
 
     #[test]

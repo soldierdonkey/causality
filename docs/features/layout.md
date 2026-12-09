@@ -10,7 +10,7 @@ The `cg-layout` crate. It turns a `Graph` into node positions and keeps them mov
 - `crates/layout/src/grid.rs`: `col_of`, `row_of`, `x_of_col`, `y_of_row`, `overlaps`; `nearest_free`.
 - `crates/layout/src/place.rs`: `place` (authored positions, auto-placement and edge depth), `settle`, `Overlap`.
 - `crates/layout/src/sim.rs`: `step`, `is_asleep`; anchor springs, footprint collisions, damping, fixed timestep, sleep.
-- `crates/layout/src/drag.rs`: `drag_start`, `drag_move`, `drag_end`, `held`, the release rules, and `changed_anchors`.
+- `crates/layout/src/drag.rs`: `drag_start`, `drag_move`, `drag_end`, `held`, the release rules, `changed_anchors`, `restore` and `reset`.
 - `crates/layout/tests/properties.rs`: property tests on random graphs.
 
 ## How it works
@@ -63,6 +63,8 @@ The `cg-layout` crate. It turns a `Graph` into node positions and keeps them mov
   3. Every other node keeps its anchor and springs back to it.
 - `changed_anchors()` lists the nodes whose anchor differs from the one it had when the graph was opened (authored or auto-placed), for [persistence](persistence.md).
 
+- `restore(saved)` puts a saved layout back before the first frame, and `reset()` glides back to the anchors the graph opened with ([persistence](persistence.md)).
+
 Readers and authors drag the same way. There is no separate layout mode.
 
 **Eras (later).** An optional `eras` list may later stretch or squeeze chosen periods. It must be additive: graphs without it stay linear ([roadmap](../roadmap.md#later)).
@@ -87,7 +89,7 @@ These are constants in `crates/layout/src/lib.rs`, tuned by feel during M3.
 
 ## Tests
 
-- Dragging (unit): the grab point is kept; a drop snaps to a cell; the dropped node wins and the overlapped neighbour moves; others spring back; a dated node moves only vertically; dragging back changes nothing; stray and non-finite calls are ignored.
+- Dragging (unit): the grab point is kept; a drop snaps to a cell; the dropped node wins and the overlapped neighbour moves; others spring back; a dated node moves only vertically; dragging back changes nothing; stray and non-finite calls are ignored; a restored layout is at rest at once, takes precedence, and keeps dated nodes on their date; reset glides back.
 - Simulation (unit): starts at rest; springs bring bodies home; bodies pass each other when nothing is held; a held node pushes others away; dated nodes are pushed only vertically; a long pause isn't a huge step.
 - Grid (unit): cell round trips, touching vs. overlapping, breadth-first order, a locked x kept exactly.
 - Timeline (unit): 1–2–5 steps, the busiest window setting the scale, the clamped total width, spans of one day and of millennia.

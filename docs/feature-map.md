@@ -31,7 +31,7 @@ Paths are repo-relative. **(planned)** marks paths that don't exist yet. Remove 
 | navigation | `crates/app/src/nav.rs`, `crates/app/src/router.rs` (planned) | Arrow clicks, in-overlay links, fly-to requests, URL hash routing |
 | sidebar | `crates/app/src/sidebar.rs`, `crates/app/src/node_index.rs` (planned) | Thesis, essay, legend, collapsible index |
 | filters | `crates/app/src/filters.rs` (planned) | Filter state and greying |
-| persistence | `crates/app/src/persistence.rs` (planned) | localStorage, Reset layout, Download layout |
+| persistence | `crates/app/src/persistence.rs` | localStorage, Reset layout, Download layout |
 
 ## Content and tests
 

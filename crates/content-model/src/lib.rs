@@ -9,6 +9,7 @@ mod frontmatter;
 mod graph;
 pub mod images;
 mod read;
+mod saved;
 mod scan;
 pub mod suggest;
 mod validate;
@@ -16,6 +17,7 @@ pub mod wikilink;
 
 pub use date::{HistDate, Precision};
 pub use diagnostic::{Diagnostic, Level};
+pub use saved::{SAVED_LAYOUT_VERSION, SavedLayout, SavedPosition};
 pub use graph::{
     BUNDLE_VERSION, Edge, Graph, GraphIndex, GraphIndexEntry, Kind, NEUTRAL_GREY, Node, Overview, Position, Relation, Strength,
 };

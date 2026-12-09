@@ -14,6 +14,7 @@ The test graphs and the end-to-end suite. Unit tests live with each crate and ar
 - `e2e/tests/hooks.ts`: typed access to `window.__cgTest`, `openGraph()`, and small helpers.
 - `e2e/tests/graph.spec.ts`: the M2 scenarios (below).
 - `e2e/tests/drag.spec.ts`: dragging ([layout](layout.md#tests)).
+- `e2e/tests/persistence.spec.ts`: the saved layout ([persistence](persistence.md#tests)).
 - `crates/app/src/test_hooks.rs`: `window.__cgTest`, compiled only with the `test-hooks` cargo feature.
 - `crates/app/dist-e2e/` (generated, not tracked): the e2e build.
 

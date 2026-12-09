@@ -13,7 +13,7 @@ The `cg-app` crate's frame. It mounts the Leptos app and holds the app state. It
 - `crates/app/src/load.rs`: fetches `graphs/index.json` and the chosen `<graph>.json`, and checks `bundle_version`.
 - `crates/app/src/scene.rs`: builds the renderer's `Scene` from the `Graph` and its `LayoutState` (colors, kinds, root, edges, whiskers); `apply_hover` (hover lighting); `edge_tooltip`; `BACKGROUND`.
 - `crates/app/src/state.rs` (planned): `AppState`.
-- `crates/app/src/canvas.rs`: renderer setup, sizing the canvas to the window and the device pixel ratio, `request_redraw()`, pointer events (drag, pan, zoom, hover through `Picker`), stepping the layout (`CanvasState::advance`), the tooltip timer.
+- `crates/app/src/canvas.rs`: `start` (which restores a saved layout and returns the canvas state for the buttons), renderer setup, sizing the canvas to the window and the device pixel ratio, `request_redraw()`, pointer events (drag, pan, zoom, hover through `Picker`), stepping the layout (`CanvasState::advance`), the tooltip timer.
 - `crates/app/src/ruler.rs`: the `Ruler` component, `ticks()` (adaptive steps from millennia to months) and `gridlines()`.
 - `crates/app/src/tooltip.rs`: the `Tooltip` component (a DOM tooltip at the pointer), `Tip`, `TOOLTIP_DELAY_MS`.
 - `crates/app/src/landing.rs` (planned): the graph list at `#/`.

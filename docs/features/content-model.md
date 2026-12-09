@@ -18,6 +18,7 @@ The `cg-content-model` crate. It reads a graph's Markdown files into a validated
 - `crates/content-model/src/scan.rs`: finds the parts of a body outside code (fenced blocks and inline code spans), where links and images count.
 - `crates/content-model/src/wikilink.rs`: `extract()` finds `[[id]]` and `[[id|text]]`, as `WikiLink { id, text, range, line }`. Public, so the app's Markdown pass can reuse it.
 - `crates/content-model/src/images.rs`: `extract()` finds `![alt](path)`; `resolve()` turns a path into a graph-relative `Target`; `rewrite()` and `percent_encode()` are for `cg bundle`; `relative()` writes suggestions.
+- `crates/content-model/src/saved.rs`: `SavedLayout`, the saved-layout JSON ([data-map](../data-map.md#saved-layout-localstorage)), used by the app and `cg`.
 - `crates/content-model/src/writeback.rs` (planned): targeted edits of `position:`.
 
 ## How it works
@@ -100,6 +101,7 @@ None.
 
 ## Changes
 
+- 2026-12-08: `SavedLayout`, the shape of a saved layout ([M3](../todo/layout-m3-timeline-and-drag.md)).
 - 2026-12-08: `date::format_year` and `date::MONTHS` are public, for the app's time ruler ([M2](../roadmap.md)).
 - 2026-12-08: Warn about `.md` files outside `nodes/`; an unreadable `date:` no longer also counts as a missing one ([M1](../roadmap.md)).
 - 2026-12-08: Wiki links and images: `wikilink::extract()`, `images::extract()`/`resolve()`/`rewrite()`; unknown links warn and missing or misplaced images are errors, both with did-you-mean. `parse_graph()` takes `assets` ([M1](../roadmap.md)).

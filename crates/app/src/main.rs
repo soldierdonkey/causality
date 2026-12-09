@@ -2,6 +2,7 @@
 
 mod canvas;
 mod load;
+mod persistence;
 mod ruler;
 mod scene;
 #[cfg(feature = "test-hooks")]
@@ -22,11 +23,17 @@ fn App() -> impl IntoView {
     let error = RwSignal::new(None::<String>);
     let tip = RwSignal::new(None::<tooltip::Tip>);
     let ticks = RwSignal::new(Vec::<ruler::Tick>::new());
+    let saved = RwSignal::new(false);
     let fps = load::debug().then(|| RwSignal::new(String::new()));
+    // The canvas state lives on this thread, so it is stored locally.
+    let state = StoredValue::new_local(None::<canvas::Shared>);
     canvas_ref.on_load(move |canvas| {
         wasm_bindgen_futures::spawn_local(async move {
             let result = match load::load_graph().await {
-                Ok(graph) => canvas::start(canvas, graph, canvas::Overlays { tooltip: tip, ruler: ticks, fps }).await,
+                Ok(graph) => {
+                    let overlays = canvas::Overlays { tooltip: tip, ruler: ticks, saved, fps };
+                    canvas::start(canvas, graph, overlays).await.map(|s| state.set_value(Some(s)))
+                }
                 Err(e) => Err(e),
             };
             if let Err(e) = result {
@@ -35,9 +42,16 @@ fn App() -> impl IntoView {
         });
     });
 
+    let on_reset = move || {
+        if let Some(s) = state.get_value() {
+            canvas::reset_layout(&s);
+        }
+    };
+
     view! {
         <canvas node_ref=canvas_ref class="graph-canvas" aria-hidden="true"></canvas>
         <ruler::Ruler ticks=ticks />
+        <persistence::Toolbar saved=saved on_reset=on_reset />
         <tooltip::Tooltip tip=tip />
         {fps.map(|fps| view! { <output class="fps" aria-live="off">{move || fps.get()}</output> })}
         {move || error.get().map(|e| view! {

@@ -14,6 +14,7 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen::closure::Closure;
 use web_sys::{HtmlCanvasElement, PointerEvent, WheelEvent};
 
+use crate::persistence;
 use crate::ruler::{self, Tick};
 use crate::scene;
 use crate::tooltip::{TOOLTIP_DELAY_MS, Tip};
@@ -67,6 +68,8 @@ pub(crate) struct CanvasState {
     pointer: Option<[f32; 2]>,
     tooltip: RwSignal<Option<Tip>>,
     ruler: RwSignal<Vec<Tick>>,
+    /// Whether this graph has a saved layout.
+    saved: RwSignal<bool>,
     /// Bumped on every hover change, so a pending tooltip timer can tell it is stale.
     hover_generation: u32,
     /// Where the camera may go: the graph, so it never scrolls away.
@@ -176,18 +179,25 @@ impl CanvasState {
     }
 }
 
-/// The DOM layers the canvas drives: tooltips, the time ruler, and the
-/// `?debug` frame readout (`None` without `?debug`).
+/// The DOM layers the canvas drives: tooltips, the time ruler, whether the
+/// layout buttons show, and the `?debug` frame readout (`None` without `?debug`).
 pub struct Overlays {
     pub tooltip: RwSignal<Option<Tip>>,
     pub ruler: RwSignal<Vec<Tick>>,
+    pub saved: RwSignal<bool>,
     pub fps: Option<RwSignal<String>>,
 }
 
-/// Sets up the renderer on `canvas`, places `graph`, and draws the first frame.
-pub async fn start(canvas: HtmlCanvasElement, graph: Graph, overlays: Overlays) -> Result<(), String> {
+/// Sets up the renderer on `canvas`, places `graph` (with the reader's saved
+/// layout), and draws the first frame. Returns the canvas state, for the
+/// buttons that act on it.
+pub(crate) async fn start(canvas: HtmlCanvasElement, graph: Graph, overlays: Overlays) -> Result<Shared, String> {
     load_fonts().await;
-    let layout = LayoutState::new(&graph);
+    let mut layout = LayoutState::new(&graph);
+    if let Some(saved) = persistence::load(&graph) {
+        layout.restore(&saved);
+        overlays.saved.set(true);
+    }
     let scene = scene::build(&graph, &layout);
     let renderer = new_renderer(&canvas, &scene).await?;
     let bounds = scene.bounds().unwrap_or(Rect { min: [0.0, 0.0], max: [0.0, 0.0] });
@@ -209,6 +219,7 @@ pub async fn start(canvas: HtmlCanvasElement, graph: Graph, overlays: Overlays) 
         pointer: None,
         tooltip: overlays.tooltip,
         ruler: overlays.ruler,
+        saved: overlays.saved,
         hover_generation: 0,
         bounds,
         camera,
@@ -247,7 +258,20 @@ pub async fn start(canvas: HtmlCanvasElement, graph: Graph, overlays: Overlays) 
     on_resize.forget(); // lives as long as the page
 
     request_redraw(&state);
-    Ok(())
+    Ok(state)
+}
+
+/// **Reset layout:** forgets the saved layout, and the nodes glide back to
+/// where the graph put them.
+pub(crate) fn reset_layout(state: &Shared) {
+    {
+        let mut s = state.borrow_mut();
+        persistence::clear(&s.graph);
+        s.press = None;
+        s.layout.reset();
+        s.saved.set(false);
+    }
+    request_redraw(state);
 }
 
 /// A renderer on `canvas`, sized to the window, drawing `scene`. Building
@@ -380,6 +404,8 @@ fn listen_pointer(canvas: &HtmlCanvasElement, state: &Shared) -> Result<(), Stri
                 return false; // a click: M4 opens the node
             }
             s.layout.drag_end();
+            persistence::save(&s.graph, &s.layout.changed_anchors());
+            s.saved.set(true);
             s.set_cursor("pointer");
             true
         })?;

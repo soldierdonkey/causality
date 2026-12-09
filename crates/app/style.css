@@ -101,6 +101,31 @@ body {
   color: #1f2328;
 }
 
+/* Layout buttons (src/persistence.rs), top right, below the ruler. */
+.layout-toolbar {
+  position: fixed;
+  top: 2.25rem;
+  right: 0.75rem;
+  display: flex;
+  gap: 0.4rem;
+  z-index: 6;
+}
+
+.layout-toolbar button {
+  padding: 0.3rem 0.7rem;
+  background: #fff;
+  color: #1f2328;
+  border: 1px solid rgba(51, 51, 64, 0.3);
+  border-radius: 5px;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.layout-toolbar button:hover {
+  background: #eeebe3;
+}
+
 /* `?debug` frame readout (src/canvas.rs, FrameStats). */
 .fps {
   position: fixed;
