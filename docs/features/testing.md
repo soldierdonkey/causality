@@ -11,10 +11,11 @@ The test graphs and the end-to-end suite. Unit tests live with each crate and ar
 - `e2e/package.json`, `e2e/package-lock.json`: the suite's only dependency, `@playwright/test` (pinned), and the scripts `build`, `e2e` and `test`.
 - `e2e/playwright.config.ts`: Chromium with SwiftShader, `baseURL`, and the `webServer` that serves the build.
 - `e2e/serve.mjs`: a static file server for `crates/app/dist-e2e/` (no dependencies).
-- `e2e/tests/hooks.ts`: typed access to `window.__cgTest`, `openGraph()`, and small helpers.
+- `e2e/tests/hooks.ts`: typed access to `window.__cgTest`, `openGraph()`, and small helpers (`openNode()` clicks a node and waits for its overlay; `overlayPhase()`).
 - `e2e/tests/graph.spec.ts`: the M2 scenarios (below).
 - `e2e/tests/drag.spec.ts`: dragging ([layout](layout.md#tests)).
 - `e2e/tests/persistence.spec.ts`: the saved layout and the download ([persistence](persistence.md#tests)).
+- `e2e/tests/overlay.spec.ts`: the node overlay ([viewer](viewer.md#tests)).
 - `e2e/tests/zip.ts`: reads the downloaded zip with `node:zlib`, so the suite needs no zip library.
 - `crates/app/src/test_hooks.rs`: `window.__cgTest`, compiled only with the `test-hooks` cargo feature.
 - `crates/app/dist-e2e/` (generated, not tracked): the e2e build.
@@ -62,6 +63,8 @@ Where each item is in `_feature-test`:
 | Cycle; A→B and B→A | `cycle-a` → `cycle-b` → `cycle-c` → `cycle-a`; `mutual-a` ↔ `mutual-b` |
 | Every strength | weak (`caesar-assassinated`, `cycle-a`), moderate written (`approximate-range`, `cycle-b`), default (`second-triumvirate`, `undated-node`), strong (`first-event`, `cycle-c`) |
 | Sources, images, wiki links | `first-event` (two sources, one a Markdown link; an image; links with and without `\|text`); `overview.md` (image and links) |
+| Links and raw HTML in a body | `first-event`, "Markdown in the viewer": a web link and a mail link, two links that must show as plain text (`javascript:` and a relative one), raw `<b>`, a bare wiki link, wiki-link syntax in code |
+| Node with no body, major and minor | `mutual-b` (major); `second-event`, `cycle-b` and others (minor) |
 | Root | `first-event` |
 | No position | `approximate-year`, `approximate-range`, `second-event`, `second-triumvirate`, the cycle and others |
 | Very long title; non-ASCII title | `very-long-title`; `unicode-title` |
@@ -97,7 +100,8 @@ Scenarios (`tests/graph.spec.ts`; each feature doc's Tests section lists its own
 - an idle page draws no frames, and a zoom draws again;
 - after `WEBGL_lose_context` loses and restores the context, the graph is drawn again;
 - `?debug` shows the frame readout;
-- dragging, the saved layout and the download (`drag.spec.ts`, `persistence.spec.ts`; see [layout](layout.md#tests) and [persistence](persistence.md#tests)).
+- dragging, the saved layout and the download (`drag.spec.ts`, `persistence.spec.ts`; see [layout](layout.md#tests) and [persistence](persistence.md#tests));
+- the node overlay: opening, closing, the Markdown rules, short panels, reduced motion, focus (`overlay.spec.ts`; see [viewer](viewer.md#tests)).
 
 The app reads the hash only on load until M6's router, so `openGraph()` goes through `about:blank` to open each graph in a fresh load.
 
@@ -116,6 +120,7 @@ This doc describes the tests.
 
 ## Changes
 
+- 2026-12-08: Overlay scenarios (13), and `first-event` gained a "Markdown in the viewer" section; 36 in all, 36/36 locally on the release build ([M4](../roadmap.md)). The "press that barely moves" drag scenario now expects the click to open the node.
 - 2026-12-08: Drag, saved-layout and download scenarios; 23 in all, 23/23 locally ([M3](../roadmap.md)).
 - 2026-12-08: e2e harness: Playwright (Chromium + SwiftShader) against a static release build with `test-hooks`, `window.__cgTest`, 12 scenarios; runs in `pages.yml` before the deploy. Locally 12/12 pass, and 36/36 with `--repeat-each 3` ([M2](../roadmap.md)).
 - 2026-12-08: `_feature-test` filled in (every item on the checklist) and `_feature-test-undated` written; both bundle with only their intended warnings ([M1](../roadmap.md)).

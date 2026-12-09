@@ -1,7 +1,11 @@
 //! The web app. See `docs/features/app-shell.md`.
 
 mod canvas;
+mod dive;
 mod load;
+mod markdown;
+mod overlay;
+mod panel;
 mod persistence;
 mod ruler;
 mod scene;
@@ -25,14 +29,16 @@ fn App() -> impl IntoView {
     let ticks = RwSignal::new(Vec::<ruler::Tick>::new());
     let saved = RwSignal::new(false);
     let download = RwSignal::new(None::<Result<persistence::Downloaded, String>>);
+    let overlay = overlay::Handle::new();
     let fps = load::debug().then(|| RwSignal::new(String::new()));
     // The canvas state lives on this thread, so it is stored locally.
     let state = StoredValue::new_local(None::<canvas::Shared>);
+    let canvas_overlay = overlay.clone();
     canvas_ref.on_load(move |canvas| {
         wasm_bindgen_futures::spawn_local(async move {
             let result = match load::load_graph().await {
                 Ok(graph) => {
-                    let overlays = canvas::Overlays { tooltip: tip, ruler: ticks, saved, fps };
+                    let overlays = canvas::Overlays { overlay: canvas_overlay, tooltip: tip, ruler: ticks, saved, fps };
                     canvas::start(canvas, graph, overlays).await.map(|s| state.set_value(Some(s)))
                 }
                 Err(e) => Err(e),
@@ -60,6 +66,7 @@ fn App() -> impl IntoView {
         <ruler::Ruler ticks=ticks />
         <persistence::Toolbar saved=saved on_reset=on_reset on_download=on_download />
         <persistence::UploadDialog result=download />
+        <overlay::Overlay handle=overlay />
         <tooltip::Tooltip tip=tip />
         {fps.map(|fps| view! { <output class="fps" aria-live="off">{move || fps.get()}</output> })}
         {move || error.get().map(|e| view! {

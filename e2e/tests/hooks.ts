@@ -101,3 +101,20 @@ export function center(n: NodeInfo): { x: number; y: number } {
 export function onScreen(all: NodeInfo[], viewport = { width: 1280, height: 800 }): NodeInfo[] {
   return all.filter((n) => n.x > 0 && n.y > 40 && n.x + n.w < viewport.width && n.y + n.h < viewport.height);
 }
+
+/** The overlay's dialog and its panel (crates/app/src/overlay.rs). */
+export const overlayDialog = (page: Page) => page.locator('dialog.overlay');
+export const panel = (page: Page) => page.locator('.overlay-panel');
+
+/** Waits until the overlay has finished opening or closing. */
+export async function overlayPhase(page: Page, phase: 'open' | 'closed'): Promise<void> {
+  await expect(overlayDialog(page)).toHaveAttribute('data-phase', phase, { timeout: 10_000 });
+}
+
+/** Clicks a node that is on screen and waits for its overlay to open. */
+export async function openNode(page: Page, id: string): Promise<void> {
+  const n = await node(page, id);
+  const at = center(n);
+  await page.mouse.click(at.x, at.y);
+  await overlayPhase(page, 'open');
+}

@@ -18,6 +18,7 @@ console_error_panic_hook = "0.1"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 js-sys = "0.3"
 leptos = { version = "0.8", features = ["csr"] }
+pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
 serde = "1"
 serde_json = "1"
 wasm-bindgen = "0.2"
@@ -28,6 +29,7 @@ web-sys = { version = "0.3", features = [
     "BlobPropertyBag",
     "CssStyleDeclaration",
     "Document",
+    "DomRect",
     "Element",
     "Event",
     "EventTarget",
@@ -35,9 +37,13 @@ web-sys = { version = "0.3", features = [
     "HtmlAnchorElement",
     "HtmlCanvasElement",
     "HtmlDialogElement",
+    "MediaQueryList",
     "HtmlElement",
+    "KeyboardEvent",
     "Location",
     "MouseEvent",
+    "Node",
+    "NodeList",
     "Performance",
     "console",
     "PointerEvent",

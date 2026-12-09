@@ -81,7 +81,9 @@ See also [[league-of-nations]].
 | `sources` | list of Markdown strings | no | `[]` | Shown at the bottom of the overlay |
 
 The body is CommonMark. It also supports:
-- **Wiki links** `[[node-id]]` and `[[node-id|shown text]]`, which fly to that node and open it.
+- **Wiki links** `[[node-id]]` and `[[node-id|shown text]]`. They show the text you gave, or else the target node's title. (They will become links that open that node when navigation is built, [M5](roadmap.md).)
+- **Links** `[text](https://…)`. Only `http`, `https` and `mailto` links work: they open in a new tab. Any other link shows just its text.
+- **Raw HTML** is not rendered: it is shown as text.
 - **Images**, with paths relative to the node file. `cg bundle` copies them. The image must be inside the graph folder; web addresses are left as they are.
 
 ## Edges

@@ -1,63 +1,88 @@
 # viewer
 
-The overlay that shows a node's Markdown. Opening it should feel like the camera diving into the node: the panel grows out of the node's box, and the graph stays visible around it. The viewer is read-only.
+The overlay that shows a node's Markdown. Clicking a node opens it as if the camera dived into the node: the camera zooms to the node while a panel grows out of the node's box. Esc, ✕ or a click on the empty margin plays it backwards. The viewer is read-only.
 
 ## Files
 
-- `crates/app/src/overlay.rs` (planned): the overlay component, the open and close sequence, margin clicks.
-- `crates/app/src/markdown.rs` (planned): pulldown-cmark → HTML, wiki links, image paths. The [sidebar](sidebar.md) uses it too.
-- `crates/app/style.css` (planned): the `.overlay` rules and transitions.
+- `crates/app/src/overlay.rs`: the `Overlay` component (a native modal `<dialog>`), the `Handle` that opens and closes it, and the frame-by-frame driver.
+- `crates/app/src/dive.rs`: the transition's geometry as a pure function, `pose(&Dive, p)`; `dive_camera`; the constants.
+- `crates/app/src/panel.rs`: `Panel`, the plain data the overlay shows for one node, built from the `Graph` by `build`; the footer lists' order.
+- `crates/app/src/markdown.rs`: pulldown-cmark → HTML, with the link and wiki-link rules below. The [sidebar](sidebar.md) will use it too.
+- `crates/app/style.css`: the `.overlay*` rules, `--paper`, `--overlay-side`, `--overlay-vertical`.
+- `crates/app/src/canvas.rs`: a click on a node opens it (`Handle::open`); `set_modal` stops the canvas taking input while the overlay is open; `draw_now` draws a frame for the driver.
+- `crates/app/src/main.rs`, `crates/app/Cargo.toml` (`pulldown-cmark`; web-sys features `DomRect`, `KeyboardEvent`, `MediaQueryList`, `Node`, `NodeList`): the wiring.
+- `content/_feature-test/nodes/first-event.md` (the "Markdown in the viewer" section), `e2e/tests/overlay.spec.ts`, `e2e/tests/hooks.ts`: the tests ([testing](testing.md)).
 
 ## How it works
 
-**Open sequence**, about 450 ms:
-1. **0–300 ms:** the camera animates (ease-in-cubic) to center the node, zooming until the node's box roughly fills the area where the panel will sit.
-2. **180–450 ms:** the DOM panel animates from the node's *current screen rectangle* to its final padded rectangle. This uses the FLIP technique: CSS `transform` and `border-radius` only, so the GPU does the work. The panel starts in the node's fill color and fades to the paper color, then the content fades in.
-3. Meanwhile, the canvas behind dims slightly and blurs (`backdrop-filter`). It stays visible in the margins.
+**Open sequence**, 450 ms (`DURATION_MS`). `Handle::open(node)` records the camera the reader had, works out the camera that centers the node at `max(current scale, DIVE_SCALE)` (never zooming out, never past `SCALE_MAX`), builds the `Panel`, and shows the `<dialog>`. Then each animation frame the driver advances a progress `p` (0 closed, 1 open), calls `dive::pose(…, p)`, and applies the result:
 
-Closing (Esc, ✕, or a click on empty margin) plays the sequence in reverse: the panel shrinks back into the node, and the camera returns to its previous view. With reduced motion, both are a 150 ms crossfade.
-
-**Panel layout.** Padding of `clamp(24px, 6vw, 96px)` on every side keeps the zoomed graph visible. From top to bottom:
-1. The title, the date in readable form, a category chip, and a "minor" tag where it applies.
-2. The rendered Markdown body.
-3. **Sources**, if any.
-4. A footer with **← Caused by** and **Led to →** lists. These headings can be renamed per graph through `relation` in `overview.md` ([data-map](../data-map.md#overviewmd)). Each item shows the other node's title and the edge label, and clicking it navigates ([navigation](navigation.md)).
-
-A minor node with no body still opens, as a short panel with the date, sources and connections.
-
-**Markdown.**
-- pulldown-cmark renders CommonMark to HTML.
-- Wiki links `[[id]]` and `[[id|text]]` become links that navigate to that node.
-- Image paths have already been rewritten by `cg bundle`.
-- Raw HTML in the Markdown is escaped, not rendered.
-
-**Clicks in the margin:**
-
-| Click | Result |
+| `p` (≈ ms) | What changes |
 | --- | --- |
-| a node | Navigates to that node |
-| an arrow | Navigates ([navigation](navigation.md)) |
-| empty space | Closes the overlay |
+| 0–0.67 (0–300) | The camera moves from the old view to the node, ease-in-out; the scale changes by a constant factor per step, so the zoom looks even |
+| 0.2–0.9 | The plain page background fades in over the map; no blur |
+| 0.25–0.4 | The panel appears over the node, at the node's current screen rectangle, in the node's color |
+| 0.4–1 (180–450) | The panel grows from the node's screen rectangle to its resting rectangle (ease-out) and its color turns to `PAPER` |
+| 0.7–1 | The content fades in |
 
-**Accessibility.** The panel is a `role="dialog"` with `aria-modal`. Focus is trapped inside it, Esc closes it, and focus returns afterwards to the index entry or node that opened it.
+The panel is laid out by CSS at its resting rectangle; each frame it is moved onto the node's rectangle with a CSS `transform` (`translate` and `scale` from its top-left corner), and `border-radius` is set so the corners stay round on screen. The driver reads the resting rectangle from the DOM each frame (`offsetLeft`, `offsetTop`, `offsetWidth`, `offsetHeight`, which ignore transforms), so a window resize mid-transition is handled. The node's rectangle is read from the scene each frame, so the panel stays attached to the node while the camera moves.
+
+Each frame sets the camera, draws the canvas (`canvas::draw_now`), and sets the panel styles in the same animation frame, so they never differ by a frame. When the transition ends, the driver removes the inline styles and the stylesheet decides again.
+
+**Closing** (Esc, ✕, or a click on empty margin) runs `p` downwards through the same function, from wherever it has got to, so closing or reopening halfway retraces the motion. It ends on exactly the camera the reader had before opening. Frames longer than `MAX_FRAME_MS` (250) count as 250 ms, so a slow machine takes about as long, and a hidden tab doesn't jump to the end in one step. Then the dialog closes, the canvas takes input again, and focus returns to the element that had it before opening (the page body if none did).
+
+**Reduced motion** (`prefers-reduced-motion: reduce`, read each time a node opens): the camera doesn't move; the backdrop, panel and content crossfade over `REDUCED_DURATION_MS` (150).
+
+**Panel layout.** The panel fills a frame with fixed margins of `--overlay-side` (96 px) on the left and right and `--overlay-vertical` (32 px) above and below, over a plain-background backdrop: no map nodes or arrows show in the margins. The text fills the panel's width, with no maximum. A thin bar in the node's color runs along the top. From top to bottom:
+1. The title, then the date in readable form, a category chip (the category name with a dot in the node's color), and a "Minor" tag for minor nodes.
+2. The rendered Markdown body, if any.
+3. **Sources**, if any.
+4. A footer with **← Caused by** and **Led to →** lists, each shown only if it has items. The headings come from `relation` in `overview.md` ([data-map](../data-map.md#overviewmd)). Each item shows the other node's title and the edge label. They are ordered by the other node's date, earliest first, undated ones last by title. Until [M5](../roadmap.md) the items are plain text.
+
+The panel scrolls inside itself when the content is taller than the window. **Short panel:** a node with an empty body, major or minor, gets the same width, a height that fits its content, and is centered vertically; the empty space around it is margin, so a click there closes.
+
+**Markdown** (`markdown.rs`):
+- pulldown-cmark renders CommonMark, with tables and strikethrough.
+- Raw HTML is escaped and shown as text.
+- Only `http`, `https` and `mailto` links stay links; they open in a new tab with `rel="noopener"`. Any other link (`javascript:`, `ftp:`, a relative path) is shown as its text.
+- Wiki links `[[id]]` and `[[id|text]]` are plain text until M5: the given text, else the target node's title, else the id. They are left alone inside code.
+- Headings move down one level, since the node's title is the page's `h1`.
+- Image paths have already been rewritten by `cg bundle`; images are limited to the panel's width.
+- Each source is rendered as one line of inline Markdown.
+
+**Clicks in the margin:** a click on empty margin closes the overlay. There are no nodes or arrows in the margin to click ([decisions](../decisions.md)). A press that starts inside the panel doesn't close it, even if it ends in the margin (selecting text). The arrow buttons in the side margins arrive with [M5](../roadmap.md).
+
+**Input while open.** The canvas takes no pan, zoom, drag or hover: opening clears the hover lighting, the tooltip and any press, and `CanvasState::modal` makes the pointer handlers return early. The modal `<dialog>` also makes the page behind it inert.
+
+**Accessibility.** The panel is a native modal `<dialog>` (role `dialog`, `aria-modal`), labelled by the title. The browser sends Esc as a `cancel` event, which starts the closing transition instead of closing at once. Focus moves to the panel when it opens. Tab and Shift+Tab wrap inside the dialog (`Handle::keep_focus_inside`), because the browser would otherwise let focus leave a modal dialog for its own controls.
 
 ## Config / tunables
 
 | Key | File | Default | Effect |
 | --- | --- | --- | --- |
-| `--overlay-pad` | `style.css` | `clamp(24px, 6vw, 96px)` | Margin around the panel |
-| open / close timings | `overlay.rs` | 300 / 180–450 ms | The animation phases above |
+| `DIVE_SCALE` | `dive.rs` | 2.0 | The camera zooms to at least this scale when a node opens |
+| `DURATION_MS` / `REDUCED_DURATION_MS` | `dive.rs` | 450 / 150 | How long opening or closing takes |
+| `CAMERA_END`, `PANEL_START`, `PANEL_SHOW`, `CONTENT_START`, `BACKDROP` | `dive.rs` | 300/450, 180/450, 0.25, 0.7, 0.2–0.9 | The phases of `p` above |
+| `PANEL_RADIUS_PX`, `PAPER` | `dive.rs` | 8, `#fffdf9` | The panel's corners and final color. `PAPER` matches `--paper` in `style.css`. |
+| `MAX_FRAME_MS` | `overlay.rs` | 250 | The longest gap between frames that counts as time passing |
+| `--overlay-side` / `--overlay-vertical` | `style.css` | 96 px / 32 px | Margins around the panel |
 
 ## Tests
 
-- e2e: open by click and by deep link; close with Esc, ✕, and an empty-margin click; minor node without a body; sources render; images load; wiki link navigates; renamed `relation` headings (from `_feature-test`).
-- By hand: the transition reads as "diving into the node", and the reverse animation returns to the same view.
+- Unit: `dive.rs` (the dive camera never zooms out or past `SCALE_MAX`; closed and open states; the panel starts on the node and follows it while the camera moves; the zoom is even; reduced motion keeps the camera), `markdown.rs` (HTML escaped, link rules, wiki links, images, headings), `panel.rs` (date, body, sources, short panel, footer order, `relation` headings).
+- e2e (`overlay.spec.ts`): open by click, with the camera centered on the node at `max(scale, 2)`; Esc, ✕, and clicks left, right, above and below the panel close it and restore the camera exactly; a click inside doesn't close; sources, both lists, the image; web and mail links in a new tab, other links and raw HTML as text, a bare wiki link as the node's title; short panels for a major and a minor node without a body (centered, full width); no input while open; closing halfway through opening; the transition's samples (scale and panel width never go backwards, ends at the resting state); reduced motion; focus return; Tab stays inside; renamed `relation` headings (`_feature-test-undated`); the 200-node `_stress` graph.
+- Not yet: opening by deep link and wiki-link navigation (M5, M6).
+- By hand: the transition reads as "diving into the node" and the reverse returns to the same view. See Changes for what has been checked.
 
 ## Changes
 
-- 2026-12-08: Planned. Not yet built ([M4](../todo/viewer-m4-overlay.md)).
+- 2026-12-08: Built ([M4](../roadmap.md)). Checked: unit and e2e (36/36 on the release build; the overlay and drag scenarios again with `--repeat-each 2`, 40/40); screenshots of `_feature-test` with time slowed 25× (the `requestAnimationFrame` timestamps divided by 25, so the transition lasts about 11 s), taken every half second, which showed the panel appearing in the node's color over the node, growing while the map zooms behind it, turning to paper, and the content fading in last; a short panel. **Not confirmed by hand:** the feel at real speed on a real GPU; the e2e runs use software rendering, where frames are slow. The 60 fps check for `_stress` doesn't apply, since `renderer` and `layout` weren't touched; the overlay test on `_stress` passes.
 
 ## Gotchas
 
-- Animate only `transform` and `opacity`, never width or height. The Rust side sets the start and end states, and CSS does the animation.
-- In M4, clicks in the margin only close the overlay. Navigation in the margin arrives in [M5](../todo/navigation-m5-arrows-and-fly-to.md).
+- Rust drives the animation frame by frame, so the camera and the panel always agree. Animate through `dive::pose`, not with a CSS transition: a CSS animation would run on its own clock and drift from the camera.
+- `Handle::open` borrows the canvas state, so callers must not hold a borrow. `canvas.rs` releases its own before calling it.
+- `dialog.close()` queues a `close` event that arrives after the fact; `closed_by_browser` ignores it if the dialog has already been opened again. (Without that check, opening a node right after closing one sometimes closed it again.)
+- Leptos's `ElementExt::style` is in scope in `overlay.rs`, so `element.style()` is ambiguous there; use the `css()` helper.
+- The per-frame inline styles (`transform`, `opacity`, `background-color`, `border-radius`) are removed when the transition ends. Don't leave rules for them in `style.css` that assume they are set.
+- In M4 there is no navigation between nodes: footer items and wiki links are plain text. Deep links arrive with the router in [M6](../roadmap.md).

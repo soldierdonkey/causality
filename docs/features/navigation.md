@@ -14,12 +14,11 @@ Moving between nodes: arrow clicks, links inside the overlay, wiki links, fly-to
 | Trigger | Action |
 | --- | --- |
 | Arrow click on the canvas (no overlay open) | `frame_edge`: the camera **flies to frame both endpoint nodes** (`Camera::frame`). The edge stays highlighted, with its label pinned. It does not open a node; clicking either node then opens it. |
-| Arrow click in the overlay margin | Opens the endpoint that is *not* the current node. If neither end is the current node, opens the target. |
-| Node click in the overlay margin | Opens that node |
+| Arrow button in the overlay's side margin (built in M5) | Opens the node at the other end of that connection: causes on the left, effects on the right |
 | "← Caused by" / "Led to →" item, or a wiki link | Opens that node |
 | Index entry in the [sidebar](sidebar.md) | Flies to that node and opens it |
 
-**Opening while the overlay is already open:** the panel content cross-fades while the camera flies behind the overlay (van Wijk–Nuij fly-to, [renderer](renderer.md)). The margins show the map moving, which keeps the reader oriented.
+**Opening while the overlay is already open:** the panel content cross-fades while the camera flies behind the overlay (van Wijk–Nuij fly-to, [renderer](renderer.md)). The margins are plain background, so the flight isn't seen. Clicking a node on the canvas opens its overlay already ([viewer](viewer.md)); the rest of this page is built in M5.
 
 **Initial view:** centered on `root` if `overview.md` sets one; otherwise the whole graph fitted to the view.
 
@@ -50,4 +49,4 @@ None of its own. Fly-to timing is in [renderer](renderer.md#config--tunables).
 
 ## Gotchas
 
-- Arrow clicks behave differently on the canvas (frame both nodes) and in the margin (navigate). This was a deliberate decision ([decisions](../decisions.md)); don't "fix" it into one behavior.
+- An arrow on the canvas frames both nodes; an arrow button in the overlay's margin navigates. This was a deliberate decision ([decisions](../decisions.md)); don't "fix" it into one behavior.

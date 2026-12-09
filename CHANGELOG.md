@@ -6,6 +6,8 @@ Newest first. One line per change that a reader or author would notice, starting
 
 ### Features:
 
+- viewer: click an event to read it. The view zooms into the event while a panel grows out of its box; Esc, ✕ or a click beside the panel zooms back out. The panel shows the title, date, category, text, images, sources, and the events that led to it and followed from it. With reduced motion set, it only fades in.
+- viewer: in an event's text, only `http`, `https` and `mailto` links work (they open in a new tab); other links and raw HTML show as plain text, and `[[wiki links]]` show their text or the event's title until navigation arrives.
 - layout: events that have no date, in a dated graph, start as close as possible to the middle of the events they are connected to.
 - layout: dragging an event across others now passes through them instead of shoving them in a chain, and events still never stay on top of each other.
 - persistence: **Download layout** gives authors a zip of their node files with the layout written into them (only the `position` lines differ), with steps for uploading it to GitHub.

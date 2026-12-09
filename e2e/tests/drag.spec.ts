@@ -1,7 +1,7 @@
 // Dragging nodes: the drop rule, dated nodes locked to their date, click vs.
 // drag, and rest. Scenarios: docs/features/layout.md, Tests.
 import { expect, test } from '@playwright/test';
-import { asleep, camera, center, dragNode, frames, node, nodes, openGraph, overlapping, settled } from './hooks';
+import { asleep, camera, center, dragNode, frames, node, nodes, openGraph, overlapping, overlayPhase, settled } from './hooks';
 
 for (const graph of ['_feature-test', '_feature-test-undated', '_stress']) {
   test(`${graph}: opens at rest with nothing overlapping`, async ({ page }) => {
@@ -50,12 +50,16 @@ test('a dated node only moves vertically', async ({ page }) => {
   expect(overlapping(await nodes(page))).toEqual([]);
 });
 
-test('a press that barely moves is a click: nothing moves', async ({ page }) => {
+test('a press that barely moves is a click: no node moves, and the node opens', async ({ page }) => {
   await openGraph(page, '_feature-test-undated');
   const before = await nodes(page);
-  const cam = await camera(page);
   await dragNode(page, 'start-here', 2, 2);
   await settled(page);
-  expect((await node(page, 'start-here')).wx).toBe(before.find((n) => n.id === 'start-here')!.wx);
-  expect(await camera(page)).toEqual(cam);
+  // The click opens the node's overlay (docs/features/viewer.md); the layout is untouched.
+  await overlayPhase(page, 'open');
+  await expect(page.locator('#overlay-title')).toHaveText('Start here');
+  expect(await nodes(page).then((all) => all.map((n) => [n.id, n.wx, n.wy]))).toEqual(
+    before.map((n) => [n.id, n.wx, n.wy]),
+  );
+  await expect(page.locator('.layout-toolbar')).toHaveCount(0); // nothing was saved
 });

@@ -5,7 +5,7 @@ The `cg-app` crate's frame. It mounts the Leptos app and holds the app state. It
 ## Files
 
 - `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`: the workspace (edition 2024, shared `[workspace.dependencies]`, a size-optimized release profile), and the stable toolchain with the `wasm32-unknown-unknown` target.
-- `crates/app/Cargo.toml`: leptos 0.8 (`csr`), `cg-content-model`, `cg-layout`, `cg-renderer`, wgpu (for `SurfaceTarget::Canvas`), web-sys, js-sys, wasm-bindgen, serde_json; the `test-hooks` feature ([testing](testing.md)). zip and flate2 are for the layout download ([persistence](persistence.md)); pulldown-cmark arrives with the viewer.
+- `crates/app/Cargo.toml`: leptos 0.8 (`csr`), `cg-content-model`, `cg-layout`, `cg-renderer`, wgpu (for `SurfaceTarget::Canvas`), web-sys, js-sys, wasm-bindgen, serde_json; the `test-hooks` feature ([testing](testing.md)). zip and flate2 are for the layout download ([persistence](persistence.md)); pulldown-cmark is for the [viewer](viewer.md)'s Markdown.
 - `crates/app/index.html`: the Trunk entry point (`data-wasm-opt="z"` in release builds). `<link data-trunk rel="copy-dir" href="graphs">` copies the bundle into `dist/`; Trunk fails if the folder is missing, so run `cg bundle` first.
 - `crates/app/style.css`: `@font-face` for Source Sans 3, page layout (full-window `.graph-canvas`, `.canvas-error`); later overlay and sidebar styles, transitions.
 - `crates/app/fonts/`: Source Sans 3 regular and bold (`.otf.woff2`), copied to `dist/fonts/` by `<link data-trunk rel="copy-dir" href="fonts">`. License: `THIRD_PARTY_NOTICES.md`.
@@ -15,6 +15,7 @@ The `cg-app` crate's frame. It mounts the Leptos app and holds the app state. It
 - `crates/app/src/state.rs` (planned): `AppState`.
 - `crates/app/src/canvas.rs`: `start` (which restores a saved layout and returns the canvas state for the buttons), renderer setup, sizing the canvas to the window and the device pixel ratio, `request_redraw()`, pointer events (drag, pan, zoom, hover through `Picker`), stepping the layout (`CanvasState::advance`), the tooltip timer.
 - `crates/app/src/ruler.rs`: the `Ruler` component, `ticks()` (adaptive steps from millennia to months) and `gridlines()`.
+- `crates/app/src/overlay.rs`, `crates/app/src/dive.rs`, `crates/app/src/panel.rs`, `crates/app/src/markdown.rs`: the node overlay ([viewer](viewer.md)); `canvas.rs` opens it on a click and gives it the canvas to move.
 - `crates/app/src/tooltip.rs`: the `Tooltip` component (a DOM tooltip at the pointer), `Tip`, `TOOLTIP_DELAY_MS`.
 - `crates/app/src/landing.rs` (planned): the graph list at `#/`.
 - `crates/app/graphs/` (generated, not tracked): output of `cg bundle`.
@@ -41,7 +42,7 @@ struct AppState {
 **Render loop.**
 - `request_redraw()` schedules at most one `requestAnimationFrame`. The first frame, a window resize, a pan, a zoom, a hover change and a restored WebGL context call it; nothing else does, so an idle page draws nothing. So does a drag; while the layout simulation is awake, each frame schedules the next.
 - `requestAnimationFrame` is driven from Rust.
-- Each frame first advances the layout simulation, if awake, by the time since the last frame (1/60 s for the first frame after it wakes), copies the positions into the `Scene` and hands it to the renderer. Camera animations will join it in M5. It then calls `render()`.
+- Each frame first advances the layout simulation, if awake, by the time since the last frame (1/60 s for the first frame after it wakes), copies the positions into the `Scene` and hands it to the renderer. While the overlay opens or closes, its driver sets the camera and calls `draw_now` in its own animation frame, so the canvas and the panel move together ([viewer](viewer.md)); fly-to joins in M5. A frame then calls `render()`.
 - The `Picker` is rebuilt lazily after nodes move: at the next pick, or when the layout falls asleep, which also updates the bounds the camera is clamped to.
 - The first frame is already at rest (`LayoutState::new`), so nothing glides on load.
 - A frame is drawn **only when something changed**: the camera moved, the simulation is awake, hover or filter changed, or an animation is running. When nothing changes, the loop does no work.
@@ -54,11 +55,11 @@ struct AppState {
 
 | Pointer-down on | Then |
 | --- | --- |
-| a node | Moving `DRAG_THRESHOLD_PX` (4) or more starts a drag ([layout](layout.md)); releasing before that is a click, which will open the node ([viewer](viewer.md), M4) |
+| a node | Moving `DRAG_THRESHOLD_PX` (4) or more starts a drag ([layout](layout.md)); releasing before that is a click, which opens the node's overlay ([viewer](viewer.md)) |
 | an edge | Arrow click ([navigation](navigation.md), M5); until then it pans |
 | empty space | Pan |
 
-Only one gesture runs at a time. A held node stays lit wherever the pointer goes, shows no tooltip, and stays under the pointer when the wheel zooms. `pointerup`, `pointercancel` and `lostpointercapture` all release it.
+While the overlay is open (`CanvasState::modal`) the canvas takes no pointer or wheel input. Only one gesture runs at a time. A held node stays lit wherever the pointer goes, shows no tooltip, and stays under the pointer when the wheel zooms. `pointerup`, `pointercancel` and `lostpointercapture` all release it.
 
 **Hover.** On every pointer move that isn't a pan, the canvas picks what is under the pointer (`Picker::pick`). When that changes, `scene::apply_hover` restyles the scene and the renderer gets it again:
 - a hovered node is `Hovered`; its direct causes and effects are `Lit`, and so are the edges joining it to them; edges between two lit neighbours stay normal; everything else is `Dimmed`;
@@ -83,7 +84,7 @@ The DOM layers (sidebar, overlay) sit above the canvas and receive their own eve
 **Accessibility.**
 - The canvas is `aria-hidden`. The sidebar's [index](sidebar.md) is the accessible version of the graph.
 - Color is never the only signal: categories are named in the legend and the overlay, and kinds differ in fill and font weight.
-- `prefers-reduced-motion` is read once into state. Every animation checks it and becomes a 150 ms crossfade.
+- `prefers-reduced-motion` is checked by each animation when it starts (the overlay reads it every time a node opens). Animations become a 150 ms crossfade.
 
 ## Config / tunables
 
@@ -105,6 +106,7 @@ The DOM layers (sidebar, overlay) sit above the canvas and receive their own eve
 
 ## Changes
 
+- 2026-12-08: A click on a node opens its overlay; while it is open the canvas takes no pan, zoom, drag or hover, and the overlay's transition sets the camera and draws frames itself (`set_modal`, `draw_now`) ([M4](../roadmap.md)).
 - 2026-12-08: A press on a node drags it after 4 px; the canvas keeps redrawing while the layout moves ([M3](../roadmap.md)).
 - 2026-12-08: WebGL context loss is recovered (new renderer and glyph atlas on restore), and `?debug` shows a frame-rate readout. Checked with Playwright in headless Chromium: `WEBGL_lose_context` lose then restore redraws titles; panning reads 59 fps ([M2](../roadmap.md)).
 - 2026-12-08: Time ruler with adaptive ticks and matching canvas gridlines in timeline mode. Checked with Playwright in headless Chromium: ticks line up with gridlines and whiskers on `_stress` and `_feature-test`; no ruler in free mode ([M2](../roadmap.md)).

@@ -14,6 +14,7 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen::closure::Closure;
 use web_sys::{HtmlCanvasElement, PointerEvent, WheelEvent};
 
+use crate::overlay;
 use crate::persistence;
 use crate::ruler::{self, Tick};
 use crate::scene;
@@ -66,6 +67,11 @@ pub(crate) struct CanvasState {
     pub(crate) hovered: Option<Hit>,
     /// The pointer over the canvas, in CSS pixels.
     pointer: Option<[f32; 2]>,
+    /// The overlay is open (or opening or closing): the canvas takes no pan,
+    /// zoom, drag or hover.
+    modal: bool,
+    /// Opens a node's overlay on a click.
+    overlay: overlay::Handle,
     tooltip: RwSignal<Option<Tip>>,
     ruler: RwSignal<Vec<Tick>>,
     /// Whether this graph has a saved layout.
@@ -180,8 +186,10 @@ impl CanvasState {
 }
 
 /// The DOM layers the canvas drives: tooltips, the time ruler, whether the
-/// layout buttons show, and the `?debug` frame readout (`None` without `?debug`).
+/// layout buttons show, the node overlay, and the `?debug` frame readout
+/// (`None` without `?debug`).
 pub struct Overlays {
+    pub overlay: overlay::Handle,
     pub tooltip: RwSignal<Option<Tip>>,
     pub ruler: RwSignal<Vec<Tick>>,
     pub saved: RwSignal<bool>,
@@ -217,6 +225,8 @@ pub(crate) async fn start(canvas: HtmlCanvasElement, graph: Graph, overlays: Ove
         last_step: None,
         hovered: None,
         pointer: None,
+        modal: false,
+        overlay: overlays.overlay.clone(),
         tooltip: overlays.tooltip,
         ruler: overlays.ruler,
         saved: overlays.saved,
@@ -234,6 +244,7 @@ pub(crate) async fn start(canvas: HtmlCanvasElement, graph: Graph, overlays: Ove
         }),
         frames: 0,
     }));
+    overlays.overlay.attach(&state);
     listen_pointer(&canvas, &state)?;
     listen_context_loss(&canvas, &state)?;
     #[cfg(feature = "test-hooks")]
@@ -349,7 +360,7 @@ fn initial_camera(bounds: Rect, viewport: [f32; 2], root: Option<[f32; 2]>) -> C
 fn listen_pointer(canvas: &HtmlCanvasElement, state: &Shared) -> Result<(), String> {
     on(canvas, "pointerdown", state, |s, e: PointerEvent| {
         // One gesture at a time.
-        if e.button() != 0 || s.press.is_some() || s.pan.is_some() {
+        if s.modal || e.button() != 0 || s.press.is_some() || s.pan.is_some() {
             return false;
         }
         let _ = s.canvas.set_pointer_capture(e.pointer_id());
@@ -366,6 +377,9 @@ fn listen_pointer(canvas: &HtmlCanvasElement, state: &Shared) -> Result<(), Stri
     on_shared(canvas, "pointermove", state, |state, e: PointerEvent| {
         let p = [e.offset_x() as f32, e.offset_y() as f32];
         let mut s = state.borrow_mut();
+        if s.modal {
+            return false;
+        }
         s.pointer = Some(p);
         if let Some(press) = s.press {
             if press.pointer != e.pointer_id() {
@@ -401,24 +415,35 @@ fn listen_pointer(canvas: &HtmlCanvasElement, state: &Shared) -> Result<(), Stri
     })?;
     // `lostpointercapture` covers a release that never arrives as `pointerup`.
     for end in ["pointerup", "pointercancel", "lostpointercapture"] {
-        on(canvas, end, state, |s, e: PointerEvent| {
-            if s.pan.is_some_and(|(id, _)| id == e.pointer_id()) {
-                s.pan = None;
+        on_shared(canvas, end, state, |state, e: PointerEvent| {
+            let clicked = {
+                let mut s = state.borrow_mut();
+                if s.pan.is_some_and(|(id, _)| id == e.pointer_id()) {
+                    s.pan = None;
+                }
+                let Some(press) = s.press.filter(|press| press.pointer == e.pointer_id()) else { return false };
+                s.press = None;
+                if press.dragging {
+                    s.layout.drag_end();
+                    persistence::save(&s.graph, &s.layout.changed_anchors());
+                    s.saved.set(true);
+                    s.set_cursor("pointer");
+                    return true;
+                }
+                // A click on a node opens it; a cancelled press does nothing.
+                (e.type_() == "pointerup").then(|| (press.node, s.overlay.clone()))
+            };
+            if let Some((node, overlay)) = clicked {
+                overlay.open(node); // after the borrow: it takes the state itself
             }
-            let Some(press) = s.press.filter(|press| press.pointer == e.pointer_id()) else { return false };
-            s.press = None;
-            if !press.dragging {
-                return false; // a click: M4 opens the node
-            }
-            s.layout.drag_end();
-            persistence::save(&s.graph, &s.layout.changed_anchors());
-            s.saved.set(true);
-            s.set_cursor("pointer");
-            true
+            false
         })?;
     }
     on(canvas, "wheel", state, |s, e: WheelEvent| {
         e.prevent_default(); // no page zoom or scroll
+        if s.modal {
+            return false;
+        }
         let line = match e.delta_mode() {
             WheelEvent::DOM_DELTA_LINE => 16.0,
             WheelEvent::DOM_DELTA_PAGE => s.viewport()[1],
@@ -544,6 +569,30 @@ fn on_shared<E: JsCast + 'static>(
         .map_err(|e| format!("{e:?}"))?;
     closure.forget(); // lives as long as the page
     Ok(())
+}
+
+/// The overlay opened or closed: the canvas stops or resumes taking input.
+/// Opening clears the hover lighting, the tooltip and any press.
+pub(crate) fn set_modal(state: &Shared, modal: bool) {
+    if modal {
+        set_hover(state, None);
+    }
+    {
+        let mut s = state.borrow_mut();
+        s.modal = modal;
+        if modal {
+            s.press = None;
+            s.pan = None;
+            s.tooltip.set(None);
+        }
+    }
+    request_redraw(state);
+}
+
+/// Draws a frame now, for the overlay's transition, which sets the camera and
+/// the panel in the same animation frame.
+pub(crate) fn draw_now(state: &Shared, timestamp: f64) {
+    draw(&mut state.borrow_mut(), timestamp);
 }
 
 /// Schedules one frame, unless one is already pending. Nothing is drawn

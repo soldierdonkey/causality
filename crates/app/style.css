@@ -174,3 +174,225 @@ body {
   pointer-events: none;
   z-index: 10;
 }
+
+/* The node overlay (src/overlay.rs): a native modal <dialog> over the whole
+   window. Rust drives the transition frame by frame, setting inline
+   `transform`, `opacity`, `background-color` and `border-radius` on the
+   panel while it runs, and removing them when it stops; this is the resting
+   state. Margins are plain background: no map nodes or arrows show there. */
+:root {
+  --paper: #fffdf9; /* matches PAPER in src/dive.rs */
+  --overlay-side: 96px;
+  --overlay-vertical: 32px;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #1f2328;
+  overflow: hidden;
+}
+
+.overlay::backdrop {
+  background: transparent;
+}
+
+.overlay-backdrop {
+  position: fixed;
+  inset: 0;
+  background: #f7f5f0; /* matches BACKGROUND in src/scene.rs */
+}
+
+/* The area the panel may use. A short panel is centered in it. */
+.overlay-frame {
+  position: fixed;
+  inset: var(--overlay-vertical) var(--overlay-side);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  pointer-events: none; /* the margin around a short panel closes it */
+}
+
+.overlay-panel {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 100%;
+  background: var(--paper);
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(31, 33, 38, 0.12), 0 8px 28px rgba(31, 33, 38, 0.1);
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+.overlay-panel:not(.short) {
+  height: 100%;
+}
+
+.overlay-panel:focus {
+  outline: none;
+}
+
+.overlay-accent {
+  flex: none;
+  height: 5px;
+}
+
+.overlay-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.9rem;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  background: transparent;
+  color: #4a4e57;
+  border: 0;
+  border-radius: 50%;
+  font: inherit;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.overlay-close:hover {
+  background: #eeebe3;
+  color: #1f2328;
+}
+
+.overlay-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1.5rem 2.5rem 2rem;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+.overlay-header h1 {
+  margin: 0 2.5rem 0.4rem 0;
+  font-size: 1.9rem;
+  line-height: 1.2;
+}
+
+.overlay-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  margin: 0 0 1.25rem;
+  color: #4a4e57;
+  font-size: 0.95rem;
+}
+
+.overlay-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.05rem 0.6rem 0.05rem 0.45rem;
+  border: 1px solid rgba(51, 51, 64, 0.25);
+  border-radius: 999px;
+}
+
+.overlay-dot {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+}
+
+.overlay-tag {
+  padding: 0.05rem 0.5rem;
+  background: #eeebe3;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.overlay-body > :first-child {
+  margin-top: 0;
+}
+
+.overlay-body img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1rem 0;
+}
+
+.overlay-body a,
+.overlay-sources a {
+  color: #1d5f94;
+}
+
+.overlay-body pre,
+.overlay-body code {
+  font: 0.9em ui-monospace, monospace;
+}
+
+.overlay-body pre {
+  padding: 0.75rem 1rem;
+  background: #f4f1ea;
+  border-radius: 6px;
+  overflow-x: auto;
+}
+
+.overlay-body table {
+  border-collapse: collapse;
+}
+
+.overlay-body th,
+.overlay-body td {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid rgba(51, 51, 64, 0.2);
+}
+
+.overlay-body blockquote {
+  margin-left: 0;
+  padding-left: 1rem;
+  border-left: 3px solid rgba(51, 51, 64, 0.25);
+  color: #4a4e57;
+}
+
+.overlay-sources,
+.overlay-links {
+  margin-top: 1.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(51, 51, 64, 0.15);
+}
+
+.overlay-sources h2,
+.overlay-connections h2 {
+  margin: 0 0 0.4rem;
+  color: #4a4e57;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.overlay-sources ul,
+.overlay-connections ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.overlay-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1.25rem 2rem;
+}
+
+.overlay-connection-label {
+  margin-left: 0.5rem;
+  color: #4a4e57;
+  font-size: 0.9rem;
+}
