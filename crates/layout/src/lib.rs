@@ -15,46 +15,19 @@ pub const NODE_W: f32 = 4.0 * CELL_W;
 /// Height of a node box, in world units (2 cells).
 pub const NODE_H: f32 = 2.0 * CELL_H;
 
-/// Temporary placement: the date span is scaled to about this many world
-/// units per dated node.
-const UNITS_PER_NODE: f64 = 200.0;
-/// Limits on the temporary timeline scale, in world units per year.
-const UNITS_PER_YEAR_MIN: f64 = 2.0;
-const UNITS_PER_YEAR_MAX: f64 = 2000.0;
-const DAYS_PER_YEAR: f64 = 365.2425;
+/// The automatic time scale looks for the busiest window of this fraction of
+/// the date span.
+pub const WINDOW_FRACTION: f64 = 0.1;
+/// Limits on the width of the whole date span, in node widths.
+pub const TOTAL_WIDTH_MIN: f64 = 20.0;
+pub const TOTAL_WIDTH_MAX: f64 = 400.0;
 /// Space kept between auto-placed boxes, in world units.
 const GAP: f32 = 8.0;
 
-/// The linear date → x mapping of a timeline-mode graph.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Timeline {
-    /// The day number (fractional, as in `HistDate::midpoint`) at x = 0.
-    pub origin_day: f64,
-    /// World units per day.
-    pub units_per_day: f64,
-}
+mod timeline;
 
-impl Timeline {
-    /// World x of a fractional day number.
-    pub fn x_of_day(&self, day: f64) -> f32 {
-        ((day - self.origin_day) * self.units_per_day) as f32
-    }
-
-    /// Fractional day number at world x.
-    pub fn day_of_x(&self, x: f32) -> f64 {
-        f64::from(x) / self.units_per_day + self.origin_day
-    }
-}
-
-/// The bar behind a node whose date is a range: `|----[node]----|`.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Whisker {
-    /// Index into `Graph::nodes`.
-    pub node: usize,
-    /// World x of the start of the first day, and of the end of the last day.
-    pub x0: f32,
-    pub x1: f32,
-}
+pub use timeline::{Timeline, Whisker};
+use timeline::{timeline_for, whiskers_for};
 
 /// Node positions for one graph.
 #[derive(Clone, Debug, PartialEq)]
@@ -112,18 +85,7 @@ impl LayoutState {
             placed.push(positions[i]);
         }
 
-        let whiskers = match timeline {
-            Some(t) => graph
-                .nodes
-                .iter()
-                .enumerate()
-                .filter_map(|(i, n)| {
-                    let d = n.date.as_ref().filter(|d| d.is_range())?;
-                    Some(Whisker { node: i, x0: t.x_of_day(d.start as f64), x1: t.x_of_day((d.end + 1) as f64) })
-                })
-                .collect(),
-            None => Vec::new(),
-        };
+        let whiskers = timeline.map_or_else(Vec::new, |t| whiskers_for(graph, t));
         LayoutState { positions, whiskers, timeline }
     }
 
@@ -141,18 +103,6 @@ impl LayoutState {
     pub fn timeline(&self) -> Option<Timeline> {
         self.timeline
     }
-}
-
-/// Scales the full date span to about `UNITS_PER_NODE` per dated node,
-/// centered on the middle of the span. `None` if no node has a date.
-fn timeline_for(graph: &Graph) -> Option<Timeline> {
-    let dates: Vec<_> = graph.nodes.iter().filter_map(|n| n.date.as_ref()).collect();
-    let first = dates.iter().map(|d| d.start).min()? as f64;
-    let last = (dates.iter().map(|d| d.end).max()? + 1) as f64;
-    let span = (last - first).max(1.0);
-    let units_per_day = (UNITS_PER_NODE * dates.len() as f64 / span)
-        .clamp(UNITS_PER_YEAR_MIN / DAYS_PER_YEAR, UNITS_PER_YEAR_MAX / DAYS_PER_YEAR);
-    Some(Timeline { origin_day: (first + last) / 2.0, units_per_day })
 }
 
 /// Each node's edge depth: the longest chain of causes leading to it. Edges
@@ -220,7 +170,7 @@ fn edge_depths(graph: &Graph) -> Vec<usize> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use cg_content_model::parse_graph;
 
@@ -229,7 +179,7 @@ mod tests {
         assert_eq!((NODE_W, NODE_H), (160.0, 56.0));
     }
 
-    fn graph(nodes: &[(&str, &str)]) -> Graph {
+    pub(crate) fn graph(nodes: &[(&str, &str)]) -> Graph {
         let mut files = vec![("overview.md".to_string(), "---\ntitle: T\n---\n".to_string())];
         for (id, front) in nodes {
             files.push((format!("nodes/{id}.md"), format!("---\ntitle: {id}\n{front}---\n")));
@@ -257,10 +207,9 @@ mod tests {
         assert_eq!(c[1], 4.0 * CELL_H);
         let c_date = g.node("c").unwrap().date.as_ref().unwrap();
         assert!((c[0] - t.x_of_day(c_date.midpoint())).abs() < 1e-3);
-        // The span is centered on x = 0, and the scale gives ~200 units per node.
-        assert!((a[0] + c[0]).abs() < 400.0);
-        let span = t.x_of_day(c_date.end as f64 + 1.0) - t.x_of_day(g.node("a").unwrap().date.as_ref().unwrap().start as f64);
-        assert!((span - 600.0).abs() < 1.0, "{span}");
+        // The span is centered on x = 0.
+        let first = g.node("a").unwrap().date.as_ref().unwrap().start as f64;
+        assert!((t.x_of_day(first) + t.x_of_day(c_date.end as f64 + 1.0)).abs() < 1e-2);
         assert!((t.day_of_x(t.x_of_day(1234.5)) - 1234.5).abs() < 0.05);
     }
 
@@ -274,13 +223,6 @@ mod tests {
         let x = pos(&g, &l, "b")[0];
         assert!(w.x0 < x && x < w.x1);
         assert!(((w.x0 + w.x1) / 2.0 - x).abs() < 1e-2);
-    }
-
-    #[test]
-    fn scale_is_clamped_for_a_single_day() {
-        let g = graph(&[("a", "date: 1919-06-28\n")]);
-        let t = LayoutState::new(&g).timeline().unwrap();
-        assert!((t.units_per_day * DAYS_PER_YEAR - UNITS_PER_YEAR_MAX).abs() < 1e-6);
     }
 
     #[test]

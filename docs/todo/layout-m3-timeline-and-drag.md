@@ -4,7 +4,7 @@ Replace the temporary placement with the real layout: timeline mapping, grid, au
 
 - **Feature:** `layout` ([doc](../features/layout.md)); also [persistence](../features/persistence.md), [content-model](../features/content-model.md) (write-back), [cli](../features/cli.md) (`apply-layout`)
 - **Added:** 2026-12-08
-- **Progress:** 0/11 (keep in sync with the row in [../TODO.md](../TODO.md))
+- **Progress:** 1/11 (keep in sync with the row in [../TODO.md](../TODO.md))
 - **Done when:**
   - dragging feels smooth;
   - nothing overlaps at rest;
@@ -32,7 +32,7 @@ Settled on 2026-12-08. Change them here if the plan changes.
 
 ## Steps
 
-- [ ] Timeline mapping: linear automatic scale (busiest span/10 window, 1–2–5 quantized, total-width clamp; see Decisions), midpoint for ranges, `whiskers()`
+- [x] Timeline mapping: linear automatic scale (busiest span/10 window, 1–2–5 quantized, total-width clamp; see Decisions), midpoint for ranges, `whiskers()`
 - [ ] Grid: cell conversion, nearest free cell (breadth-first search)
 - [ ] Auto-placement (dated, undated-in-timeline, free mode) and the settle pass (later node yields); `cg check` overlap warning through `cg-layout`
 - [ ] Simulation: anchor spring, footprint collision (box only, vertical only for dated nodes), damping, fixed step, sleep; renderer draws the box inset by `NODE_INSET`

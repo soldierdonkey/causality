@@ -5,8 +5,8 @@ The `cg-layout` crate. It turns a `Graph` into node positions and keeps them mov
 ## Files
 
 - `crates/layout/Cargo.toml`: depends only on `cg-content-model`.
-- `crates/layout/src/lib.rs`: the grid sizes `CELL_W`, `CELL_H`, `NODE_W`, `NODE_H`; `LayoutState` with `new`, `positions`, `whiskers` and `timeline` (a temporary static placement until M3, below); `Timeline` (date ↔ x) and `Whisker`. Planned for M3: `step`, `drag_start`, `drag_move`, `drag_end`, `is_asleep`.
-- `crates/layout/src/timeline.rs` (planned): date → x, and the automatic scale.
+- `crates/layout/src/lib.rs`: the grid sizes `CELL_W`, `CELL_H`, `NODE_W`, `NODE_H`; the tunables; `LayoutState` with `new`, `positions`, `whiskers` and `timeline` (a temporary static placement until M3, below). Planned for M3: `step`, `drag_start`, `drag_move`, `drag_end`, `is_asleep`.
+- `crates/layout/src/timeline.rs`: `Timeline` (date ↔ x), `Whisker`, and the automatic scale (`timeline_for`).
 - `crates/layout/src/grid.rs` (planned): converts between cells and world units; nearest-free-cell search.
 - `crates/layout/src/place.rs` (planned): auto-placement of nodes with no position.
 - `crates/layout/src/sim.rs` (planned): bodies, forces, fixed timestep, sleep.
@@ -15,7 +15,7 @@ The `cg-layout` crate. It turns a `Graph` into node positions and keeps them mov
 ## How it works
 
 **Temporary placement (M2, until M3).** `LayoutState::new(&graph)` places every node once, with no physics:
-- Dated x: a linear scale that gives the full date span about 200 world units per dated node (`UNITS_PER_NODE`), clamped to 2–2000 units per year, with the middle of the span at x = 0. Each node sits on its date's `midpoint()`.
+- Dated x: the node's date `midpoint()` on the timeline scale (below).
 - Undated x (both modes): the authored `x` in cells if there is one, else edge depth × 2 node widths. Edge depth is the longest chain of causes; edges that close a cycle are dropped by a depth-first search from nodes with no causes.
 - y: the authored row (`position.y` × `CELL_H`), else the first row from the top, in file order, where the box overlaps nothing placed so far (with an 8-unit gap).
 - A position is the **center** of the box.
@@ -25,7 +25,10 @@ The `cg-layout` crate. It turns a `Graph` into node positions and keeps them mov
 
 **Timeline mapping.**
 - The scale is **linear**: a fixed number of world units per year.
-- It is chosen automatically so the busiest stretch fits: the target is an average horizontal spacing of at least one node width in the busiest decade, clamped to a minimum and maximum.
+- It is chosen automatically from the busiest stretch. A window of span/10 (`WINDOW_FRACTION`) slides over the nodes' date midpoints, where the span runs from the first day of the earliest date to the last day of the latest. The wanted scale gives the densest window one node width (`NODE_W`) per node.
+- That scale is rounded **down** to a 1, 2 or 5 × a power of ten of units per year, so adding a node rarely changes it.
+- Then the width of the whole span is kept between `TOTAL_WIDTH_MIN` (20) and `TOTAL_WIDTH_MAX` (400) node widths. A clamped scale needn't be a 1–2–5 step.
+- The middle of the span is at x = 0.
 - A single-date node is centered on its date. A ranged node is centered on its range's `midpoint()`.
 - `whiskers()` returns each ranged node's start and end x, which the [renderer](renderer.md) draws as `|---[node]---|`. Only the box counts for collisions ([decisions](../decisions.md), Open Question R1).
 
@@ -71,11 +74,13 @@ These are constants in `crates/layout/src/lib.rs`, tuned by feel during M3.
 | `COLLISION_GAP` | 8 | Minimum space between boxes |
 | `DAMPING` | tune | Velocity damping |
 | `SLEEP_ENERGY` | tune | Total kinetic energy below which the simulation sleeps |
-| `UNITS_PER_YEAR_MIN` / `MAX` | tune | Limits on the automatic scale |
+| `WINDOW_FRACTION` | 0.1 | Size of the window that finds the busiest stretch, as a fraction of the date span |
+| `TOTAL_WIDTH_MIN` / `MAX` | 20 / 400 | Limits on the width of the whole date span, in node widths |
 
 ## Tests
 
-- Temporary placement (unit): dated nodes on their midpoints and in date order, whiskers only for ranges, the clamped scale, edge depth with a cycle, first free row.
+- Timeline (unit): 1–2–5 steps, the busiest window setting the scale, the clamped total width, spans of one day and of millennia.
+- Temporary placement (unit): dated nodes on their midpoints and in date order, whiskers only for ranges, edge depth with a cycle, first free row.
 - No NaN; the simulation always reaches sleep.
 - No overlaps after settling.
 - Dated nodes keep x at their date (the midpoint, for ranges), even while dragged.
@@ -85,6 +90,8 @@ These are constants in `crates/layout/src/lib.rs`, tuned by feel during M3.
 
 ## Changes
 
+- 2026-12-08: The real automatic time scale (busiest span/10 window, 1–2–5 steps, clamped total width) replaces the temporary one ([M3](../todo/layout-m3-timeline-and-drag.md)).
+
 - 2026-12-08: Temporary static placement behind the M3 API: `LayoutState::new`, `positions()`, `whiskers()`, `timeline()` ([M2](../roadmap.md)).
 - 2026-12-08: Empty crate with the grid sizes and one test ([M0](../roadmap.md)).
 - 2026-12-08: Planned. Not yet built ([M3](../todo/layout-m3-timeline-and-drag.md)).
@@ -93,3 +100,5 @@ These are constants in `crates/layout/src/lib.rs`, tuned by feel during M3.
 
 - Crowded periods (for example, many events in 1938–39) grow the graph vertically. Filters, level of detail, and the later `eras` option help.
 - The automatic scale changes when dated nodes are added. Authored positions use rows (`y`), so adding nodes doesn't break existing layouts.
+- An undated node's `x` in a timeline graph stays in cells, so it can drift relative to dated nodes when the scale steps. The settle pass prevents overlaps, and the author can drag it again.
+- Rounding the scale down means the busiest window can get less than a node width per node (as little as 40%). Those nodes stack on more rows.
