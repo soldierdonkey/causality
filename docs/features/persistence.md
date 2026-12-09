@@ -40,7 +40,7 @@ None.
 
 ## Gotchas
 
-- The bundle must contain `front_matter_raw` and `source_path` for each node, or write-back can't work.
+- The bundle must contain `source_path`, `source_head`, `front_matter_raw` and `source_tail` for each node, or write-back can't work. `body_md` can't replace `source_tail`: it is trimmed, and its image paths are rewritten.
 - If an author edits a file on GitHub after a reader saved a layout, the reader's saved anchors still apply. Reset layout clears them.
 - Browsers may refuse storage (some private windows, blocked cookies). Dragging still works; the layout is just not kept, and a warning goes to the console.
 - localStorage is per site, not per folder: two deployments on one domain with the same graph id share a saved layout.

@@ -61,6 +61,9 @@ pub(crate) struct RawNode {
     pub body: String,
     pub body_line: usize,
     pub front_matter_raw: String,
+    /// The file around `front_matter_raw`.
+    pub source_head: String,
+    pub source_tail: String,
 }
 
 #[derive(Debug)]
@@ -412,11 +415,17 @@ pub(crate) fn read_node(path: &str, text: &str, diags: &mut Vec<Diagnostic>) -> 
         body: String::new(),
         body_line: 1,
         front_matter_raw: String::new(),
+        source_head: String::new(),
+        source_tail: String::new(),
     };
     let Some(parsed) = r.header(text) else { return node };
     node.body = parsed.body.to_string();
     node.body_line = parsed.body_line;
     node.front_matter_raw = parsed.raw.to_string();
+    // `raw` is a slice of `text`.
+    let start = parsed.raw.as_ptr() as usize - text.as_ptr() as usize;
+    node.source_head = text[..start].to_string();
+    node.source_tail = text[start + parsed.raw.len()..].to_string();
     let mut title_line = None;
     for e in &parsed.entries {
         match e.key.as_str() {

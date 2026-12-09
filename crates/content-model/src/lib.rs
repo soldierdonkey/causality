@@ -14,6 +14,7 @@ mod scan;
 pub mod suggest;
 mod validate;
 pub mod wikilink;
+pub mod writeback;
 
 pub use date::{HistDate, Precision};
 pub use diagnostic::{Diagnostic, Level};

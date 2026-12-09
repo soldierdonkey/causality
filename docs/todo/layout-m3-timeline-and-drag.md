@@ -4,7 +4,7 @@ Replace the temporary placement with the real layout: timeline mapping, grid, au
 
 - **Feature:** `layout` ([doc](../features/layout.md)); also [persistence](../features/persistence.md), [content-model](../features/content-model.md) (write-back), [cli](../features/cli.md) (`apply-layout`)
 - **Added:** 2026-12-08
-- **Progress:** 8/11 (keep in sync with the row in [../TODO.md](../TODO.md))
+- **Progress:** 9/11 (keep in sync with the row in [../TODO.md](../TODO.md))
 - **Done when:**
   - dragging feels smooth;
   - nothing overlaps at rest;
@@ -40,7 +40,7 @@ Settled on 2026-12-08. Change them here if the plan changes.
 - [x] Wire into the app: click vs. drag threshold (4 px); redraw while awake; first frame already at rest
 - [x] Layout tests (the list in the [layout doc](../features/layout.md#tests))
 - [x] localStorage save and load, and Reset layout (top-right toolbar, shown only while the key exists)
-- [ ] `content-model` write-back (line scanner) plus byte-for-byte round-trip tests
+- [x] `content-model` write-back (line scanner) plus byte-for-byte round-trip tests
 - [ ] Download layout (`zip` crate + upload-instructions dialog; every node whose anchor differs from its file, see Decisions) and `cg apply-layout`
 - [ ] e2e: drag, reload, persists, reset; zip contents (dragged + auto-placed files, each differing only in its position line). Check `_stress` at 60 fps while dragging. Update docs and CHANGELOG.
 
@@ -57,3 +57,4 @@ Settled on 2026-12-08. Change them here if the plan changes.
 - 2026-12-08: Automatic time scale: considered a span/10 window with 1–2–5 quantization, the literal busiest decade, uniform span ÷ count (the M2 rule), and a median-gap rule. Chose the span-relative window, because a fixed decade breaks for graphs that span weeks or millennia, and quantization keeps the scale (and authored positions) stable when nodes are added.
 - 2026-12-08: What counts as changed: considered moved-only everywhere (the old spec), moved-only in localStorage with a zip that freezes every auto-placed and settle-moved node, and the same behind an opt-out checkbox. Chose the freezing zip, because only it makes the published graph match what the author arranged, and it repairs overlapping authored positions in the files.
 - 2026-12-08: Undated `x` in timeline mode: considered keeping cells and accepting drift, a computed x with vertical-only drag (a format-meaning change), and freezing the scale with a new `timeline_scale:` field. Kept cells, because undated nodes are rare in dated graphs, quantization makes scale steps uncommon, and the fix is one drag.
+- 2026-12-08: Download layout must reproduce files byte for byte, but the bundle's `body_md` is trimmed and has rewritten image paths. So the bundle now also keeps `source_head` and `source_tail` (bundle version 2).

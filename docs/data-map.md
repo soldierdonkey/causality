@@ -176,7 +176,7 @@ Essay: context, argument, reading guide, bibliography. Wiki links work here too.
 
 ```jsonc
 {
-  "bundle_version": 1,
+  "bundle_version": 2,
   "id": "wwii-causes",
   "overview": { "title": "...", "thesis": "...", "root": "...", "categories": {...}, "relation": {...}, "body_md": "..." },
   "timeline": true,                       // false = free mode
@@ -191,7 +191,9 @@ Essay: context, argument, reading guide, bibliography. Wiki links work here too.
       "sources": ["..."],
       "body_md": "...",                   // raw Markdown, rendered when the node is opened
       "source_path": "nodes/treaty-of-versailles.md",
-      "front_matter_raw": "title: ...\n"  // for layout write-back
+      "front_matter_raw": "title: ...\n", // the header block, for layout write-back
+      "source_head": "---\n",              // the file before it…
+      "source_tail": "---\n\nThe Treaty..." // …and after it, byte for byte, so the three rebuild the file
     }
   ],
   "edges": [ { "source": "treaty-of-versailles", "target": "weimar-hyperinflation", "label": "...", "strength": "strong" } ]

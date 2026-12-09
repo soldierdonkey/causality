@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::date::HistDate;
 
 /// Version of the bundle format. Bump it when `Graph` changes shape.
-pub const BUNDLE_VERSION: u32 = 1;
+pub const BUNDLE_VERSION: u32 = 2;
 
 /// Color of nodes with neither `category` nor `color`.
 pub const NEUTRAL_GREY: &str = "#8a9099";
@@ -74,6 +74,19 @@ pub struct Node {
     pub source_path: String,
     /// The header block between the `---` lines, byte for byte, for layout write-back.
     pub front_matter_raw: String,
+    /// The file before and after `front_matter_raw`, byte for byte: the
+    /// opening `---` line, and the closing one with everything below it.
+    /// `body_md` can't stand in, as it is trimmed and `cg bundle` rewrites its
+    /// image paths.
+    pub source_head: String,
+    pub source_tail: String,
+}
+
+impl Node {
+    /// The node's file exactly as it was read.
+    pub fn source_text(&self) -> String {
+        format!("{}{}{}", self.source_head, self.front_matter_raw, self.source_tail)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]

@@ -107,6 +107,8 @@ pub(crate) fn build(
             body_md: n.body.trim().to_string(),
             source_path: n.path,
             front_matter_raw: n.front_matter_raw,
+            source_head: n.source_head,
+            source_tail: n.source_tail,
         });
     }
 

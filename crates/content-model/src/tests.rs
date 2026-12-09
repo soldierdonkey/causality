@@ -245,7 +245,9 @@ fn bundle_serialization_shape() {
     // Categories keep the author's order (serde_json::Value would sort them).
     assert!(text.find("\"political\"").unwrap() < text.find("\"economic\"").unwrap());
     let json: serde_json::Value = serde_json::from_str(&text).unwrap();
-    assert_eq!(json["bundle_version"], 1);
+    assert_eq!(json["bundle_version"], 2);
+    assert_eq!(json["nodes"][0]["source_head"], "---\n");
+    assert_eq!(json["nodes"][0]["source_tail"], "---\n");
     assert_eq!(json["nodes"][0]["date"]["precision"], "day");
     assert_eq!(json["nodes"][0]["date"]["start"], -18_450);
     assert_eq!(json["nodes"][0]["position"], serde_json::json!({ "x": null, "y": 4 }));

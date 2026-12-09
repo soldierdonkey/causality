@@ -19,14 +19,15 @@ The `cg-content-model` crate. It reads a graph's Markdown files into a validated
 - `crates/content-model/src/wikilink.rs`: `extract()` finds `[[id]]` and `[[id|text]]`, as `WikiLink { id, text, range, line }`. Public, so the app's Markdown pass can reuse it.
 - `crates/content-model/src/images.rs`: `extract()` finds `![alt](path)`; `resolve()` turns a path into a graph-relative `Target`; `rewrite()` and `percent_encode()` are for `cg bundle`; `relative()` writes suggestions.
 - `crates/content-model/src/saved.rs`: `SavedLayout`, the saved-layout JSON ([data-map](../data-map.md#saved-layout-localstorage)), used by the app and `cg`.
-- `crates/content-model/src/writeback.rs` (planned): targeted edits of `position:`.
+- `crates/content-model/src/writeback.rs`: `set_position()` and `set_position_in_file()`, targeted edits of `position:`.
+- `crates/content-model/tests/writeback.rs`: round trips on every node of the two feature-test graphs.
 
 ## How it works
 
 `parse_graph(graph_id: &str, files: &[(&str, &str)], assets: &[&str]) -> (Option<Graph>, Vec<Diagnostic>)` works on in-memory files: `(path, text)` pairs with paths relative to the graph folder (`overview.md`, `nodes/sub/a.md`). `assets` lists every other file in the folder, graph-relative, so that image paths can be checked without reading the images. The CLI reads them from disk, and tests pass them in directly. The app never parses Markdown files; it deserializes the bundle ([data-map](../data-map.md#graph-bundle)).
 
 1. Sort the files by path. Read `overview.md` and every `.md` under `nodes/`. Any other `.md` (except `README.md`) gets a warning, since it is probably a node uploaded to the wrong folder.
-2. Split each file into front matter and body. Keep the raw front matter text, byte for byte, which write-back needs.
+2. Split each file into front matter and body. Keep the file byte for byte in three parts, which write-back needs: `source_head`, `front_matter_raw` and `source_tail` (`Node::source_text()` joins them).
 3. Parse the front matter into a `Value` tree with lines, then into a raw record (`read.rs`). The `id` defaults to the file name without `.md`; subfolders don't count. A file whose header can't be read still becomes a node with that id, so one broken file doesn't also break every edge that points to it.
 4. Drop nodes whose id an earlier file already used (an error).
 5. Resolve each node's color: `color` if given, else its `category`'s color from `overview.md`, else `NEUTRAL_GREY`.
@@ -81,11 +82,13 @@ Text fields are trimmed, and an empty value counts as absent. Words with a fixed
 
 A YAML syntax error is reported on the line the parser stopped at. Common parser messages are rephrased (`plain_yaml_error()` in `frontmatter.rs`): a colon in an unquoted value, a field written twice, tabs, and uneven indentation. Missing-field errors (`title`, `overview.md`) point at line 1.
 
-**Write-back.** `set_position(raw_front_matter, Position) -> String` works as follows:
-- It replaces an existing `position:` entry, whether written inline (`{ y: 4 }`, `[10, 4]`) or as a block over several lines.
-- If there is none, it inserts one after `date:`, or else after `title:`.
-- Every other byte stays the same, including comments, quoting and line endings.
-- It writes `{ y: N }` for dated nodes in timeline mode, and `{ x: N, y: N }` otherwise.
+**Write-back.** `writeback::set_position(header, Position) -> String` edits a header block; `set_position_in_file(text, Position)` edits a whole file. It is a line scanner, so the YAML crate stays out of this path and nothing is reserialized.
+- It finds the top-level `position` key: at column 0 (or wherever the header's first field starts), plain or quoted.
+- The entry is that line plus the lines that continue it: indented lines, a list written under the key in the same column, and the rest of an unclosed `[` or `{`. It is replaced by one line.
+- A comment at the end of the `position:` line is kept, as are comment and blank lines inside a multi-line entry.
+- Without a `position`, the line is inserted after the `date` entry, or else after `title`, or else at the end.
+- Every other byte stays the same, including comments, quoting, line endings and a byte-order mark. A new line uses the neighbouring line's ending.
+- It writes `{ y: N }` for a `Position` with no `x` (dated nodes in timeline mode), and `{ x: N, y: N }` otherwise.
 
 ## Config / tunables
 
@@ -97,10 +100,12 @@ None.
 - Front matter edge cases: missing block, empty block, Windows line endings, Unicode titles.
 - Edge merging: duplicates, conflicting labels and strengths, cycles, A↔B.
 - One test per diagnostic row above, which checks both the line number and the message.
-- Write-back round-trip: the output matches the input byte for byte everywhere except the position line, including files with comments and unusual formatting.
+- Write-back (unit): every inline and multi-line form, comments kept, insertion after `date` or `title` (including a block-scalar title), only the top-level key touched, CRLF and byte-order mark, writing twice.
+- Write-back round trip (`tests/writeback.rs`): every node of `_feature-test` and `_feature-test-undated` is rewritten; all other lines are byte for byte the same, and the files parse back to the same graph with the new positions.
 
 ## Changes
 
+- 2026-12-08: Layout write-back (`writeback.rs`). The bundle keeps each node file byte for byte (`source_head`, `source_tail`); `BUNDLE_VERSION` is 2 ([M3](../todo/layout-m3-timeline-and-drag.md)).
 - 2026-12-08: `SavedLayout`, the shape of a saved layout ([M3](../todo/layout-m3-timeline-and-drag.md)).
 - 2026-12-08: `date::format_year` and `date::MONTHS` are public, for the app's time ruler ([M2](../roadmap.md)).
 - 2026-12-08: Warn about `.md` files outside `nodes/`; an unreadable `date:` no longer also counts as a missing one ([M1](../roadmap.md)).
@@ -119,3 +124,4 @@ None.
 - Renaming a node file changes its id and breaks links to it. The linter's did-you-mean suggestion is the safety net.
 - Wiki links and images inside indented (four-space) code blocks are still counted, because `scan.rs` only recognizes fenced code.
 - Write-back must never reserialize YAML, because that would drop authors' comments and formatting.
+- Write-back doesn't parse YAML, so a line starting `position:` inside a quoted string that runs over several lines at column 0 would fool it. Block scalars are safe, as their lines are indented.
