@@ -6,6 +6,7 @@ Newest first. One line per change that a reader or author would notice, starting
 
 ### Features:
 
+- renderer: an event with a date range shows a faint bar with end caps, `|----[event]----|`, from its start to its end.
 - renderer: node titles are drawn inside their boxes in Source Sans 3: bold for major nodes, regular for minor ones, wrapped to two lines and ending with "…" when too long.
 - renderer: drag to pan the graph, and zoom with the mouse wheel or a trackpad pinch; zoom follows the cursor. The graph opens framed on screen.
 - app-shell: the app shows the graph named in the address (`#/<graph>`), or the first graph, instead of a single box.

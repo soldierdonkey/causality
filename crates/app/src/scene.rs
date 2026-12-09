@@ -3,7 +3,7 @@
 
 use cg_content_model::{Graph, Kind};
 use cg_layout::{LayoutState, NODE_H, NODE_W};
-use cg_renderer::{Emphasis, NodeKind, Scene, SceneNode, hex};
+use cg_renderer::{Emphasis, NodeKind, Scene, SceneNode, SceneWhisker, hex};
 
 /// Page background, matching `style.css`.
 pub const BACKGROUND: u32 = 0xf7f5f0;
@@ -28,7 +28,8 @@ pub fn build(graph: &Graph, layout: &LayoutState) -> Scene {
             emphasis: Emphasis::Normal,
         })
         .collect();
-    Scene { background: hex(BACKGROUND, 1.0), nodes }
+    let whiskers = layout.whiskers().iter().map(|w| SceneWhisker { node: w.node, x0: w.x0, x1: w.x1 }).collect();
+    Scene { background: hex(BACKGROUND, 1.0), nodes, whiskers }
 }
 
 /// `#rrggbb` (as content-model resolves every node color) → sRGB 0–1.

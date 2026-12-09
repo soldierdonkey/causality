@@ -6,11 +6,11 @@ The `cg-renderer` crate. It draws a `Scene` (node boxes, whiskers, edges, titles
 
 - `crates/renderer/Cargo.toml`: wgpu 31 (`webgl` and `wgsl` features only), bytemuck; on `wasm32` only, web-sys, js-sys and wasm-bindgen for Canvas2D text; naga as a dev-dependency.
 - `crates/renderer/src/lib.rs`: `Renderer` (`new`, `resize`, `set_scene`, `render`), `RendererError`.
-- `crates/renderer/src/scene.rs`: `Scene`, `SceneNode`, `NodeKind`, `Emphasis`, `Rect` (world-space rectangles and `Scene::bounds`).
+- `crates/renderer/src/scene.rs`: `Scene`, `SceneNode`, `SceneWhisker`, `NodeKind`, `Emphasis`, `Rect` (world-space rectangles and `Scene::bounds`).
 - `crates/renderer/src/camera.rs`: `Camera { center, scale }`, `world_to_screen`, `screen_to_world`, `visible`, `pan_by`, `zoom_at`, `clamp_to`, `fit`; `SCALE_MIN`, `SCALE_MAX`. Planned for M5: `frame()` and the fly-to animation.
 - `crates/renderer/src/nodes.rs`, `crates/renderer/src/shaders/nodes.wgsl`: node styles (`NodeStyle`, `style()`, shared with titles and whiskers) and instanced SDF rounded rectangles with border, glow and the pill morph (`NodeInstance`, `hex()`).
 - `crates/renderer/tests/shaders.rs`: checks that every shader validates and translates to GLSL ES 3.0, as WebGL2 needs.
-- `crates/renderer/src/whiskers.rs` (planned): instanced whisker lines and caps.
+- `crates/renderer/src/segments.rs`, `crates/renderer/src/shaders/segments.wgsl`: anti-aliased straight segments (`SegmentInstance`), width in CSS pixels: whiskers and their caps (`whiskers()`), and later the time gridlines.
 - `crates/renderer/src/edges.rs`, `crates/renderer/src/shaders/edges.wgsl` (planned): Bézier tessellation, dashes, arrowheads.
 - `crates/renderer/src/text.rs`: the `TextRenderer` trait with `Canvas2dText` (wasm32) and `StubText` (native); `layout_title` (two-line wrapping with "…"); the glyph `Atlas` (shelf packing, levels, `mipmaps`); `GlyphInstance` quads.
 - `crates/renderer/src/shaders/common.wgsl`: `Globals` and helpers, prepended to every shader by `Pipelines::build`.
@@ -54,7 +54,8 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 - The font is Source Sans 3, self-hosted by the app (`crates/app/fonts/`, [app-shell](app-shell.md)). The app awaits `document.fonts.load` for both weights before the renderer builds the atlas.
 
 **Whiskers.** A thin line at the node's vertical center, from start x to end x, with short vertical caps at both ends: `|----[Battle of the Bulge]----|`.
-- It is drawn in the node's category color at low opacity.
+- The app passes one `SceneWhisker { node, x0, x1 }` per ranged node (from `LayoutState::whiskers`); `segments::whiskers` turns it into three segments, 1.5 CSS px wide, with 20-unit caps (shorter than the 56-unit box).
+- It is drawn in the node's category color at `WHISKER_ALPHA` (0.55), times the node's opacity.
 - If the range is narrower than the box, the whisker is hidden behind it.
 - It greys out with its node, and stays visible when minor nodes fade to pills.
 
@@ -88,6 +89,7 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 | --- | --- | --- | --- |
 | `SCALE_MIN` / `SCALE_MAX` | `camera.rs` | 0.2 / 4.0 | Zoom limits |
 | `FLY_MS` | `camera.rs` | 500–700, by distance | Fly-to duration |
+| `WHISKER_WIDTH_PX` / `WHISKER_CAP` / `WHISKER_ALPHA` | `segments.rs` | 1.5 px / 20 units / 0.55 | Whisker line width, cap height, opacity |
 | `EDGE_HIT_PX` | `pick.rs` | 14 | Width of the clickable band around an edge |
 | `EDGE_BEND` | `edges.rs` | tune | Curve bend |
 | `LOD_MINOR_SCALE` | `lod.rs` | tune | Zoom below which minor nodes become pills |
@@ -98,6 +100,7 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 ## Tests
 
 - Native unit tests: camera round-trips, panning, cursor-anchored zoom at and beyond the limits, `clamp_to`, `fit`, the `NodeInstance` stride against its vertex attributes, node styles for each kind and state, the `Globals` uniform size (std140), `hex()`.
+- Whiskers (unit): a line and two caps at the node's height, greyed with the node; `Scene::bounds` includes them.
 - Text (unit, with `StubText`): one-line titles and pen positions, wrapping between words, "…" on the second line, a word too long for a line, non-ASCII titles; atlas packing without overlaps, level choice, dropping levels when too tall; mip averaging; glyph quads centered in the box at every level.
 - `tests/shaders.rs`: every WGSL shader (with `common.wgsl` prepended) parses, validates, and translates to GLSL ES 3.0 with naga, so shader errors show up in `cargo test` instead of in the browser.
 - Camera math for `frame` (M5). Native.
@@ -107,6 +110,7 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 
 ## Changes
 
+- 2026-12-08: Whiskers: a segment pass draws `|----|` behind ranged nodes in the node's color. Checked by eye on `_stress` in headless Chrome ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Titles: a Canvas2D glyph atlas (1×, 2×, 4×, mipmapped) behind `TextRenderer`, two-line wrapping with "…", bold for major and regular for minor nodes, in self-hosted Source Sans 3. Checked by eye in headless Chrome at 1× and 2× pixel ratio: sharp, wrapped, accented letters and „quotes“ correct ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Node styles: major, minor, root (thicker border and glow), greyed, hovered and dimmed, computed in `nodes::style()`; the shader draws the glow and is ready for the pill morph ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: wgpu 31 on WebGL2 clears the canvas and draws `Scene.nodes` as instanced SDF rounded rectangles. Checked by hand in headless Chrome (SwiftShader) at 1× and 2× pixel ratio: one sharp box, centered. Release WASM is 1.8 MB before compression. No stress graph yet, so no fps figure ([M0](../roadmap.md)).

@@ -9,6 +9,19 @@ pub struct Scene {
     pub background: [f32; 4],
     /// Drawn in order: a later node covers an earlier one, and wins picking.
     pub nodes: Vec<SceneNode>,
+    /// Bars behind nodes whose date is a range.
+    pub whiskers: Vec<SceneWhisker>,
+}
+
+/// The bar behind a ranged node, `|----[node]----|`, drawn at the node's
+/// height in its color. It greys and dims with its node.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SceneWhisker {
+    /// Index into `Scene::nodes`.
+    pub node: usize,
+    /// World x of the range's start and end.
+    pub x0: f32,
+    pub x1: f32,
 }
 
 /// One node box. Its look comes from `kind`, `root`, `greyed` and `emphasis`
@@ -88,9 +101,13 @@ impl SceneNode {
 }
 
 impl Scene {
-    /// The rectangle holding every node, or `None` for an empty scene.
+    /// The rectangle holding every node and whisker, or `None` for an empty scene.
     pub fn bounds(&self) -> Option<Rect> {
-        self.nodes.iter().map(SceneNode::rect).reduce(|a, b| a.union(&b))
+        let whiskers = self.whiskers.iter().filter_map(|w| {
+            let y = self.nodes.get(w.node)?.center[1];
+            Some(Rect { min: [w.x0, y], max: [w.x1, y] })
+        });
+        self.nodes.iter().map(SceneNode::rect).chain(whiskers).reduce(|a, b| a.union(&b))
     }
 }
 

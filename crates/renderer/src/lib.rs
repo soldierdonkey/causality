@@ -4,17 +4,19 @@
 mod camera;
 mod nodes;
 mod scene;
+mod segments;
 pub mod text;
 
 pub use camera::{Camera, SCALE_MAX, SCALE_MIN};
 pub use nodes::{NodeInstance, hex};
-pub use scene::{Emphasis, NodeKind, Rect, Scene, SceneNode};
+pub use scene::{Emphasis, NodeKind, Rect, Scene, SceneNode, SceneWhisker};
 pub use text::{TextRenderer, platform_text};
 
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 
 use bytemuck::{Pod, Zeroable};
+use segments::SegmentInstance;
 use text::{Atlas, GlyphInstance, PlacedTitle, TitleLayout, Weight};
 
 /// A failure while setting up the GPU. Shown to the reader by the app.
@@ -107,8 +109,10 @@ pub struct Renderer {
     globals_bind_group: wgpu::BindGroup,
     atlas_layout: wgpu::BindGroupLayout,
     atlas_sampler: wgpu::Sampler,
+    segment_pipeline: wgpu::RenderPipeline,
     node_pipeline: wgpu::RenderPipeline,
     text_pipeline: wgpu::RenderPipeline,
+    whiskers: GrowBuffer,
     nodes: GrowBuffer,
     glyphs: GrowBuffer,
     text: TextState,
@@ -226,6 +230,13 @@ impl Renderer {
         });
 
         let pipelines = Pipelines { device: &device, format, globals: &globals_layout };
+        let segment_pipeline = pipelines.build(
+            "segments",
+            include_str!("shaders/segments.wgsl"),
+            &[],
+            SegmentInstance::layout(),
+            wgpu::PrimitiveTopology::TriangleList,
+        );
         let node_pipeline = pipelines.build(
             "nodes",
             include_str!("shaders/nodes.wgsl"),
@@ -242,6 +253,7 @@ impl Renderer {
         );
 
         let mut renderer = Self {
+            whiskers: GrowBuffer::new(&device, "whiskers"),
             nodes: GrowBuffer::new(&device, "nodes"),
             glyphs: GrowBuffer::new(&device, "glyphs"),
             surface,
@@ -253,6 +265,7 @@ impl Renderer {
             globals_bind_group,
             atlas_layout,
             atlas_sampler,
+            segment_pipeline,
             node_pipeline,
             text_pipeline,
             text: TextState {
@@ -283,6 +296,7 @@ impl Renderer {
     /// hover, filters), not every frame.
     pub fn set_scene(&mut self, scene: &Scene) {
         self.background = scene.background;
+        self.whiskers.write(&self.device, &self.queue, &segments::whiskers(scene));
         let instances: Vec<NodeInstance> = scene.nodes.iter().map(nodes::instance).collect();
         self.nodes.write(&self.device, &self.queue, &instances);
         self.set_titles(scene);
@@ -416,6 +430,11 @@ impl Renderer {
                 ..Default::default()
             });
             pass.set_bind_group(0, &self.globals_bind_group, &[]);
+            if self.whiskers.len > 0 {
+                pass.set_pipeline(&self.segment_pipeline);
+                pass.set_vertex_buffer(0, self.whiskers.buffer.slice(..));
+                pass.draw(0..6, 0..self.whiskers.len);
+            }
             if self.nodes.len > 0 {
                 pass.set_pipeline(&self.node_pipeline);
                 pass.set_vertex_buffer(0, self.nodes.buffer.slice(..));

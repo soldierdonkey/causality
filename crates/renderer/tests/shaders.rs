@@ -37,6 +37,11 @@ fn nodes_shader_translates_to_webgl2() {
 }
 
 #[test]
+fn segments_shader_translates_to_webgl2() {
+    check_webgl2("segments.wgsl", include_str!("../src/shaders/segments.wgsl"));
+}
+
+#[test]
 fn text_shader_translates_to_webgl2() {
     check_webgl2("text.wgsl", include_str!("../src/shaders/text.wgsl"));
 }
