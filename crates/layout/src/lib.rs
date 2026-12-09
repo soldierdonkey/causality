@@ -1,8 +1,5 @@
 //! Turns a `Graph` into node positions and keeps them moving.
-//!
-//! Until M3 this is a **temporary static placement** behind the M3 API
-//! (`LayoutState::new`, `positions`, `whiskers`, `timeline`): M3 replaces the
-//! internals and keeps the API. See `docs/features/layout.md`.
+//! See `docs/features/layout.md`.
 
 use cg_content_model::Graph;
 
@@ -21,15 +18,28 @@ pub const WINDOW_FRACTION: f64 = 0.1;
 /// Limits on the width of the whole date span, in node widths.
 pub const TOTAL_WIDTH_MIN: f64 = 20.0;
 pub const TOTAL_WIDTH_MAX: f64 = 400.0;
-/// Space kept between auto-placed boxes, in world units.
-const GAP: f32 = 8.0;
+/// Horizontal distance between a node and the next one down a chain of
+/// causes, for nodes whose x isn't given by a date or a file.
+pub const DEPTH_SPACING: f32 = 2.0 * NODE_W;
 
 mod grid;
+mod place;
 mod timeline;
 
 pub use grid::{col_of, overlaps, row_of, x_of_col, y_of_row};
+pub use place::Overlap;
 pub use timeline::{Timeline, Whisker};
 use timeline::{timeline_for, whiskers_for};
+
+/// The pairs of authored positions in `graph` that overlap, so the layout has
+/// to move one of each. `cg check` warns about them.
+pub fn authored_overlaps(graph: &Graph) -> Vec<Overlap> {
+    place::place(graph, timeline_of(graph)).overlaps
+}
+
+fn timeline_of(graph: &Graph) -> Option<Timeline> {
+    graph.timeline.then(|| timeline_for(graph)).flatten()
+}
 
 /// Node positions for one graph.
 #[derive(Clone, Debug, PartialEq)]
@@ -40,53 +50,10 @@ pub struct LayoutState {
 }
 
 impl LayoutState {
-    /// Places every node of `graph`.
-    ///
-    /// Temporary rules (M2): a dated node's x is its date's midpoint on a
-    /// linear scale (`timeline`). An undated node's x is its authored `x`, else
-    /// its edge depth × 2 node widths. y is the authored row, else the first
-    /// row (from the top, in file order) where the box overlaps nothing placed so far.
+    /// Places every node of `graph` at rest, with no two overlapping.
     pub fn new(graph: &Graph) -> Self {
-        let timeline = graph.timeline.then(|| timeline_for(graph)).flatten();
-        let depth = edge_depths(graph);
-        let xs: Vec<f32> = graph
-            .nodes
-            .iter()
-            .enumerate()
-            .map(|(i, n)| match (&n.date, timeline, n.position.and_then(|p| p.x)) {
-                (Some(d), Some(t), _) => t.x_of_day(d.midpoint()),
-                (_, _, Some(x)) => x as f32 * CELL_W,
-                _ => depth[i] as f32 * 2.0 * NODE_W,
-            })
-            .collect();
-
-        let mut positions = vec![[0.0f32; 2]; graph.nodes.len()];
-        let mut placed: Vec<[f32; 2]> = Vec::new();
-        for (i, n) in graph.nodes.iter().enumerate() {
-            if let Some(p) = n.position {
-                positions[i] = [xs[i], p.y as f32 * CELL_H];
-                placed.push(positions[i]);
-            }
-        }
-        for (i, n) in graph.nodes.iter().enumerate() {
-            if n.position.is_some() {
-                continue;
-            }
-            let mut row = 0i64;
-            let y = loop {
-                let y = row as f32 * CELL_H;
-                let overlaps = placed
-                    .iter()
-                    .any(|p| (p[0] - xs[i]).abs() < NODE_W + GAP && (p[1] - y).abs() < NODE_H + GAP);
-                if !overlaps {
-                    break y;
-                }
-                row += 1;
-            };
-            positions[i] = [xs[i], y];
-            placed.push(positions[i]);
-        }
-
+        let timeline = timeline_of(graph);
+        let positions = place::place(graph, timeline).anchors;
         let whiskers = timeline.map_or_else(Vec::new, |t| whiskers_for(graph, t));
         LayoutState { positions, whiskers, timeline }
     }
@@ -105,70 +72,6 @@ impl LayoutState {
     pub fn timeline(&self) -> Option<Timeline> {
         self.timeline
     }
-}
-
-/// Each node's edge depth: the longest chain of causes leading to it. Edges
-/// that close a cycle are ignored, found by a depth-first search that starts
-/// from nodes with no causes (in file order), then from any node not reached.
-fn edge_depths(graph: &Graph) -> Vec<usize> {
-    let n = graph.nodes.len();
-    let index = |id: &str| graph.nodes.iter().position(|node| node.id == id);
-    let mut out: Vec<Vec<usize>> = vec![Vec::new(); n];
-    let mut has_cause = vec![false; n];
-    for e in &graph.edges {
-        if let (Some(s), Some(t)) = (index(&e.source), index(&e.target)) {
-            out[s].push(t);
-            has_cause[t] = true;
-        }
-    }
-
-    // Iterative DFS; `postorder` reversed is a topological order once back edges are dropped.
-    #[derive(Clone, Copy, PartialEq)]
-    enum Mark {
-        New,
-        OnStack,
-        Done,
-    }
-    let mut mark = vec![Mark::New; n];
-    let mut back = std::collections::HashSet::new();
-    let mut postorder = Vec::with_capacity(n);
-    let starts = (0..n).filter(|&i| !has_cause[i]).chain(0..n);
-    for start in starts {
-        if mark[start] != Mark::New {
-            continue;
-        }
-        let mut stack = vec![(start, 0usize)];
-        mark[start] = Mark::OnStack;
-        while let Some(&mut (v, ref mut next)) = stack.last_mut() {
-            if let Some(&w) = out[v].get(*next) {
-                *next += 1;
-                match mark[w] {
-                    Mark::New => {
-                        mark[w] = Mark::OnStack;
-                        stack.push((w, 0));
-                    }
-                    Mark::OnStack => {
-                        back.insert((v, w));
-                    }
-                    Mark::Done => {}
-                }
-            } else {
-                mark[v] = Mark::Done;
-                postorder.push(v);
-                stack.pop();
-            }
-        }
-    }
-
-    let mut depth = vec![0usize; n];
-    for &v in postorder.iter().rev() {
-        for &w in &out[v] {
-            if !back.contains(&(v, w)) {
-                depth[w] = depth[w].max(depth[v] + 1);
-            }
-        }
-    }
-    depth
 }
 
 #[cfg(test)]
@@ -225,44 +128,5 @@ pub(crate) mod tests {
         let x = pos(&g, &l, "b")[0];
         assert!(w.x0 < x && x < w.x1);
         assert!(((w.x0 + w.x1) / 2.0 - x).abs() < 1e-2);
-    }
-
-    #[test]
-    fn free_mode_uses_edge_depth_and_survives_cycles() {
-        let g = graph(&[
-            ("a", "leads_to: [{ target: b }]\n"),
-            ("b", "leads_to: [{ target: c }]\n"),
-            ("c", "leads_to: [{ target: a }]\n"),
-            ("d", "position: { x: 10, y: 4 }\n"),
-        ]);
-        let l = LayoutState::new(&g);
-        assert!(l.timeline().is_none());
-        assert!(l.whiskers().is_empty());
-        // No node without causes, so the search starts at `a` and drops c → a.
-        assert_eq!(pos(&g, &l, "a")[0], 0.0);
-        assert_eq!(pos(&g, &l, "b")[0], 2.0 * NODE_W);
-        assert_eq!(pos(&g, &l, "c")[0], 4.0 * NODE_W);
-        assert_eq!(pos(&g, &l, "d"), [10.0 * CELL_W, 4.0 * CELL_H]);
-    }
-
-    #[test]
-    fn unplaced_nodes_take_the_first_free_row() {
-        let g = graph(&[
-            ("a", "position: { x: 0, y: 0 }\n"),
-            ("b", ""),
-            ("c", ""),
-        ]);
-        let l = LayoutState::new(&g);
-        // All three are at depth 0 (x = 0); `a` holds row 0, and rows 1 and 2
-        // would overlap it (a box is two rows tall, plus the gap).
-        assert_eq!(pos(&g, &l, "b"), [0.0, 3.0 * CELL_H]);
-        assert_eq!(pos(&g, &l, "c"), [0.0, 6.0 * CELL_H]);
-    }
-
-    #[test]
-    fn undated_node_in_a_timeline_graph() {
-        let g = graph(&[("a", "date: 1900\nleads_to: [{ target: b }]\n"), ("b", "")]);
-        let l = LayoutState::new(&g);
-        assert_eq!(pos(&g, &l, "b")[0], 2.0 * NODE_W);
     }
 }

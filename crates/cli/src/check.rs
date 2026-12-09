@@ -6,7 +6,7 @@ use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use cg_content_model::Level;
+use cg_content_model::{Diagnostic, Level};
 
 use crate::Format;
 use crate::load::{Loaded, load};
@@ -20,7 +20,10 @@ pub fn run(graphs: &[PathBuf], format: Format) -> ExitCode {
             continue;
         }
         match load(dir) {
-            Ok(l) => loaded.push(l),
+            Ok(mut l) => {
+                add_overlap_warnings(&mut l);
+                loaded.push(l);
+            }
             Err(e) => {
                 eprintln!("Can't read {}: {e}", dir.display());
                 failed = true;
@@ -44,6 +47,26 @@ pub fn run(graphs: &[PathBuf], format: Format) -> ExitCode {
             }
         }
     if failed || loaded.iter().any(|l| l.errors() > 0) { ExitCode::FAILURE } else { ExitCode::SUCCESS }
+}
+
+/// Warns about authored positions that overlap, which only the layout can
+/// tell: it needs the time scale. Graphs with errors aren't laid out.
+fn add_overlap_warnings(l: &mut Loaded) {
+    let Some(graph) = &l.graph else { return };
+    for o in cg_layout::authored_overlaps(graph) {
+        let (kept, moved) = (&graph.nodes[o.kept], &graph.nodes[o.moved]);
+        // The header block starts on line 2 of the file.
+        let line = moved.front_matter_raw.lines().position(|l| l.starts_with("position")).map_or(1, |i| i + 2);
+        l.diagnostics.push(
+            Diagnostic::warning(
+                &moved.source_path,
+                line,
+                format!("`{}` and `{}` overlap on row {}; `{}` will be moved.", kept.id, moved.id, o.row, moved.id),
+            )
+            .with_suggestion(Some("Give one of them a different `y:`.".into())),
+        );
+    }
+    l.diagnostics.sort_by(|a, b| (&a.file, a.line, a.level).cmp(&(&b.file, b.line, b.level)));
 }
 
 /// "2 errors, 1 warning" or "no problems".

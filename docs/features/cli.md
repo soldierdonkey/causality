@@ -4,7 +4,7 @@ The `cg` binary (`crates/cli/`). It has the commands that authors' CI and develo
 
 ## Files
 
-- `crates/cli/Cargo.toml`: package `cg`.
+- `crates/cli/Cargo.toml`: package `cg`; depends on `cg-content-model` and `cg-layout`.
 - `crates/cli/src/main.rs`: argument parsing (clap derive) and dispatch. Subcommands that aren't built yet print `cg <command>: not yet implemented` and exit with 1.
 - `crates/cli/src/load.rs`: `load()` reads a graph folder from disk (every `.md` as text, other files by name only, hidden files skipped) and calls `parse_graph()`.
 - `crates/cli/src/check.rs`: `cg check`: the text and GitHub outputs, and the step summary.
@@ -26,7 +26,7 @@ cg apply-layout <layout.json> <graph-dir>
 cg stress [--nodes 200] [--minor-ratio 0.8] [--seed 1] --out content/_stress
 ```
 
-- **`check`:** parses each graph and prints its diagnostics, then one line per graph: `content/assignment: 2 errors, 1 warning` (or `no problems`). It exits with 1 if there are any errors, or if a folder can't be read. Arguments that are files, such as `content/README.md` from `content/*`, are skipped with a note on stderr.
+- **`check`:** parses each graph, adds a warning for each pair of authored positions that overlap (`add_overlap_warnings`, which runs [layout](layout.md)'s placement; only for graphs without errors), and prints its diagnostics, then one line per graph: `content/assignment: 2 errors, 1 warning` (or `no problems`). It exits with 1 if there are any errors, or if a folder can't be read. Arguments that are files, such as `content/README.md` from `content/*`, are skipped with a note on stderr.
   - File paths in the output are the graph folder as given, joined with the graph-relative path: `content/assignment/nodes/a.md`. Run it from the repo root so GitHub can match them to files.
   - `--format text` (the default) prints `file:line: level: message suggestion`.
   - `--format github` is for GitHub Actions. It writes one `::error file=…,line=…::message` (or `::warning`) workflow command per diagnostic, so the problem shows on the file in GitHub's web UI. Values are escaped as GitHub requires (`%`, line breaks, and `:` `,` in properties). It also **appends** a Markdown report to `$GITHUB_STEP_SUMMARY` if that variable is set: the totals, what errors and warnings mean, and a table per graph with the file, line and problem. A non-programmer sees it on the run page.
@@ -67,6 +67,7 @@ cg stress [--nodes 200] [--minor-ratio 0.8] [--seed 1] --out content/_stress
 
 ## Changes
 
+- 2026-12-08: `cg check` warns about authored positions that overlap ([M3](../todo/layout-m3-timeline-and-drag.md)).
 - 2026-12-08: `cg stress`: seeded dated graph with ranges, approximate dates, categories, missing positions and both edge directions ([M1](../roadmap.md)).
 - 2026-12-08: `cg bundle`: graph JSON, referenced images copied and rewritten, `index.json`, `--include-tests` ([M1](../roadmap.md)).
 - 2026-12-08: `cg check` with text and GitHub output, and a step summary written for authors ([M1](../roadmap.md)).

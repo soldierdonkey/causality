@@ -4,7 +4,7 @@ The test graphs and the end-to-end suite. Unit tests live with each crate and ar
 
 ## Files
 
-- `content/_feature-test/`: uses every feature (23 nodes; BCE nodes in `nodes/bce/`), with `images/test-pattern.png`.
+- `content/_feature-test/`: uses every feature (24 nodes; BCE nodes in `nodes/bce/`), with `images/test-pattern.png`.
 - `content/_feature-test-undated/`: the same features with no dates, so free mode (14 nodes), with its own `images/test-pattern.png`.
 - `content/_stress/` (generated, not tracked): from `cg stress`.
 - `content/assignment/` (stub): the assignment graph, owned by [publishing](publishing.md).
@@ -39,7 +39,8 @@ The test graphs and the end-to-end suite. Unit tests live with each crate and ar
 - `sources`, images, and wiki links in a node body and in the overview;
 - a `root` node;
 - nodes without positions;
-- very long titles.
+- very long titles;
+- two authored positions that overlap.
 
 Where each item is in `_feature-test`:
 
@@ -48,7 +49,8 @@ Where each item is in `_feature-test`:
 | Day, month and year precision | `first-event` (`1919-06-28`), `month-precision` (`1929-10`), `second-event` (`1923`) |
 | BCE | `caesar-assassinated` (`-44-03-15`), `second-triumvirate` (`43 BCE`), `end-of-the-republic` (`-44..-27`) |
 | Approximate | `approximate-year` (`c. 1890`), `approximate-range` (`c. 1890..1900`) |
-| Long ranges, overlapping on one row | `first-world-war` (`1914..1918`) and `overlapping-range` (`1916..1925`), both on row 5 |
+| Long ranges, overlapping on one row | `first-world-war` (`1880..1918`) and `overlapping-range` (`1910..1940`), both on row 5. The BCE nodes stretch the span to 2,000 years, so a range needs decades to be wider than its box. |
+| Overlapping authored positions | `same-spot`, written on the row and date of `mutual-a` (warning; it is moved) |
 | Short ranges | `short-range-day` (`1942-08-23..1943-02-02`), `short-range-month` (`1919-01..1919-06`) |
 | Undated node in a dated graph | `undated-node` (also the `[x, y]` form) |
 | Minor nodes, with and without a body | `approximate-year`, `raw-color` (body); `second-event`, `short-range-month`, `neutral-grey`, `cycle-b`, `cycle-c` (none) |
@@ -64,7 +66,7 @@ Where each item is in `_feature-test`:
 
 `_feature-test-undated` covers the same items without dates: `{ x, y }`, `[x, y]`, `{ y }` only and no position; categories, a raw color and neither; an edge written only as `caused_by`; a conflicting label (`middle`); a cycle; `mutual-a` ↔ `mutual-b`; every strength; sources, an image and wiki links; root `start-here`; a long title in `nodes/more/`; and `relation` renamed to "Followed by" / "Preceded by".
 
-**Intended warnings.** `cg check` reports these on purpose, and no errors: in `_feature-test`, a conflicting label (`second-event`), an ignored `x` (`x-ignored`) and an undated node (`undated-node`); in `_feature-test-undated`, a conflicting label (`middle`). A new warning in these graphs means something changed.
+**Intended warnings.** `cg check` reports these on purpose, and no errors: in `_feature-test`, a conflicting label (`second-event`), an ignored `x` (`x-ignored`), an undated node (`undated-node`) and an overlap (`same-spot`); in `_feature-test-undated`, a conflicting label (`middle`). A new warning in these graphs means something changed.
 
 When a reader-visible feature is added, add coverage here in the same commit ([AGENTS.md](../../AGENTS.md) rule 7).
 

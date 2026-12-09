@@ -93,7 +93,13 @@ test('a cut-off title and an edge label appear as tooltips', async ({ page }) =>
   await page.waitForTimeout(600);
   await expect(page.locator('.tooltip')).toHaveCount(0);
 
-  const edge = (await edges(page)).find((e) => e.x !== null && e.x > 0 && e.x < 1280 && e.y! > 40 && e.y! < 800)!;
+  // An edge whose midpoint no node covers (a node would win the hover).
+  const boxes = await nodes(page);
+  const edge = (await edges(page)).find(
+    (e) =>
+      e.x !== null && e.x > 0 && e.x < 1280 && e.y! > 40 && e.y! < 800 &&
+      !boxes.some((n) => e.x! >= n.x && e.x! <= n.x + n.w && e.y! >= n.y && e.y! <= n.y + n.h),
+  )!;
   await page.mouse.move(edge.x!, edge.y!);
   await expect(page.locator('.tooltip')).toBeVisible();
 });

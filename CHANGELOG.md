@@ -6,6 +6,7 @@ Newest first. One line per change that a reader or author would notice, starting
 
 ### Features:
 
+- layout: events without a position are placed near their causes and effects, and no two events overlap. `cg check` warns when two written positions collide and says which one will move.
 - layout: the time scale is chosen from the busiest stretch of the timeline, so crowded years get more room.
 - app-shell: dated graphs show a time ruler along the top, with faint lines down the canvas. Its marks go from millennia down to months as you zoom in.
 - renderer: zoomed far out, minor events shrink to plain colored pills without titles, so the main events stay readable; their full title appears when you rest the pointer on one.

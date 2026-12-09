@@ -1,6 +1,6 @@
 ---
 title: Overlapping long range
-date: 1916..1925
+date: 1910..1940
 category: economic
 position: { y: 5 }
 ---

@@ -126,6 +126,8 @@ Positions are in **grid cells**: whole numbers, so authors don't need to handle 
 | `position: { x: 10, y: 4 }` or `position: [10, 4]` | Both coordinates. Use it in free mode, or for undated nodes in timeline mode. |
 | *(absent)* | Auto-placed ([layout](features/layout.md)) |
 
+If two authored positions overlap, the later node (by date, then file order) is moved to the nearest free cell, and `cg check` warns: "`a` and `b` overlap on row 4; `b` will be moved." Positions are the **center** of the box, so two nodes at the same x need rows at least 2 apart.
+
 If a dated node in timeline mode gives an `x`, the linter warns and the `x` is ignored. The [layout download](#layout-download) writes `{ y }` or `{ x, y }` to match these rules.
 
 ## `overview.md`

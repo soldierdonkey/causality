@@ -1,6 +1,6 @@
 ---
 title: Long range (whisker visible)
-date: 1914..1918
+date: 1880..1918
 category: military
 position: { y: 5 }
 leads_to:
@@ -9,5 +9,5 @@ leads_to:
     strength: strong
 ---
 
-A four-year range: the whisker shows. `overlapping-range` sits on the same
+A long range: the whisker shows. `overlapping-range` sits on the same
 row, so the two whiskers overlap.
