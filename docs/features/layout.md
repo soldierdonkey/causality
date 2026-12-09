@@ -109,29 +109,29 @@ These are constants in `crates/layout/src/lib.rs`, chosen during M3. The feel of
 
 ## Changes
 
-- 2026-12-08: The collision push peaks at a shallow overlap and falls to a floor deeper in (`PUSH_K` 7500, `PUSH_PEAK_DEPTH`, `PUSH_FLOOR`), so a held node can be dragged through others, but nothing rests inside another. Checked in screenshots of `_feature-test` with "First event" dragged down through the stack. **60 fps not re-confirmed:** the re-run on `_stress` read a flat 30 fps with 2–5 ms of render per frame, on battery at 17% with other processes busy (the machine looks capped to 30 Hz); the 59–60 fps figure below is from before this change, and the random-graph property tests take the same time as before. Re-measure on mains power ([M3](../todo/layout-m3-timeline-and-drag.md)).
+- 2026-12-08: The collision push peaks at a shallow overlap and falls to a floor deeper in (`PUSH_K` 7500, `PUSH_PEAK_DEPTH`, `PUSH_FLOOR`), so a held node can be dragged through others, but nothing rests inside another. Checked in screenshots of `_feature-test` with "First event" dragged down through the stack. **60 fps not re-confirmed:** the re-run on `_stress` read a flat 30 fps with 2–5 ms of render per frame, on battery at 17% with other processes busy (the machine looks capped to 30 Hz); the 59–60 fps figure below is from before this change, and the random-graph property tests take the same time as before. Re-measure on mains power ([M3](../roadmap.md)).
 
-- 2026-12-08: An undated node in a timeline graph starts at the nearest free cell to the middle of the nodes it is connected to, instead of a chain-length step from its causes ([M3](../todo/layout-m3-timeline-and-drag.md)).
+- 2026-12-08: An undated node in a timeline graph starts at the nearest free cell to the middle of the nodes it is connected to, instead of a chain-length step from its causes ([M3](../roadmap.md)).
 
-- 2026-12-08: 60 fps check: `_stress` (200 nodes, 1440×900 CSS px at 2× pixel ratio) while a node is dragged continuously for 4 s, at 0.5× and 0.2×: **59–60 fps, about 3 ms of work per frame** (layout step, scene upload and `render`) on an Apple M3 MacBook (release build, headless Chromium, ANGLE Metal). In one of three runs the 0.2× view read 56 fps, with the machine's load average near 8 ([M3](../todo/layout-m3-timeline-and-drag.md)).
+- 2026-12-08: 60 fps check: `_stress` (200 nodes, 1440×900 CSS px at 2× pixel ratio) while a node is dragged continuously for 4 s, at 0.5× and 0.2×: **59–60 fps, about 3 ms of work per frame** (layout step, scene upload and `render`) on an Apple M3 MacBook (release build, headless Chromium, ANGLE Metal). In one of three runs the 0.2× view read 56 fps, with the machine's load average near 8 ([M3](../roadmap.md)).
 
-- 2026-12-08: Property tests on random graphs ([M3](../todo/layout-m3-timeline-and-drag.md)).
+- 2026-12-08: Property tests on random graphs ([M3](../roadmap.md)).
 
-- 2026-12-08: Nodes can be dragged in the app. `PUSH_K` raised from 1500 to 6000: at 1500 a held node overlapped its neighbour by two thirds of a box. Checked in `trunk serve` with screenshots of `_feature-test` held, released and at rest ([M3](../todo/layout-m3-timeline-and-drag.md)).
+- 2026-12-08: Nodes can be dragged in the app. `PUSH_K` raised from 1500 to 6000: at 1500 a held node overlapped its neighbour by two thirds of a box. Checked in `trunk serve` with screenshots of `_feature-test` held, released and at rest ([M3](../roadmap.md)).
 
-- 2026-12-08: Dragging with the drop rule, and `changed_anchors()` ([M3](../todo/layout-m3-timeline-and-drag.md)).
+- 2026-12-08: Dragging with the drop rule, and `changed_anchors()` ([M3](../roadmap.md)).
 
-- 2026-12-08: The simulation (springs, footprint collision while held, damping, sleep). Drawn boxes are inset to 152×48 ([M3](../todo/layout-m3-timeline-and-drag.md)).
+- 2026-12-08: The simulation (springs, footprint collision while held, damping, sleep). Drawn boxes are inset to 152×48 ([M3](../roadmap.md)).
 
-- 2026-12-08: Auto-placement and the settle pass replace the temporary placement; overlapping authored positions are moved and reported by `cg check` ([M3](../todo/layout-m3-timeline-and-drag.md)).
+- 2026-12-08: Auto-placement and the settle pass replace the temporary placement; overlapping authored positions are moved and reported by `cg check` ([M3](../roadmap.md)).
 
-- 2026-12-08: The grid: cell conversion, footprint overlap and the nearest free cell ([M3](../todo/layout-m3-timeline-and-drag.md)).
+- 2026-12-08: The grid: cell conversion, footprint overlap and the nearest free cell ([M3](../roadmap.md)).
 
-- 2026-12-08: The real automatic time scale (busiest span/10 window, 1–2–5 steps, clamped total width) replaces the temporary one ([M3](../todo/layout-m3-timeline-and-drag.md)).
+- 2026-12-08: The real automatic time scale (busiest span/10 window, 1–2–5 steps, clamped total width) replaces the temporary one ([M3](../roadmap.md)).
 
 - 2026-12-08: Temporary static placement behind the M3 API: `LayoutState::new`, `positions()`, `whiskers()`, `timeline()` ([M2](../roadmap.md)).
 - 2026-12-08: Empty crate with the grid sizes and one test ([M0](../roadmap.md)).
-- 2026-12-08: Planned. Not yet built ([M3](../todo/layout-m3-timeline-and-drag.md)).
+- 2026-12-08: Planned. Not yet built ([M3](../roadmap.md)).
 
 ## Gotchas
 
