@@ -101,13 +101,13 @@ The DOM layers (sidebar, overlay) sit above the canvas and receive their own eve
 
 ## Changes
 
-- 2026-12-08: WebGL context loss is recovered (new renderer and glyph atlas on restore), and `?debug` shows a frame-rate readout. Checked with Playwright in headless Chromium: `WEBGL_lose_context` lose then restore redraws titles; panning reads 59 fps ([M2](../todo/renderer-m2-draw-graph.md)).
-- 2026-12-08: Time ruler with adaptive ticks and matching canvas gridlines in timeline mode. Checked with Playwright in headless Chromium: ticks line up with gridlines and whiskers on `_stress` and `_feature-test`; no ruler in free mode ([M2](../todo/renderer-m2-draw-graph.md)).
-- 2026-12-08: Hover lights a node's direct neighbours and dims the rest; tooltips show cut-off titles and edge labels after 300 ms. Checked by hand with Playwright in headless Chromium: node hover, edge hover, truncated-title tooltip ([M2](../todo/renderer-m2-draw-graph.md)).
-- 2026-12-08: Drag pans, the wheel and pinch zoom at the cursor, and the first view fits the graph (no smaller than 0.5×) ([M2](../todo/renderer-m2-draw-graph.md)).
-- 2026-12-08: The app loads the graph named in `#/<graph>` (else the first visible one) from the bundle and draws its nodes at their temporary positions ([M2](../todo/renderer-m2-draw-graph.md)).
+- 2026-12-08: WebGL context loss is recovered (new renderer and glyph atlas on restore), and `?debug` shows a frame-rate readout. Checked with Playwright in headless Chromium: `WEBGL_lose_context` lose then restore redraws titles; panning reads 59 fps ([M2](../roadmap.md)).
+- 2026-12-08: Time ruler with adaptive ticks and matching canvas gridlines in timeline mode. Checked with Playwright in headless Chromium: ticks line up with gridlines and whiskers on `_stress` and `_feature-test`; no ruler in free mode ([M2](../roadmap.md)).
+- 2026-12-08: Hover lights a node's direct neighbours and dims the rest; tooltips show cut-off titles and edge labels after 300 ms. Checked by hand with Playwright in headless Chromium: node hover, edge hover, truncated-title tooltip ([M2](../roadmap.md)).
+- 2026-12-08: Drag pans, the wheel and pinch zoom at the cursor, and the first view fits the graph (no smaller than 0.5×) ([M2](../roadmap.md)).
+- 2026-12-08: The app loads the graph named in `#/<graph>` (else the first visible one) from the bundle and draws its nodes at their temporary positions ([M2](../roadmap.md)).
 - 2026-12-08: Leptos app with a full-window canvas that draws one node box and redraws only on resize. Checked by hand: a release build served under `/causality/` in headless Chrome, at 1× and 2× ([M0](../roadmap.md)).
-- 2026-12-08: Planned. Not yet built ([M0](../roadmap.md) and [M2](../todo/renderer-m2-draw-graph.md)).
+- 2026-12-08: Planned. Not yet built ([M0](../roadmap.md) and [M2](../roadmap.md)).
 
 ## Gotchas
 

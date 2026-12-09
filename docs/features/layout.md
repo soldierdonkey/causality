@@ -85,7 +85,7 @@ These are constants in `crates/layout/src/lib.rs`, tuned by feel during M3.
 
 ## Changes
 
-- 2026-12-08: Temporary static placement behind the M3 API: `LayoutState::new`, `positions()`, `whiskers()`, `timeline()` ([M2](../todo/renderer-m2-draw-graph.md)).
+- 2026-12-08: Temporary static placement behind the M3 API: `LayoutState::new`, `positions()`, `whiskers()`, `timeline()` ([M2](../roadmap.md)).
 - 2026-12-08: Empty crate with the grid sizes and one test ([M0](../roadmap.md)).
 - 2026-12-08: Planned. Not yet built ([M3](../todo/layout-m3-timeline-and-drag.md)).
 

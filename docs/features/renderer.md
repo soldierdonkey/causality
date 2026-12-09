@@ -120,16 +120,16 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 
 ## Changes
 
-- 2026-12-08: 60 fps check: `_stress` (200 nodes, 1440×900 CSS px at 2× pixel ratio) panned continuously for 4 s at 0.2× and zoomed in reads **60 fps, 0.7 ms per `render`** on an Apple M3 MacBook (headless Chromium, ANGLE Metal; 241 frames in 4.0 s) ([M2](../todo/renderer-m2-draw-graph.md)).
-- 2026-12-08: Time gridlines: `render` draws the app's gridlines under the scene with the segment pass ([M2](../todo/renderer-m2-draw-graph.md)).
-- 2026-12-08: Level of detail: below about 0.4× minor nodes fade into pills (no title, category fill) and their edges thin, all driven by the zoom in the shaders. Checked by zooming out on `_stress` with Playwright in headless Chromium ([M2](../todo/renderer-m2-draw-graph.md)).
-- 2026-12-08: Picking: `Picker` hit-tests nodes and edges (14 px band) through a spatial grid, with native tests ([M2](../todo/renderer-m2-draw-graph.md)).
-- 2026-12-08: Edges: quadratic Béziers trimmed at both boxes, hand-rolled strips with arc length (no lyon), arrowheads, and weak (dashed), moderate and strong styles. Checked by eye in headless Chrome at 1× and 2× ([M2](../todo/renderer-m2-draw-graph.md)).
-- 2026-12-08: Whiskers: a segment pass draws `|----|` behind ranged nodes in the node's color. Checked by eye on `_stress` in headless Chrome ([M2](../todo/renderer-m2-draw-graph.md)).
-- 2026-12-08: Titles: a Canvas2D glyph atlas (1×, 2×, 4×, mipmapped) behind `TextRenderer`, two-line wrapping with "…", bold for major and regular for minor nodes, in self-hosted Source Sans 3. Checked by eye in headless Chrome at 1× and 2× pixel ratio: sharp, wrapped, accented letters and „quotes“ correct ([M2](../todo/renderer-m2-draw-graph.md)).
-- 2026-12-08: Node styles: major, minor, root (thicker border and glow), greyed, hovered and dimmed, computed in `nodes::style()`; the shader draws the glow and is ready for the pill morph ([M2](../todo/renderer-m2-draw-graph.md)).
+- 2026-12-08: 60 fps check: `_stress` (200 nodes, 1440×900 CSS px at 2× pixel ratio) panned continuously for 4 s at 0.2× and zoomed in reads **60 fps, 0.7 ms per `render`** on an Apple M3 MacBook (headless Chromium, ANGLE Metal; 241 frames in 4.0 s) ([M2](../roadmap.md)).
+- 2026-12-08: Time gridlines: `render` draws the app's gridlines under the scene with the segment pass ([M2](../roadmap.md)).
+- 2026-12-08: Level of detail: below about 0.4× minor nodes fade into pills (no title, category fill) and their edges thin, all driven by the zoom in the shaders. Checked by zooming out on `_stress` with Playwright in headless Chromium ([M2](../roadmap.md)).
+- 2026-12-08: Picking: `Picker` hit-tests nodes and edges (14 px band) through a spatial grid, with native tests ([M2](../roadmap.md)).
+- 2026-12-08: Edges: quadratic Béziers trimmed at both boxes, hand-rolled strips with arc length (no lyon), arrowheads, and weak (dashed), moderate and strong styles. Checked by eye in headless Chrome at 1× and 2× ([M2](../roadmap.md)).
+- 2026-12-08: Whiskers: a segment pass draws `|----|` behind ranged nodes in the node's color. Checked by eye on `_stress` in headless Chrome ([M2](../roadmap.md)).
+- 2026-12-08: Titles: a Canvas2D glyph atlas (1×, 2×, 4×, mipmapped) behind `TextRenderer`, two-line wrapping with "…", bold for major and regular for minor nodes, in self-hosted Source Sans 3. Checked by eye in headless Chrome at 1× and 2× pixel ratio: sharp, wrapped, accented letters and „quotes“ correct ([M2](../roadmap.md)).
+- 2026-12-08: Node styles: major, minor, root (thicker border and glow), greyed, hovered and dimmed, computed in `nodes::style()`; the shader draws the glow and is ready for the pill morph ([M2](../roadmap.md)).
 - 2026-12-08: wgpu 31 on WebGL2 clears the canvas and draws `Scene.nodes` as instanced SDF rounded rectangles. Checked by hand in headless Chrome (SwiftShader) at 1× and 2× pixel ratio: one sharp box, centered. Release WASM is 1.8 MB before compression. No stress graph yet, so no fps figure ([M0](../roadmap.md)).
-- 2026-12-08: Planned. Not yet built ([M2](../todo/renderer-m2-draw-graph.md)).
+- 2026-12-08: Planned. Not yet built ([M2](../roadmap.md)).
 
 ## Gotchas
 

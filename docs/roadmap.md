@@ -8,7 +8,7 @@ Milestones in order. Each one is a todo, with its steps and "done when" criteria
 | --- | --- | --- |
 | **M0** | general-m0-scaffold (done 2026-12-08) | Workspace, an app that draws one rectangle, deployment to Pages ✅ |
 | **M1** | content-model-m1-parse-and-validate (done 2026-12-08) | Content format parsed and validated; `cg check`, `cg bundle`, `cg stress`; test graphs written ✅ |
-| **M2** | [renderer-m2-draw-graph](todo/renderer-m2-draw-graph.md) | The graph drawn with WebGL: nodes, whiskers, arrows, camera, picking, time ruler; e2e harness |
+| **M2** | renderer-m2-draw-graph (done 2026-12-08) | The graph drawn with WebGL: nodes, whiskers, arrows, camera, picking, time ruler; e2e harness ✅ |
 | **M3** | [layout-m3-timeline-and-drag](todo/layout-m3-timeline-and-drag.md) | Timeline, grid, physics, dragging; localStorage and layout write-back |
 | **M4** | [viewer-m4-overlay](todo/viewer-m4-overlay.md) | Markdown overlay with the zoom-in transition |
 | **M5** | [navigation-m5-arrows-and-fly-to](todo/navigation-m5-arrows-and-fly-to.md) | Clickable arrows, in-overlay navigation, fly-to |

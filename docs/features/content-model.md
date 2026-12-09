@@ -100,7 +100,7 @@ None.
 
 ## Changes
 
-- 2026-12-08: `date::format_year` and `date::MONTHS` are public, for the app's time ruler ([M2](../todo/renderer-m2-draw-graph.md)).
+- 2026-12-08: `date::format_year` and `date::MONTHS` are public, for the app's time ruler ([M2](../roadmap.md)).
 - 2026-12-08: Warn about `.md` files outside `nodes/`; an unreadable `date:` no longer also counts as a missing one ([M1](../roadmap.md)).
 - 2026-12-08: Wiki links and images: `wikilink::extract()`, `images::extract()`/`resolve()`/`rewrite()`; unknown links warn and missing or misplaced images are errors, both with did-you-mean. `parse_graph()` takes `assets` ([M1](../roadmap.md)).
 - 2026-12-08: Edge merging: `leads_to` and `caused_by` become one edge, with conflict warnings on the `caused_by` side; unknown targets get a did-you-mean ([M1](../roadmap.md)).

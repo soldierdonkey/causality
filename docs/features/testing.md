@@ -110,10 +110,10 @@ This doc describes the tests.
 
 ## Changes
 
-- 2026-12-08: e2e harness: Playwright (Chromium + SwiftShader) against a static release build with `test-hooks`, `window.__cgTest`, 12 scenarios; runs in `pages.yml` before the deploy. Locally 12/12 pass, and 36/36 with `--repeat-each 3` ([M2](../todo/renderer-m2-draw-graph.md)).
+- 2026-12-08: e2e harness: Playwright (Chromium + SwiftShader) against a static release build with `test-hooks`, `window.__cgTest`, 12 scenarios; runs in `pages.yml` before the deploy. Locally 12/12 pass, and 36/36 with `--repeat-each 3` ([M2](../roadmap.md)).
 - 2026-12-08: `_feature-test` filled in (every item on the checklist) and `_feature-test-undated` written; both bundle with only their intended warnings ([M1](../roadmap.md)).
 - 2026-12-08: `_feature-test` stub: an overview with a thesis, root, categories and a wiki link; a dated major node with a position, a strong edge and a source; a minor node with a year date and no body ([M0](../roadmap.md)).
-- 2026-12-08: Planned. Folders are stubs. Content in [M1](../roadmap.md), e2e harness in [M2](../todo/renderer-m2-draw-graph.md).
+- 2026-12-08: Planned. Folders are stubs. Content in [M1](../roadmap.md), e2e harness in [M2](../roadmap.md).
 
 ## Gotchas
 

@@ -8,7 +8,7 @@ A Rust + WebAssembly web app that turns a folder of Markdown files into an inter
 
 It is for students making graded history projects, the professors who grade them, and teachers who assign a graph as homework. Who it's for and why: [docs/vision.md](docs/vision.md). Changes: [CHANGELOG.md](CHANGELOG.md).
 
-**Status: M1 (content format).** The workspace builds, and every push to `main` deploys the app to <https://soldierdonkey.github.io/causality/>, which still draws one rounded rectangle with WebGL2. `cg` reads, checks and bundles graphs, and CI stops a graph with errors from deploying. Drawing the graph starts in [M2](docs/todo/renderer-m2-draw-graph.md). Work is tracked in [docs/roadmap.md](docs/roadmap.md).
+**Status: M2 (graph drawn).** Every push to `main` runs the unit and end-to-end tests and deploys the app to <https://soldierdonkey.github.io/causality/>. The app draws a bundled graph with WebGL2: nodes with titles, date-range whiskers, curved arrows, hover highlighting, tooltips and a time ruler, with pan and zoom. Positions are a temporary static placement until [M3](docs/todo/layout-m3-timeline-and-drag.md) adds the real timeline layout and dragging. Work is tracked in [docs/roadmap.md](docs/roadmap.md).
 
 ## Repository layout
 
