@@ -8,4 +8,5 @@ leads_to:
     label: A to B
 ---
 
-[[mutual-a]] and [[mutual-b]] point at each other.
+[[mutual-a]] and [[mutual-b]] point at each other. On to the BCE nodes:
+[[caesar-assassinated]].

@@ -5,8 +5,11 @@
 //! - Raw HTML in the source is escaped and shown as text, never rendered.
 //! - Only `http`, `https` and `mailto` links stay links; they open in a new
 //!   tab with `rel="noopener"`. Any other link is its text.
-//! - Wiki links (`[[id]]`, `[[id|text]]`) are plain text until navigation
-//!   arrives in M5: the given text, else the target's title, else the id.
+//! - Wiki links (`[[id]]`, `[[id|text]]`) to a node that exists become
+//!   `<a class="wiki-link" href="#" data-node="id">` with the given text,
+//!   else the target's title; `overlay.rs` turns a click on one into
+//!   navigation. Inside another link, or to an unknown node, a wiki link is
+//!   its text (the given text, else the id).
 //! - Headings move down one level, since the node title is the page's `h1`.
 //! - Image paths are used as written; `cg bundle` has rewritten them.
 
@@ -45,7 +48,10 @@ fn convert(md: &str, title_of: &dyn Fn(&str) -> Option<String>, inline: bool) ->
                 in_code_block = false;
                 vec![Event::End(TagEnd::CodeBlock)]
             }
-            Event::Text(text) if !in_code_block => vec![Event::Text(CowStr::from(plain_wiki_links(&text, title_of)))],
+            Event::Text(text) if !in_code_block => {
+                let in_link = dropped_links.iter().any(|dropped| !dropped);
+                wiki_link_events(&text, title_of, !in_link)
+            }
             Event::Start(Tag::Link { dest_url, title, .. }) => {
                 let safe = is_web_link(&dest_url);
                 dropped_links.push(!safe);
@@ -68,20 +74,33 @@ fn convert(md: &str, title_of: &dyn Fn(&str) -> Option<String>, inline: bool) ->
     if inline { out.trim().to_string() } else { out }
 }
 
-/// The text with each wiki link replaced by what the link shows.
-fn plain_wiki_links(text: &str, title_of: &dyn Fn(&str) -> Option<String>) -> String {
+/// The text as events, with each wiki link replaced by what it shows: an
+/// anchor if `link` allows and the node exists, else plain text.
+fn wiki_link_events<'a>(text: &str, title_of: &dyn Fn(&str) -> Option<String>, link: bool) -> Vec<Event<'a>> {
     let links = wikilink::extract(text);
     if links.is_empty() {
-        return text.to_string();
+        return vec![Event::Text(CowStr::from(text.to_string()))];
     }
-    let mut out = String::with_capacity(text.len());
+    let mut out = Vec::new();
     let mut from = 0;
-    for link in links {
-        out.push_str(&text[from..link.range.start]);
-        out.push_str(&link.text.or_else(|| title_of(&link.id)).unwrap_or(link.id));
-        from = link.range.end;
+    for found in links {
+        if found.range.start > from {
+            out.push(Event::Text(CowStr::from(text[from..found.range.start].to_string())));
+        }
+        let title = title_of(&found.id);
+        let shown = found.text.or_else(|| title.clone()).unwrap_or_else(|| found.id.clone());
+        if link && title.is_some() {
+            out.push(Event::Html(format!("<a class=\"wiki-link\" href=\"#\" data-node=\"{}\">", escape(&found.id)).into()));
+            out.push(Event::Text(CowStr::from(shown)));
+            out.push(Event::Html("</a>".into()));
+        } else {
+            out.push(Event::Text(CowStr::from(shown)));
+        }
+        from = found.range.end;
     }
-    out.push_str(&text[from..]);
+    if from < text.len() {
+        out.push(Event::Text(CowStr::from(text[from..].to_string())));
+    }
     out
 }
 
@@ -169,13 +188,23 @@ mod tests {
     }
 
     #[test]
-    fn wiki_links_are_plain_text() {
-        assert_eq!(md("See [[a]] and [[a|this]] and [[nope]]."), "<p>See The A event and this and nope.</p>\n");
+    fn wiki_links_are_links_to_nodes_that_exist() {
+        let link = |id: &str, text: &str| format!("<a class=\"wiki-link\" href=\"#\" data-node=\"{id}\">{text}</a>");
+        assert_eq!(
+            md("See [[a]] and [[a|this]] and [[nope]]."),
+            format!("<p>See {} and {} and nope.</p>\n", link("a", "The A event"), link("a", "this"))
+        );
         // Not inside code.
         assert_eq!(md("`[[a]]`"), "<p><code>[[a]]</code></p>\n");
         assert!(md("```\n[[a]]\n```").contains("[[a]]"));
         // The text of a wiki link is escaped like any other.
-        assert_eq!(md("[[a|<i>x</i>]]"), "<p>&lt;i&gt;x&lt;/i&gt;</p>\n");
+        assert_eq!(md("[[a|<i>x</i>]]"), format!("<p>{}</p>\n", link("a", "&lt;i&gt;x&lt;/i&gt;")));
+        // Not inside another link: that would nest anchors.
+        let inside = md("[see [[a]]](https://example.org)");
+        assert_eq!(inside.matches("<a ").count(), 1, "{inside}");
+        assert!(inside.contains("see The A event"));
+        // Sources are rendered the same way.
+        assert_eq!(render_inline("[[a]]", &titles), link("a", "The A event"));
     }
 
     #[test]

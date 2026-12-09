@@ -39,6 +39,8 @@ type Hooks = {
   camera(): CameraInfo;
   hovered(): { node: number } | { edge: number } | null;
   asleep(): boolean;
+  flying(): boolean;
+  pinned(): { source: string; target: string } | null;
 };
 
 declare global {
@@ -64,6 +66,13 @@ export const edges = (page: Page) => page.evaluate(() => window.__cgTest!.edges(
 export const camera = (page: Page) => page.evaluate(() => window.__cgTest!.camera());
 export const frames = (page: Page) => page.evaluate(() => window.__cgTest!.frames());
 export const asleep = (page: Page) => page.evaluate(() => window.__cgTest!.asleep());
+export const flying = (page: Page) => page.evaluate(() => window.__cgTest!.flying());
+export const pinned = (page: Page) => page.evaluate(() => window.__cgTest!.pinned());
+
+/** Waits until the camera has finished flying to a new view. */
+export async function landed(page: Page): Promise<void> {
+  await expect.poll(() => flying(page), { timeout: 10_000 }).toBe(false);
+}
 
 /** Waits until the layout has come to rest. */
 export async function settled(page: Page): Promise<void> {

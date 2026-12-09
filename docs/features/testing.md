@@ -16,6 +16,7 @@ The test graphs and the end-to-end suite. Unit tests live with each crate and ar
 - `e2e/tests/drag.spec.ts`: dragging ([layout](layout.md#tests)).
 - `e2e/tests/persistence.spec.ts`: the saved layout and the download ([persistence](persistence.md#tests)).
 - `e2e/tests/overlay.spec.ts`: the node overlay ([viewer](viewer.md#tests)).
+- `e2e/tests/navigation.spec.ts`: arrow clicks, arrow buttons, links, fly-to ([navigation](navigation.md#tests)).
 - `e2e/tests/zip.ts`: reads the downloaded zip with `node:zlib`, so the suite needs no zip library.
 - `crates/app/src/test_hooks.rs`: `window.__cgTest`, compiled only with the `test-hooks` cargo feature.
 - `crates/app/dist-e2e/` (generated, not tracked): the e2e build.
@@ -66,6 +67,7 @@ Where each item is in `_feature-test`:
 | Links and raw HTML in a body | `first-event`, "Markdown in the viewer": a web link and a mail link, two links that must show as plain text (`javascript:` and a relative one), raw `<b>`, a bare wiki link, wiki-link syntax in code |
 | Node with no body, major and minor | `mutual-b` (major); `second-event`, `cycle-b` and others (minor) |
 | Root | `first-event` |
+| Wiki links that carry the reader across the graph | `first-world-war` → `cycle-a`, `mutual-a`; `mutual-a` → `caesar-assassinated`; `caesar-assassinated` → `undated-node` (which leads to `month-precision`). Together with the edges, every node of the walk in `navigation.spec.ts` is reachable without closing the overlay. |
 | No position | `approximate-year`, `approximate-range`, `second-event`, `second-triumvirate`, the cycle and others |
 | Very long title; non-ASCII title | `very-long-title`; `unicode-title` |
 | Node in a subfolder of `nodes/` | the three BCE nodes |
@@ -81,7 +83,8 @@ When a reader-visible feature is added, add coverage here in the same commit ([A
 - `nodes()` returns each node's `id`, `title`, screen rectangle (`x`, `y`, `w`, `h`, CSS pixels from the canvas's top-left), world center (`wx`, `wy`), `kind`, `emphasis` (`normal`, `hovered`, `lit`, `dimmed`), `greyed`, `pill` and `truncated`;
 - `edges()` returns each edge's `source`, `target`, the screen midpoint of its curve (`x`, `y`; null if not drawn) and `emphasis`;
 - `camera()` returns `{ x, y, scale }`, and `hovered()` what the pointer is over;
-- `asleep()` reports whether the layout simulation is asleep.
+- `asleep()` reports whether the layout simulation is asleep, and `flying()` whether the camera is flying to a new view;
+- `pinned()` returns the `source` and `target` ids of the arrow a click pinned, or null.
 
 The tests point at coordinates from these, and check the results through them and the DOM.
 
@@ -120,6 +123,7 @@ This doc describes the tests.
 
 ## Changes
 
+- 2026-12-08: Navigation scenarios (16, `navigation.spec.ts`), the hooks `flying()` and `pinned()`, and wiki links in `first-world-war`, `mutual-a` and `caesar-assassinated` that join the test graph's separate groups ([M5](../roadmap.md)). `overlay.spec.ts` now clicks the margin away from the arrow buttons. The whole suite passes locally on the release build.
 - 2026-12-08: Overlay scenarios (13), and `first-event` gained a "Markdown in the viewer" section; 36 in all, 36/36 locally on the release build ([M4](../roadmap.md)). The "press that barely moves" drag scenario now expects the click to open the node.
 - 2026-12-08: Drag, saved-layout and download scenarios; 23 in all, 23/23 locally ([M3](../roadmap.md)).
 - 2026-12-08: e2e harness: Playwright (Chromium + SwiftShader) against a static release build with `test-hooks`, `window.__cgTest`, 12 scenarios; runs in `pages.yml` before the deploy. Locally 12/12 pass, and 36/36 with `--repeat-each 3` ([M2](../roadmap.md)).

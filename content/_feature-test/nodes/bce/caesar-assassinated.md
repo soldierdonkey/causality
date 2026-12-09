@@ -10,4 +10,5 @@ leads_to:
 ---
 
 A day in 44 BCE, written `-44-03-15`, in a subfolder of `nodes/` (the id is
-still the file name). It leads to [[second-triumvirate]].
+still the file name). It leads to [[second-triumvirate]]. The undated
+node is next: [[undated-node]].

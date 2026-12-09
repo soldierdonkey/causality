@@ -13,10 +13,11 @@ The `cg-app` crate's frame. It mounts the Leptos app and holds the app state. It
 - `crates/app/src/load.rs`: fetches `graphs/index.json` and the chosen `<graph>.json`, and checks `bundle_version`.
 - `crates/app/src/scene.rs`: builds the renderer's `Scene` from the `Graph` and its `LayoutState` (colors, kinds, root, edges, whiskers); `apply_hover` (hover lighting); `edge_tooltip`; `BACKGROUND`.
 - `crates/app/src/state.rs` (planned): `AppState`.
-- `crates/app/src/canvas.rs`: `start` (which restores a saved layout and returns the canvas state for the buttons), renderer setup, sizing the canvas to the window and the device pixel ratio, `request_redraw()`, pointer events (drag, pan, zoom, hover through `Picker`), stepping the layout (`CanvasState::advance`), the tooltip timer.
+- `crates/app/src/canvas.rs`: `start` (which restores a saved layout and returns the canvas state for the buttons), renderer setup, sizing the canvas to the window and the device pixel ratio, `request_redraw()`, pointer events (drag, pan, zoom, hover through `Picker`, the arrow click), stepping the layout (`CanvasState::advance`), the fly-to (`fly_to`, `step_fly`), the pinned arrow (`pin_edge`), `initial_camera`, the tooltip timer.
 - `crates/app/src/ruler.rs`: the `Ruler` component, `ticks()` (adaptive steps from millennia to months) and `gridlines()`.
 - `crates/app/src/overlay.rs`, `crates/app/src/dive.rs`, `crates/app/src/panel.rs`, `crates/app/src/markdown.rs`: the node overlay ([viewer](viewer.md)); `canvas.rs` opens it on a click and gives it the canvas to move.
-- `crates/app/src/tooltip.rs`: the `Tooltip` component (a DOM tooltip at the pointer), `Tip`, `TOOLTIP_DELAY_MS`.
+- `crates/app/src/tooltip.rs`: the `Tooltip` component (a DOM tooltip at the pointer), `PinnedLabel` (the label of a pinned arrow, [navigation](navigation.md)), `Tip`, `TOOLTIP_DELAY_MS`.
+- `crates/app/src/nav.rs`: the navigation actions ([navigation](navigation.md)).
 - `crates/app/src/landing.rs` (planned): the graph list at `#/`.
 - `crates/app/graphs/` (generated, not tracked): output of `cg bundle`.
 
@@ -42,7 +43,7 @@ struct AppState {
 **Render loop.**
 - `request_redraw()` schedules at most one `requestAnimationFrame`. The first frame, a window resize, a pan, a zoom, a hover change and a restored WebGL context call it; nothing else does, so an idle page draws nothing. So does a drag; while the layout simulation is awake, each frame schedules the next.
 - `requestAnimationFrame` is driven from Rust.
-- Each frame first advances the layout simulation, if awake, by the time since the last frame (1/60 s for the first frame after it wakes), copies the positions into the `Scene` and hands it to the renderer. While the overlay opens or closes, its driver sets the camera and calls `draw_now` in its own animation frame, so the canvas and the panel move together ([viewer](viewer.md)); fly-to joins in M5. A frame then calls `render()`.
+- Each frame first advances the layout simulation, if awake, by the time since the last frame (1/60 s for the first frame after it wakes), copies the positions into the `Scene` and hands it to the renderer. While the overlay opens or closes, its driver sets the camera and calls `draw_now` in its own animation frame, so the canvas and the panel move together ([viewer](viewer.md)). A fly-to (`canvas::fly_to`) is stepped in the same place, before the ruler and the pinned label are updated, and keeps the loop running until it ends ([navigation](navigation.md)). A frame then calls `render()`.
 - The `Picker` is rebuilt lazily after nodes move: at the next pick, or when the layout falls asleep, which also updates the bounds the camera is clamped to.
 - The first frame is already at rest (`LayoutState::new`), so nothing glides on load.
 - A frame is drawn **only when something changed**: the camera moved, the simulation is awake, hover or filter changed, or an animation is running. When nothing changes, the loop does no work.
@@ -56,8 +57,8 @@ struct AppState {
 | Pointer-down on | Then |
 | --- | --- |
 | a node | Moving `DRAG_THRESHOLD_PX` (4) or more starts a drag ([layout](layout.md)); releasing before that is a click, which opens the node's overlay ([viewer](viewer.md)) |
-| an edge | Arrow click ([navigation](navigation.md), M5); until then it pans |
-| empty space | Pan |
+| an edge | Pans like empty space; releasing without having moved `DRAG_THRESHOLD_PX` is an arrow click, which frames and pins it ([navigation](navigation.md)) |
+| empty space | Pan; a click without a move clears the pinned arrow |
 
 While the overlay is open (`CanvasState::modal`) the canvas takes no pointer or wheel input. Only one gesture runs at a time. A held node stays lit wherever the pointer goes, shows no tooltip, and stays under the pointer when the wheel zooms. `pointerup`, `pointercancel` and `lostpointercapture` all release it.
 
@@ -70,7 +71,7 @@ The cursor becomes a pointer over a node or an edge. Leaving the canvas clears t
 
 The wheel and trackpad pinch (a wheel event with `ctrlKey`) zoom at the cursor; the canvas has `touch-action: none`. The camera stays clamped to the graph's bounds.
 
-**First view.** `Camera::fit` over the whole graph, with `FIT_PADDING_PX` around it. If that would be smaller than `INITIAL_SCALE_MIN` (titles unreadable), the view opens at `INITIAL_SCALE_MIN` on the root node, or on the graph's middle if there is no root.
+**First view** (`initial_camera`). With a root: centered on it at the scale that would fit the whole graph (`Camera::fit` with `FIT_PADDING_PX`), between `INITIAL_SCALE_MIN` and `INITIAL_SCALE_MAX`. Without one: `Camera::fit` over the whole graph; if that would be smaller than `INITIAL_SCALE_MIN` (titles unreadable), `INITIAL_SCALE_MIN` on the graph's middle.
 
 The DOM layers (sidebar, overlay) sit above the canvas and receive their own events.
 
@@ -93,6 +94,7 @@ The DOM layers (sidebar, overlay) sit above the canvas and receive their own eve
 | `DRAG_THRESHOLD_PX` | `canvas.rs` | 4 | Pointer movement that turns a click into a drag |
 | `FIT_PADDING_PX` | `canvas.rs` | 48 | Space around the graph in the first view |
 | `INITIAL_SCALE_MIN` | `canvas.rs` | 0.5 | The first view is never more zoomed out than this |
+| `INITIAL_SCALE_MAX` | `canvas.rs` | 1.0 | With a root, the first view is never more zoomed in than this |
 | `WHEEL_ZOOM` / `PINCH_ZOOM` | `canvas.rs` | 0.0015 / 0.01 | Zoom per wheel pixel / per pinch step |
 | `?debug` | URL | off | Shows the frame readout; later, hidden graphs on the landing page |
 | `TOOLTIP_DELAY_MS` | `tooltip.rs` | 300 | Hover time before a tooltip appears |
@@ -105,6 +107,8 @@ The DOM layers (sidebar, overlay) sit above the canvas and receive their own eve
 - By hand: no CPU use when idle (check the browser's performance panel). e2e checks that no frames are drawn while idle.
 
 ## Changes
+
+- 2026-12-08: A click on an arrow frames and pins it, the camera can fly (`fly_to`), the first view is centered on the root, and the canvas gained `nav.rs` and the pinned label ([M5](../roadmap.md), [navigation](navigation.md)).
 
 - 2026-12-08: A click on a node opens its overlay; while it is open the canvas takes no pan, zoom, drag or hover, and the overlay's transition sets the camera and draws frames itself (`set_modal`, `draw_now`) ([M4](../roadmap.md)).
 - 2026-12-08: A press on a node drags it after 4 px; the canvas keeps redrawing while the layout moves ([M3](../roadmap.md)).

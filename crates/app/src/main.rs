@@ -4,6 +4,7 @@ mod canvas;
 mod dive;
 mod load;
 mod markdown;
+mod nav;
 mod overlay;
 mod panel;
 mod persistence;
@@ -26,6 +27,7 @@ fn App() -> impl IntoView {
     let canvas_ref = NodeRef::<Canvas>::new();
     let error = RwSignal::new(None::<String>);
     let tip = RwSignal::new(None::<tooltip::Tip>);
+    let pinned_label = RwSignal::new(None::<tooltip::Tip>);
     let ticks = RwSignal::new(Vec::<ruler::Tick>::new());
     let saved = RwSignal::new(false);
     let download = RwSignal::new(None::<Result<persistence::Downloaded, String>>);
@@ -38,7 +40,7 @@ fn App() -> impl IntoView {
         wasm_bindgen_futures::spawn_local(async move {
             let result = match load::load_graph().await {
                 Ok(graph) => {
-                    let overlays = canvas::Overlays { overlay: canvas_overlay, tooltip: tip, ruler: ticks, saved, fps };
+                    let overlays = canvas::Overlays { overlay: canvas_overlay, tooltip: tip, pinned_label, ruler: ticks, saved, fps };
                     canvas::start(canvas, graph, overlays).await.map(|s| state.set_value(Some(s)))
                 }
                 Err(e) => Err(e),
@@ -68,6 +70,7 @@ fn App() -> impl IntoView {
         <persistence::UploadDialog result=download />
         <overlay::Overlay handle=overlay />
         <tooltip::Tooltip tip=tip />
+        <tooltip::PinnedLabel tip=pinned_label />
         {fps.map(|fps| view! { <output class="fps" aria-live="off">{move || fps.get()}</output> })}
         {move || error.get().map(|e| view! {
             <p class="canvas-error" role="alert">"The graph can't be shown: " {e}</p>

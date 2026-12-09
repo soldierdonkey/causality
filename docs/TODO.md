@@ -6,7 +6,6 @@ Progress = done steps / total steps in the todo file (rough).
 
 | Todo | Added | Progress | File |
 | --- | --- | --- | --- |
-| M5: arrow clicks, in-overlay navigation, fly-to | 2026-12-08 | 0/7 | [todo/navigation-m5-arrows-and-fly-to.md](todo/navigation-m5-arrows-and-fly-to.md) |
 | M6: sidebar, filters, routing; assignment published | 2026-12-08 | 0/10 | [todo/sidebar-m6-sidebar-filters-routing.md](todo/sidebar-m6-sidebar-filters-routing.md) |
 | M7: accessibility, motion, visual and performance polish | 2026-12-08 | 0/5 | [todo/general-m7-polish.md](todo/general-m7-polish.md) |
 | M8: author guide, template repo, prebuilt releases | 2026-12-08 | 0/5 | [todo/publishing-m8-author-template.md](todo/publishing-m8-author-template.md) |

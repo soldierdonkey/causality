@@ -6,9 +6,12 @@ Newest first. One line per change that a reader or author would notice, starting
 
 ### Features:
 
+- navigation: click an arrow on the map and the view flies to show both of its events; the arrow stays highlighted with its label shown until you click elsewhere. Click either event to open it.
+- navigation: with an event open, arrow buttons in the side margins (causes on the left, effects on the right) take you to the connected events, and so do the "Caused by" / "Led to" items and `[[wiki links]]` in the text. The text cross-fades while the view flies to the new event; you can walk the whole graph without closing the event. Closing zooms out from the last event you reached. Hover or focus a button for the full title and the arrow's label.
+- navigation: when `overview.md` names a `root`, the graph opens centered on it.
 - viewer: in a graph with dates, the time ruler stays along the top while an event is open, and its date marks rescale as the view dives in, so the jump reads as a jump through time. The panel starts below it.
 - viewer: click an event to read it. The view zooms into the event while a panel grows out of its box; Esc, ✕ or a click beside the panel zooms back out. The panel shows the title, date, category, text, images, sources, and the events that led to it and followed from it. With reduced motion set, it only fades in.
-- viewer: in an event's text, only `http`, `https` and `mailto` links work (they open in a new tab); other links and raw HTML show as plain text, and `[[wiki links]]` show their text or the event's title until navigation arrives.
+- viewer: in an event's text, only `http`, `https` and `mailto` links work (they open in a new tab); other links and raw HTML show as plain text, and `[[wiki links]]` show their text or the event's title (and open the event, see navigation).
 - layout: events that have no date, in a dated graph, start as close as possible to the middle of the events they are connected to.
 - layout: dragging an event across others now passes through them instead of shoving them in a chain, and events still never stay on top of each other.
 - persistence: **Download layout** gives authors a zip of their node files with the layout written into them (only the `position` lines differ), with steps for uploading it to GitHub.

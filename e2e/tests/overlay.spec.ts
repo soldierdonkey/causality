@@ -82,7 +82,7 @@ test('Markdown: web links open in a new tab, other links and raw HTML are plain 
   await expect(web).toHaveAttribute('rel', 'noopener');
   await expect(body.locator('a[href="mailto:test@example.org"]')).toHaveAttribute('target', '_blank');
   // The other two links, the raw <b>, and the wiki links are text.
-  await expect(body.locator('a')).toHaveCount(2);
+  await expect(body.locator('a:not(.wiki-link)')).toHaveCount(2);
   await expect(body.locator('b')).toHaveCount(0);
   await expect(body.locator('h3')).toHaveText('Markdown in the viewer');
   const text = await body.innerText();
@@ -98,8 +98,9 @@ test('Esc, ✕ and a click on the margin close it, back to the same view', async
   const closers: [string, () => Promise<void>][] = [
     ['Esc', () => page.keyboard.press('Escape')],
     ['the ✕', () => page.getByRole('button', { name: 'Close' }).click()],
-    ['the left margin', () => page.mouse.click(40, 400)],
-    ['the right margin', () => page.mouse.click(1240, 400)],
+    // Away from the arrow buttons, which sit at the middle of each margin.
+    ['the left margin', () => page.mouse.click(40, 120)],
+    ['the right margin', () => page.mouse.click(1240, 120)],
     ['above the panel', () => page.mouse.click(640, 12)],
     ['below the panel', () => page.mouse.click(640, 790)],
   ];

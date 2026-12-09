@@ -175,11 +175,30 @@ body {
   z-index: 10;
 }
 
+/* The label of the arrow the reader clicked on the canvas (src/tooltip.rs):
+   centered above the arrow's midpoint, which Rust keeps up to date. */
+.edge-label {
+  position: fixed;
+  max-width: 20rem;
+  padding: 0.25rem 0.6rem;
+  background: #fff;
+  color: #1f2328;
+  border: 1px solid rgba(51, 51, 64, 0.3);
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(31, 33, 38, 0.18);
+  font-size: 0.875rem;
+  line-height: 1.3;
+  transform: translate(-50%, calc(-100% - 6px));
+  pointer-events: none;
+  z-index: 10;
+}
+
 /* The node overlay (src/overlay.rs): a native modal <dialog> over the whole
    window. Rust drives the transition frame by frame, setting inline
    `transform`, `opacity`, `background-color` and `border-radius` on the
    panel while it runs, and removing them when it stops; this is the resting
-   state. Margins are plain background: no map nodes or arrows show there. */
+   state. Margins are plain background: no map nodes show there, only the
+   arrow buttons to the connected nodes. */
 :root {
   --paper: #fffdf9; /* matches PAPER in src/dive.rs */
   --overlay-side: 96px;
@@ -403,4 +422,120 @@ body {
   margin-left: 0.5rem;
   color: #4a4e57;
   font-size: 0.9rem;
+}
+
+/* The arrow buttons in the side margins: causes on the left, effects on the
+   right. Each column is vertically centered and scrolls when it is taller
+   than the panel. The wrapper lets clicks through to the margin, which
+   closes the overlay; only the columns take them. */
+.overlay-arrows {
+  position: fixed;
+  inset: calc(var(--overlay-top) + var(--overlay-vertical)) 0 var(--overlay-vertical);
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+.overlay-arrow-column {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  width: var(--overlay-side);
+  max-height: 100%;
+  padding: 0.25rem 0.5rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  pointer-events: auto;
+}
+
+.overlay-arrow-column[data-side="effects"] {
+  margin-left: auto;
+}
+
+.overlay-arrow {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.35rem 0.25rem;
+  background: transparent;
+  color: #4a4e57;
+  border: 1px solid rgba(51, 51, 64, 0.2);
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.overlay-arrow:hover,
+.overlay-arrow:focus-visible {
+  background: #eeebe3;
+  color: #1f2328;
+}
+
+.overlay-arrow:focus-visible {
+  outline: 2px solid #2e86c1;
+  outline-offset: 1px;
+}
+
+.overlay-arrow-glyph {
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.overlay-arrow-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 0.72rem;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* Outside the scrolling column, so the column doesn't clip it. */
+.overlay-arrow-tip {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  width: max-content; /* not squeezed by the room between its left edge and the window's */
+  max-width: 18rem;
+  padding: 0.3rem 0.55rem;
+  background: rgba(31, 33, 38, 0.92);
+  color: #fff;
+  border-radius: 4px;
+  font-size: 0.875rem;
+  line-height: 1.3;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.overlay-arrow-tip[data-side="right"] {
+  transform: translate(-100%, -50%);
+}
+
+.overlay-arrow-tip span {
+  color: #d5d8de;
+}
+
+/* Footer items and wiki links look like links. */
+.overlay-connection-link,
+.overlay-body a.wiki-link,
+.overlay-sources a.wiki-link {
+  color: #1a5e9a;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.overlay-connection-link {
+  padding: 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: left;
 }

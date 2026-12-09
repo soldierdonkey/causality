@@ -37,6 +37,8 @@ pub struct Connections {
 /// The node at the other end of an edge, and the edge's label.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Connection {
+    /// Its index in `Graph::nodes`, for navigating to it.
+    pub node: usize,
     pub title: String,
     pub label: Option<String>,
 }
@@ -69,9 +71,10 @@ pub fn build(graph: &Graph, index: usize) -> Panel {
 fn connections<'a>(graph: &Graph, ends: impl Iterator<Item = (&'a String, &'a Option<String>)>) -> Vec<Connection> {
     let mut items: Vec<(Option<f64>, Connection)> = ends
         .filter_map(|(id, label)| {
-            let other = graph.node(id)?;
+            let node = graph.nodes.iter().position(|n| &n.id == id)?;
+            let other = &graph.nodes[node];
             let when = other.date.as_ref().map(|d| d.midpoint());
-            Some((when, Connection { title: other.title.clone(), label: label.clone() }))
+            Some((when, Connection { node, title: other.title.clone(), label: label.clone() }))
         })
         .collect();
     items.sort_by(|(a, x), (b, y)| match (a, b) {
@@ -116,7 +119,11 @@ mod tests {
         assert_eq!(p.date.as_deref(), Some("28 Jun 1919"));
         assert_eq!(p.category.as_deref(), Some("political"));
         assert!(!p.minor && !p.short);
-        assert_eq!(p.body_html, "<p>See B and that.</p>\n");
+        assert_eq!(
+            p.body_html,
+            "<p>See <a class=\"wiki-link\" href=\"#\" data-node=\"b\">B</a> and \
+             <a class=\"wiki-link\" href=\"#\" data-node=\"b\">that</a>.</p>\n"
+        );
         assert_eq!(p.sources[0], "<a href=\"https://example.org\" target=\"_blank\" rel=\"noopener\">S</a>");
         assert_eq!(p.sources[1], "Plain");
     }
@@ -137,6 +144,9 @@ mod tests {
         let titles: Vec<&str> = p.led_to.items.iter().map(|c| c.title.as_str()).collect();
         assert_eq!(titles, ["C", "B", "Z", "Undated 0", "Undated 1"]);
         assert_eq!(p.led_to.items[2].label.as_deref(), Some("Late"));
+        // Each item says which node it is, for the arrow buttons and links.
+        assert_eq!(p.led_to.items[2].node, index(&g, "z"));
+        assert_eq!(p.led_to.items[0].node, index(&g, "c"));
         assert_eq!(p.led_to.heading, "Led to →");
         assert!(p.caused_by.items.is_empty());
     }

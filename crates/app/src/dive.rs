@@ -80,6 +80,13 @@ pub fn dive_camera(current: Camera, node_center: [f32; 2]) -> Camera {
     Camera { center: node_center, scale: current.scale.max(DIVE_SCALE).min(SCALE_MAX) }
 }
 
+/// The opacity of the panel's content `t` (0 to 1) of the way through a hop
+/// to another node: it fades out to nothing at 0.5, where the content is
+/// swapped, and back in.
+pub fn hop_opacity(t: f32) -> f32 {
+    (1.0 - 2.0 * t.clamp(0.0, 1.0)).abs()
+}
+
 /// The state at progress `p`.
 pub fn pose(d: &Dive, p: f32) -> Pose {
     let p = p.clamp(0.0, 1.0);
@@ -274,6 +281,19 @@ mod tests {
             assert_eq!(pose.panel_opacity, p);
             assert_eq!(pose.backdrop_opacity, p);
         }
+    }
+
+    #[test]
+    fn a_hop_fades_the_content_out_and_in() {
+        assert_eq!(hop_opacity(0.0), 1.0);
+        assert_eq!(hop_opacity(0.5), 0.0);
+        assert_eq!(hop_opacity(1.0), 1.0);
+        assert!((hop_opacity(0.25) - 0.5).abs() < 1e-6 && (hop_opacity(0.75) - 0.5).abs() < 1e-6);
+        // Retargeting in the second half, as `overlay.rs` does (t becomes 1 - t), keeps the opacity.
+        for t in [0.55, 0.7, 0.95] {
+            assert!((hop_opacity(1.0 - t) - hop_opacity(t)).abs() < 1e-6);
+        }
+        assert_eq!((hop_opacity(-1.0), hop_opacity(2.0)), (1.0, 1.0));
     }
 
     #[test]

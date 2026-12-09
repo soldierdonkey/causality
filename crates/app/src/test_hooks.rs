@@ -19,7 +19,9 @@ use crate::canvas::{CanvasState, Shared};
 ///   (`x` and `y` are null if the edge isn't drawn);
 /// - `camera()`: `{ x, y, scale }`;
 /// - `hovered()`: `{ node }` or `{ edge }` (indices), or null;
-/// - `asleep()`: whether the layout simulation is asleep.
+/// - `asleep()`: whether the layout simulation is asleep;
+/// - `flying()`: whether the camera is flying to a new view;
+/// - `pinned()`: `{ source, target }` (node ids) of the arrow a click pinned, or null.
 pub fn install(state: &Shared) {
     let hooks = js_sys::Object::new();
     let add = |name: &str, f: fn(&CanvasState) -> Value| {
@@ -42,6 +44,11 @@ pub fn install(state: &Shared) {
         None => Value::Null,
     });
     add("asleep", |s| json!(s.layout.is_asleep()));
+    add("flying", |s| json!(s.is_flying()));
+    add("pinned", |s| match s.pinned_edge() {
+        Some(e) => json!({ "source": s.graph.nodes[e.source].id, "target": s.graph.nodes[e.target].id }),
+        None => Value::Null,
+    });
     if let Some(window) = web_sys::window() {
         let _ = js_sys::Reflect::set(&window, &"__cgTest".into(), &hooks);
     }

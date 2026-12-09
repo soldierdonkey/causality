@@ -11,3 +11,6 @@ leads_to:
 
 A long range: the whisker shows. `overlapping-range` sits on the same
 row, so the two whiskers overlap.
+
+Wiki links carry the reader on to other parts of the graph: [[cycle-a]] and
+[[mutual-a]].

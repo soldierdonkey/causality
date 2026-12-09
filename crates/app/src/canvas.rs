@@ -8,12 +8,13 @@ use std::rc::Rc;
 
 use cg_content_model::Graph;
 use cg_layout::LayoutState;
-use cg_renderer::{Camera, Hit, NodeKind, Picker, Rect, Renderer, Scene};
+use cg_renderer::{Camera, Flight, Hit, NodeKind, Picker, Rect, Renderer, Scene};
 use leptos::prelude::{RwSignal, Set, WithUntracked};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::closure::Closure;
 use web_sys::{HtmlCanvasElement, PointerEvent, WheelEvent};
 
+use crate::nav;
 use crate::overlay;
 use crate::persistence;
 use crate::ruler::{self, Tick};
@@ -28,12 +29,15 @@ const FIT_PADDING_PX: f32 = 48.0;
 /// The first view never starts more zoomed out than this, so titles stay
 /// readable; a larger graph opens on its root (or its middle) instead.
 const INITIAL_SCALE_MIN: f32 = 0.5;
+/// With a root, the first view is centered on it at the scale that would fit
+/// the whole graph, but no closer than this.
+const INITIAL_SCALE_MAX: f32 = 1.0;
 /// Wheel zoom speed: the scale changes by `exp(-deltaY × this)`.
 const WHEEL_ZOOM: f32 = 0.0015;
 /// Pinch zoom speed (trackpads send pinches as wheel events with `ctrlKey`).
 const PINCH_ZOOM: f32 = 0.01;
-/// A press on a node becomes a drag once the pointer moves this far, in CSS
-/// pixels. Less is a click.
+/// A press on a node or an arrow becomes a drag once the pointer moves this
+/// far, in CSS pixels. Less is a click.
 const DRAG_THRESHOLD_PX: f32 = 4.0;
 /// The time simulated by the first frame after the layout wakes, in seconds.
 const FIRST_STEP_S: f32 = 1.0 / 60.0;
@@ -46,6 +50,36 @@ struct Press {
     /// Where it went down, in CSS pixels.
     start: [f32; 2],
     dragging: bool,
+}
+
+/// A pointer panning the view. A press on an arrow that never moves is a
+/// click on it.
+#[derive(Clone, Copy)]
+struct Pan {
+    pointer: i32,
+    /// Where the pointer was at the last move, and where it went down.
+    last: [f32; 2],
+    start: [f32; 2],
+    /// The edge (arrow) the press began on, if any.
+    edge: Option<usize>,
+    /// The pointer went further than `DRAG_THRESHOLD_PX`: not a click.
+    moved: bool,
+}
+
+/// A camera flight in progress ([`fly_to`]).
+struct Fly {
+    flight: Flight,
+    /// The timestamp of the first frame, once there is one.
+    started: Option<f64>,
+    /// In ms.
+    duration: f64,
+}
+
+/// What a press that ended without dragging was a click on.
+enum Click {
+    Node(usize),
+    Edge(usize),
+    Empty,
 }
 
 pub(crate) type Shared = Rc<RefCell<CanvasState>>;
@@ -71,9 +105,16 @@ pub(crate) struct CanvasState {
     /// zoom, drag or hover.
     modal: bool,
     /// Opens a node's overlay on a click.
-    overlay: overlay::Handle,
+    pub(crate) overlay: overlay::Handle,
     tooltip: RwSignal<Option<Tip>>,
     ruler: RwSignal<Vec<Tick>>,
+    /// The pinned edge's label, at the edge's midpoint on screen.
+    pinned_label: RwSignal<Option<Tip>>,
+    /// The arrow that stays highlighted after a click on it (an index into
+    /// `scene.edges`), until something else is clicked.
+    pinned: Option<usize>,
+    /// The camera is flying to a new view.
+    fly: Option<Fly>,
     /// Whether this graph has a saved layout.
     saved: RwSignal<bool>,
     /// Bumped on every hover change, so a pending tooltip timer can tell it is stale.
@@ -81,8 +122,8 @@ pub(crate) struct CanvasState {
     /// Where the camera may go: the graph, so it never scrolls away.
     bounds: Rect,
     pub(crate) camera: Camera,
-    /// The pointer that is panning, and its last position in CSS pixels.
-    pan: Option<(i32, [f32; 2])>,
+    /// The pointer that is panning.
+    pan: Option<Pan>,
     /// A frame is already scheduled with `requestAnimationFrame`.
     frame_pending: bool,
     /// Frame timing for the `?debug` readout.
@@ -180,17 +221,52 @@ impl CanvasState {
         }
     }
 
+    /// Moves the camera along the flight, for the frame at `timestamp`.
+    fn step_fly(&mut self, timestamp: f64) {
+        let Some(fly) = &mut self.fly else { return };
+        let started = *fly.started.get_or_insert(timestamp);
+        let t = ((timestamp - started) / fly.duration) as f32;
+        self.camera = fly.flight.at(t);
+        if t >= 1.0 {
+            self.fly = None;
+        }
+    }
+
+    /// Whether the camera is flying to a new view.
+    #[cfg(feature = "test-hooks")]
+    pub(crate) fn is_flying(&self) -> bool {
+        self.fly.is_some()
+    }
+
+    /// The arrow a click pinned, if any.
+    #[cfg(feature = "test-hooks")]
+    pub(crate) fn pinned_edge(&self) -> Option<&cg_renderer::SceneEdge> {
+        self.scene.edges.get(self.pinned?)
+    }
+
+    /// The pinned arrow's label, at the middle of the arrow on screen.
+    fn pinned_tip(&mut self) -> Option<Tip> {
+        let edge = self.pinned?;
+        self.refresh_picker();
+        let mid = self.picker.paths().get(edge)?.as_ref()?.midpoint();
+        Some(Tip {
+            text: scene::edge_tooltip(&self.graph, &self.scene.edges[edge]),
+            at: self.camera.world_to_screen(mid, self.viewport()),
+        })
+    }
+
     fn set_cursor(&self, cursor: &str) {
         let _ = self.canvas.style().set_property("cursor", cursor);
     }
 }
 
-/// The DOM layers the canvas drives: tooltips, the time ruler, whether the
-/// layout buttons show, the node overlay, and the `?debug` frame readout
+/// The DOM layers the canvas drives: tooltips, the pinned arrow's label, the
+/// time ruler, whether the layout buttons show, the node overlay, and the `?debug` frame readout
 /// (`None` without `?debug`).
 pub struct Overlays {
     pub overlay: overlay::Handle,
     pub tooltip: RwSignal<Option<Tip>>,
+    pub pinned_label: RwSignal<Option<Tip>>,
     pub ruler: RwSignal<Vec<Tick>>,
     pub saved: RwSignal<bool>,
     pub fps: Option<RwSignal<String>>,
@@ -228,6 +304,9 @@ pub(crate) async fn start(canvas: HtmlCanvasElement, graph: Graph, overlays: Ove
         modal: false,
         overlay: overlays.overlay.clone(),
         tooltip: overlays.tooltip,
+        pinned_label: overlays.pinned_label,
+        pinned: None,
+        fly: None,
         ruler: overlays.ruler,
         saved: overlays.saved,
         hover_generation: 0,
@@ -345,14 +424,17 @@ async fn load_fonts() {
     }
 }
 
-/// The whole graph if it fits at a readable scale; otherwise a readable
-/// scale centered on `root` (or on the graph's middle).
+/// The first view. With a root: centered on it, at the scale that would fit
+/// the whole graph, within `INITIAL_SCALE_MIN`–`INITIAL_SCALE_MAX`. Without
+/// one: the whole graph, or, if that is too small to read, a readable scale
+/// centered on the graph's middle.
 fn initial_camera(bounds: Rect, viewport: [f32; 2], root: Option<[f32; 2]>) -> Camera {
     let fit = Camera::fit(bounds, viewport, FIT_PADDING_PX);
-    if fit.scale >= INITIAL_SCALE_MIN {
-        return fit;
+    match root {
+        Some(center) => Camera { center, scale: fit.scale.clamp(INITIAL_SCALE_MIN, INITIAL_SCALE_MAX) },
+        None if fit.scale >= INITIAL_SCALE_MIN => fit,
+        None => Camera { center: fit.center, scale: INITIAL_SCALE_MIN },
     }
-    Camera { center: root.unwrap_or(fit.center), scale: INITIAL_SCALE_MIN }
 }
 
 /// A drag on a node moves it; a drag elsewhere pans; the wheel and trackpad
@@ -365,12 +447,18 @@ fn listen_pointer(canvas: &HtmlCanvasElement, state: &Shared) -> Result<(), Stri
         }
         let _ = s.canvas.set_pointer_capture(e.pointer_id());
         let p = [e.offset_x() as f32, e.offset_y() as f32];
-        match s.pick(p) {
+        let hit = s.pick(p);
+        match hit {
             Some(Hit::Node(node)) => {
                 s.press = Some(Press { pointer: e.pointer_id(), node, start: p, dragging: false });
             }
-            _ => s.pan = Some((e.pointer_id(), p)),
+            _ => {
+                let edge = if let Some(Hit::Edge(i)) = hit { Some(i) } else { None };
+                s.pan = Some(Pan { pointer: e.pointer_id(), last: p, start: p, edge, moved: false });
+            }
         }
+        // The reader takes over from any flight.
+        s.fly = None;
         s.tooltip.set(None);
         false
     })?;
@@ -389,11 +477,12 @@ fn listen_pointer(canvas: &HtmlCanvasElement, state: &Shared) -> Result<(), Stri
             return move_press(state, press, p);
         }
         match s.pan {
-            Some((id, last)) if id == e.pointer_id() => {
+            Some(pan) if pan.pointer == e.pointer_id() => {
                 let bounds = s.bounds;
-                s.camera.pan_by([p[0] - last[0], p[1] - last[1]]);
+                s.camera.pan_by([p[0] - pan.last[0], p[1] - pan.last[1]]);
                 s.camera.clamp_to(bounds);
-                s.pan = Some((id, p));
+                let moved = pan.moved || (p[0] - pan.start[0]).hypot(p[1] - pan.start[1]) >= DRAG_THRESHOLD_PX;
+                s.pan = Some(Pan { last: p, moved, ..pan });
                 true
             }
             _ => {
@@ -416,25 +505,36 @@ fn listen_pointer(canvas: &HtmlCanvasElement, state: &Shared) -> Result<(), Stri
     // `lostpointercapture` covers a release that never arrives as `pointerup`.
     for end in ["pointerup", "pointercancel", "lostpointercapture"] {
         on_shared(canvas, end, state, |state, e: PointerEvent| {
-            let clicked = {
+            let click = {
                 let mut s = state.borrow_mut();
-                if s.pan.is_some_and(|(id, _)| id == e.pointer_id()) {
+                if let Some(pan) = s.pan.filter(|pan| pan.pointer == e.pointer_id()) {
                     s.pan = None;
+                    // A press that never moved is a click: on an arrow it
+                    // frames the arrow, on empty canvas it clears the pin.
+                    if e.type_() != "pointerup" || pan.moved {
+                        return false;
+                    }
+                    Some(pan.edge.map_or(Click::Empty, Click::Edge))
+                } else {
+                    let Some(press) = s.press.filter(|press| press.pointer == e.pointer_id()) else { return false };
+                    s.press = None;
+                    if press.dragging {
+                        s.layout.drag_end();
+                        persistence::save(&s.graph, &s.layout.changed_anchors());
+                        s.saved.set(true);
+                        s.set_cursor("pointer");
+                        return true;
+                    }
+                    // A click on a node opens it; a cancelled press does nothing.
+                    (e.type_() == "pointerup").then_some(Click::Node(press.node))
                 }
-                let Some(press) = s.press.filter(|press| press.pointer == e.pointer_id()) else { return false };
-                s.press = None;
-                if press.dragging {
-                    s.layout.drag_end();
-                    persistence::save(&s.graph, &s.layout.changed_anchors());
-                    s.saved.set(true);
-                    s.set_cursor("pointer");
-                    return true;
-                }
-                // A click on a node opens it; a cancelled press does nothing.
-                (e.type_() == "pointerup").then(|| (press.node, s.overlay.clone()))
             };
-            if let Some((node, overlay)) = clicked {
-                overlay.open(node); // after the borrow: it takes the state itself
+            // After the borrow: these take the state themselves.
+            match click {
+                Some(Click::Node(node)) => nav::open_node(state, node),
+                Some(Click::Edge(edge)) => nav::frame_edge(state, edge),
+                Some(Click::Empty) => pin_edge(state, None),
+                None => {}
             }
             false
         })?;
@@ -450,6 +550,7 @@ fn listen_pointer(canvas: &HtmlCanvasElement, state: &Shared) -> Result<(), Stri
             _ => 1.0,
         };
         s.tooltip.set(None);
+        s.fly = None;
         let speed = if e.ctrl_key() { PINCH_ZOOM } else { WHEEL_ZOOM };
         let factor = (-(e.delta_y() as f32) * line * speed).exp();
         let viewport = s.viewport();
@@ -498,11 +599,7 @@ fn set_hover(state: &Shared, hit: Option<Hit>) -> bool {
     s.hovered = hit;
     s.hover_generation = s.hover_generation.wrapping_add(1);
     s.tooltip.set(None);
-    let CanvasState { scene, renderer, .. } = &mut *s;
-    scene::apply_hover(scene, hit);
-    if let Some(renderer) = renderer {
-        renderer.set_scene(scene);
-    }
+    refocus(&mut s);
     s.set_cursor(if hit.is_some() { "pointer" } else { "" });
 
     if hit.is_some() {
@@ -522,6 +619,31 @@ fn set_hover(state: &Shared, hit: Option<Hit>) -> bool {
     true
 }
 
+/// Restyles the scene for what is lit: what the pointer is over, else the
+/// pinned arrow.
+fn refocus(s: &mut CanvasState) {
+    let focus = s.hovered.or(s.pinned.map(Hit::Edge));
+    let CanvasState { scene, renderer, .. } = s;
+    scene::apply_hover(scene, focus);
+    if let Some(renderer) = renderer {
+        renderer.set_scene(scene);
+    }
+}
+
+/// Pins an arrow (`Some`): it stays highlighted, with its label shown, until
+/// something else is clicked. `None` unpins.
+pub(crate) fn pin_edge(state: &Shared, edge: Option<usize>) {
+    {
+        let mut s = state.borrow_mut();
+        if s.pinned == edge {
+            return;
+        }
+        s.pinned = edge;
+        refocus(&mut s);
+    }
+    request_redraw(state);
+}
+
 /// What the hovered item's tooltip says, if it has one: a node's title only
 /// when it was cut short or the node is drawn as a pill; an edge's label.
 fn tooltip_text(s: &CanvasState) -> Option<String> {
@@ -532,6 +654,8 @@ fn tooltip_text(s: &CanvasState) -> Option<String> {
             let truncated = s.renderer.as_ref().is_some_and(|r| r.title_truncated(i));
             (truncated || pill).then(|| node.title.clone())
         }
+        // The pinned arrow already shows its label.
+        Hit::Edge(i) if s.pinned == Some(i) => None,
         Hit::Edge(i) => Some(scene::edge_tooltip(&s.graph, &s.scene.edges[i])),
     }
 }
@@ -583,10 +707,45 @@ pub(crate) fn set_modal(state: &Shared, modal: bool) {
         if modal {
             s.press = None;
             s.pan = None;
+            s.fly = None;
+            s.pinned = None;
+            s.pinned_label.set(None);
             s.tooltip.set(None);
+            refocus(&mut s);
         }
     }
     request_redraw(state);
+}
+
+/// Flies the camera to `to` ([`Flight`]), taking at most `cap_ms` if given.
+/// With reduced motion it jumps instead.
+pub(crate) fn fly_to(state: &Shared, to: Camera, cap_ms: Option<f64>) {
+    {
+        let mut s = state.borrow_mut();
+        if prefers_reduced_motion() {
+            s.camera = to;
+            s.fly = None;
+        } else {
+            let flight = Flight::new(s.camera, to, s.viewport()[0]);
+            let duration = cap_ms.map_or(flight.duration_ms(), |cap| flight.duration_ms().min(cap));
+            s.fly = Some(Fly { flight, started: None, duration });
+        }
+    }
+    request_redraw(state);
+}
+
+/// Stops any flight where it is: whoever sets the camera next owns it.
+pub(crate) fn cancel_fly(state: &Shared) {
+    state.borrow_mut().fly = None;
+}
+
+/// Whether the reader asked the system for less motion.
+pub(crate) fn prefers_reduced_motion() -> bool {
+    window()
+        .match_media("(prefers-reduced-motion: reduce)")
+        .ok()
+        .flatten()
+        .is_some_and(|query| query.matches())
 }
 
 /// Draws a frame now, for the overlay's transition, which sets the camera and
@@ -596,8 +755,8 @@ pub(crate) fn draw_now(state: &Shared, timestamp: f64) {
 }
 
 /// Schedules one frame, unless one is already pending. Nothing is drawn
-/// while nothing changes; while the layout is awake, each frame schedules the
-/// next.
+/// while nothing changes; while the layout is awake or the camera is flying,
+/// each frame schedules the next.
 fn request_redraw(state: &Shared) {
     if std::mem::replace(&mut state.borrow_mut().frame_pending, true) {
         return;
@@ -608,7 +767,7 @@ fn request_redraw(state: &Shared) {
             let mut s = state.borrow_mut();
             s.frame_pending = false;
             draw(&mut s, timestamp);
-            !s.layout.is_asleep()
+            !s.layout.is_asleep() || s.fly.is_some()
         };
         if awake {
             request_redraw(&state);
@@ -623,6 +782,7 @@ fn request_redraw(state: &Shared) {
 fn draw(s: &mut CanvasState, timestamp: f64) {
     let started = now();
     s.advance(timestamp);
+    s.step_fly(timestamp);
     let ticks = match s.layout.timeline() {
         Some(t) => ruler::ticks(&t, &s.camera, s.viewport()),
         None => Vec::new(),
@@ -630,6 +790,10 @@ fn draw(s: &mut CanvasState, timestamp: f64) {
     let gridlines = ruler::gridlines(&ticks);
     if s.ruler.with_untracked(|old| *old != ticks) {
         s.ruler.set(ticks);
+    }
+    let label = s.pinned_tip();
+    if s.pinned_label.with_untracked(|old| *old != label) {
+        s.pinned_label.set(label);
     }
     let CanvasState { renderer, camera, .. } = s;
     let Some(renderer) = renderer else { return };
@@ -670,4 +834,36 @@ fn surface_target(canvas: &HtmlCanvasElement) -> Result<wgpu::SurfaceTarget<'sta
 #[cfg(not(target_arch = "wasm32"))]
 fn surface_target(_: &HtmlCanvasElement) -> Result<wgpu::SurfaceTarget<'static>, String> {
     Err("not running in a browser".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const VP: [f32; 2] = [1280.0, 800.0];
+
+    fn bounds(w: f32, h: f32) -> Rect {
+        Rect { min: [0.0, 0.0], max: [w, h] }
+    }
+
+    #[test]
+    fn a_root_is_centered_at_the_scale_that_fits_the_graph() {
+        let root = [150.0, 40.0];
+        // A graph that fits at 0.59: the view is centered on the root, not the graph.
+        let cam = initial_camera(bounds(2000.0, 400.0), VP, Some(root));
+        assert_eq!(cam.center, root);
+        assert!((cam.scale - (1280.0 - 2.0 * FIT_PADDING_PX) / 2000.0).abs() < 1e-5, "{}", cam.scale);
+        // A tiny graph isn't zoomed in past INITIAL_SCALE_MAX; a huge one not out past INITIAL_SCALE_MIN.
+        assert_eq!(initial_camera(bounds(100.0, 50.0), VP, Some(root)).scale, INITIAL_SCALE_MAX);
+        assert_eq!(initial_camera(bounds(20_000.0, 800.0), VP, Some(root)), Camera { center: root, scale: INITIAL_SCALE_MIN });
+    }
+
+    #[test]
+    fn without_a_root_the_whole_graph_is_shown_if_it_is_readable() {
+        let cam = initial_camera(bounds(1000.0, 400.0), VP, None);
+        assert_eq!(cam, Camera::fit(bounds(1000.0, 400.0), VP, FIT_PADDING_PX));
+        // Too large to read: a readable scale on the middle.
+        let big = initial_camera(bounds(20_000.0, 800.0), VP, None);
+        assert_eq!(big, Camera { center: [10_000.0, 400.0], scale: INITIAL_SCALE_MIN });
+    }
 }

@@ -34,3 +34,23 @@ pub fn Tooltip(tip: RwSignal<Option<Tip>>) -> impl IntoView {
         })
     }
 }
+
+/// The label of the pinned arrow (`canvas::pin_edge`): centered above the
+/// arrow's midpoint, until something else is clicked.
+#[component]
+pub fn PinnedLabel(tip: RwSignal<Option<Tip>>) -> impl IntoView {
+    move || {
+        tip.get().map(|t| {
+            view! {
+                <div
+                    class="edge-label"
+                    role="status"
+                    style:left=format!("{}px", t.at[0])
+                    style:top=format!("{}px", t.at[1])
+                >
+                    {t.text}
+                </div>
+            }
+        })
+    }
+}

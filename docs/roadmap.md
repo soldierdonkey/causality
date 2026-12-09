@@ -11,7 +11,7 @@ Milestones in order. Each one is a todo, with its steps and "done when" criteria
 | **M2** | renderer-m2-draw-graph (done 2026-12-08) | The graph drawn with WebGL: nodes, whiskers, arrows, camera, picking, time ruler; e2e harness ✅ |
 | **M3** | layout-m3-timeline-and-drag (done 2026-12-08) | Timeline, grid, physics, dragging; localStorage and layout write-back ✅ |
 | **M4** | viewer-m4-overlay (done 2026-12-08) | Markdown overlay with the zoom-in transition ✅ |
-| **M5** | [navigation-m5-arrows-and-fly-to](todo/navigation-m5-arrows-and-fly-to.md) | Clickable arrows, in-overlay navigation, fly-to |
+| **M5** | navigation-m5-arrows-and-fly-to (done 2026-12-08) | Clickable arrows, in-overlay navigation, fly-to ✅ |
 | **M6** | [sidebar-m6-sidebar-filters-routing](todo/sidebar-m6-sidebar-filters-routing.md) | Sidebar, filters, index, deep links; **assignment graph published** ✅ |
 | M7 | [general-m7-polish](todo/general-m7-polish.md) | Accessibility, reduced motion, visual and performance polish |
 | M8 | [publishing-m8-author-template](todo/publishing-m8-author-template.md) | Author guide, template repo, prebuilt releases |
