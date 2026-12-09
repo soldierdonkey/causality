@@ -7,12 +7,24 @@ use std::rc::Rc;
 
 use cg_content_model::Graph;
 use cg_layout::LayoutState;
-use cg_renderer::{Camera, Renderer, Scene};
+use cg_renderer::{Camera, Rect, Renderer, Scene};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::closure::Closure;
-use web_sys::HtmlCanvasElement;
+use web_sys::{HtmlCanvasElement, PointerEvent, WheelEvent};
 
 use crate::scene;
+
+/// Space kept around the graph by the first `fit`, in CSS pixels.
+const FIT_PADDING_PX: f32 = 48.0;
+/// The first view never starts more zoomed out than this, so titles stay
+/// readable; a larger graph opens on its root (or its middle) instead.
+const INITIAL_SCALE_MIN: f32 = 0.5;
+/// Wheel zoom speed: the scale changes by `exp(-deltaY × this)`.
+const WHEEL_ZOOM: f32 = 0.0015;
+/// Pinch zoom speed (trackpads send pinches as wheel events with `ctrlKey`).
+const PINCH_ZOOM: f32 = 0.01;
+
+type Shared = Rc<RefCell<CanvasState>>;
 
 struct CanvasState {
     canvas: HtmlCanvasElement,
@@ -23,9 +35,20 @@ struct CanvasState {
     layout: LayoutState,
     #[allow(dead_code)] // read by picking
     scene: Scene,
+    /// Where the camera may go: the graph, so it never scrolls away.
+    bounds: Rect,
     camera: Camera,
+    /// The pointer that is panning, and its last position in CSS pixels.
+    pan: Option<(i32, [f32; 2])>,
     /// A frame is already scheduled with `requestAnimationFrame`.
     frame_pending: bool,
+}
+
+impl CanvasState {
+    /// The canvas size in CSS pixels.
+    fn viewport(&self) -> [f32; 2] {
+        [self.canvas.client_width() as f32, self.canvas.client_height() as f32]
+    }
 }
 
 /// Sets up the renderer on `canvas`, places `graph`, and draws the first frame.
@@ -37,19 +60,22 @@ pub async fn start(canvas: HtmlCanvasElement, graph: Graph) -> Result<(), String
     let layout = LayoutState::new(&graph);
     let scene = scene::build(&graph, &layout);
     renderer.set_scene(&scene);
-    let camera = Camera {
-        center: scene.bounds().map_or([0.0, 0.0], |b| b.center()),
-        scale: 1.0,
-    };
+    let bounds = scene.bounds().unwrap_or(Rect { min: [0.0, 0.0], max: [0.0, 0.0] });
+    let viewport = [canvas.client_width() as f32, canvas.client_height() as f32];
+    let root = graph.overview.root.as_deref().and_then(|r| graph.nodes.iter().position(|n| n.id == r));
+    let camera = initial_camera(bounds, viewport, root.map(|i| scene.nodes[i].center));
     let state = Rc::new(RefCell::new(CanvasState {
-        canvas,
+        canvas: canvas.clone(),
         renderer,
         graph,
         layout,
         scene,
+        bounds,
         camera,
+        pan: None,
         frame_pending: false,
     }));
+    listen_pointer(&canvas, &state)?;
 
     let on_resize = {
         let state = state.clone();
@@ -71,9 +97,90 @@ pub async fn start(canvas: HtmlCanvasElement, graph: Graph) -> Result<(), String
     Ok(())
 }
 
+/// The whole graph if it fits at a readable scale; otherwise a readable
+/// scale centered on `root` (or on the graph's middle).
+fn initial_camera(bounds: Rect, viewport: [f32; 2], root: Option<[f32; 2]>) -> Camera {
+    let fit = Camera::fit(bounds, viewport, FIT_PADDING_PX);
+    if fit.scale >= INITIAL_SCALE_MIN {
+        return fit;
+    }
+    Camera { center: root.unwrap_or(fit.center), scale: INITIAL_SCALE_MIN }
+}
+
+/// Drag on the canvas pans; the wheel and trackpad pinch zoom at the cursor.
+fn listen_pointer(canvas: &HtmlCanvasElement, state: &Shared) -> Result<(), String> {
+    on(canvas, "pointerdown", state, |s, e: PointerEvent| {
+        if e.button() != 0 {
+            return false;
+        }
+        let _ = s.canvas.set_pointer_capture(e.pointer_id());
+        s.pan = Some((e.pointer_id(), [e.offset_x() as f32, e.offset_y() as f32]));
+        false
+    })?;
+    on(canvas, "pointermove", state, |s, e: PointerEvent| {
+        let p = [e.offset_x() as f32, e.offset_y() as f32];
+        match s.pan {
+            Some((id, last)) if id == e.pointer_id() => {
+                s.camera.pan_by([p[0] - last[0], p[1] - last[1]]);
+                s.camera.clamp_to(s.bounds);
+                s.pan = Some((id, p));
+                true
+            }
+            _ => false,
+        }
+    })?;
+    for end in ["pointerup", "pointercancel"] {
+        on(canvas, end, state, |s, e: PointerEvent| {
+            if s.pan.is_some_and(|(id, _)| id == e.pointer_id()) {
+                s.pan = None;
+            }
+            false
+        })?;
+    }
+    on(canvas, "wheel", state, |s, e: WheelEvent| {
+        e.prevent_default(); // no page zoom or scroll
+        let line = match e.delta_mode() {
+            WheelEvent::DOM_DELTA_LINE => 16.0,
+            WheelEvent::DOM_DELTA_PAGE => s.viewport()[1],
+            _ => 1.0,
+        };
+        let speed = if e.ctrl_key() { PINCH_ZOOM } else { WHEEL_ZOOM };
+        let factor = (-(e.delta_y() as f32) * line * speed).exp();
+        let viewport = s.viewport();
+        s.camera.zoom_at([e.offset_x() as f32, e.offset_y() as f32], factor, viewport);
+        s.camera.clamp_to(s.bounds);
+        true
+    })?;
+    Ok(())
+}
+
+/// Adds a listener for the life of the page. `handler` returns whether the
+/// frame needs redrawing.
+fn on<E: JsCast + 'static>(
+    target: &web_sys::EventTarget,
+    event: &str,
+    state: &Shared,
+    handler: impl Fn(&mut CanvasState, E) -> bool + 'static,
+) -> Result<(), String> {
+    let state = state.clone();
+    let closure = Closure::<dyn FnMut(web_sys::Event)>::new(move |e: web_sys::Event| {
+        let redraw = handler(&mut state.borrow_mut(), e.unchecked_into());
+        if redraw {
+            request_redraw(&state);
+        }
+    });
+    let options = web_sys::AddEventListenerOptions::new();
+    options.set_passive(false); // the wheel handler calls preventDefault
+    target
+        .add_event_listener_with_callback_and_add_event_listener_options(event, closure.as_ref().unchecked_ref(), &options)
+        .map_err(|e| format!("{e:?}"))?;
+    closure.forget(); // lives as long as the page
+    Ok(())
+}
+
 /// Schedules one frame, unless one is already pending. Nothing is drawn
 /// while nothing changes.
-fn request_redraw(state: &Rc<RefCell<CanvasState>>) {
+fn request_redraw(state: &Shared) {
     if std::mem::replace(&mut state.borrow_mut().frame_pending, true) {
         return;
     }

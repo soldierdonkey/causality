@@ -7,7 +7,7 @@ The `cg-renderer` crate. It draws a `Scene` (node boxes, whiskers, edges, titles
 - `crates/renderer/Cargo.toml`: wgpu 31 (`webgl` and `wgsl` features only), bytemuck; naga as a dev-dependency. glyphon and lyon arrive in M2.
 - `crates/renderer/src/lib.rs`: `Renderer` (`new`, `resize`, `set_scene`, `render`), `RendererError`.
 - `crates/renderer/src/scene.rs`: `Scene`, `SceneNode`, `NodeKind`, `Rect` (world-space rectangles and `Scene::bounds`).
-- `crates/renderer/src/camera.rs`: `Camera { center, scale }` and `world_to_screen` (M0). Planned for M2: screen→world, clamping, `fit()`, `frame()`, fly-to animation.
+- `crates/renderer/src/camera.rs`: `Camera { center, scale }`, `world_to_screen`, `screen_to_world`, `visible`, `pan_by`, `zoom_at`, `clamp_to`, `fit`; `SCALE_MIN`, `SCALE_MAX`. Planned for M5: `frame()` and the fly-to animation.
 - `crates/renderer/src/nodes.rs`, `crates/renderer/src/shaders/nodes.wgsl`: instanced SDF rounded rectangles (`NodeInstance`, `hex()`).
 - `crates/renderer/tests/shaders.rs`: checks that every shader validates and translates to GLSL ES 3.0, as WebGL2 needs.
 - `crates/renderer/src/whiskers.rs` (planned): instanced whisker lines and caps.
@@ -57,9 +57,10 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 **Level of detail.** Below a zoom threshold, minor nodes fade to plain colored pills without titles, and their edges thin out. They never disappear. Major titles are always drawn.
 
 **Camera.**
-- `Camera { center, scale }`, with the scale clamped to about 0.2×–4×.
-- Wheel and pinch zoom are anchored at the cursor.
-- `fit(bounds)` frames the whole graph, and `frame(a, b)` frames two nodes (used for [arrow clicks](navigation.md)).
+- `Camera { center, scale }`: `center` is the world point in the middle of the canvas, `scale` is CSS pixels per world unit.
+- `pan_by(delta)` moves the view with the pointer. `zoom_at(anchor, factor, viewport)` keeps the world point under the cursor fixed, with the scale clamped to `SCALE_MIN`–`SCALE_MAX` (0.2×–4×).
+- `clamp_to(bounds)` keeps the center inside the graph's bounds, so the graph can't be scrolled out of sight.
+- `Camera::fit(bounds, viewport, padding)` frames the whole graph. `frame(a, b)` frames two nodes (M5, used for [arrow clicks](navigation.md)).
 - **Fly-to** is a smooth zoom-and-pan in the van Wijk–Nuij style (zoom out, pan, zoom in). It lasts about 500–700 ms, longer for longer distances. With reduced motion it becomes a 150 ms crossfade-like jump.
 
 **Picking.** `pick(screen_point) -> Option<Hit::Node(i) | Hit::Edge(i)>`. Node rectangles and sampled edge curves are stored in a spatial grid. An edge is hit if the point is within 7 px of the curve (a 14 px band).
@@ -83,9 +84,9 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 
 ## Tests
 
-- Native unit tests: `Camera::world_to_screen`, the `NodeInstance` stride against its vertex attributes, the `Globals` uniform size (std140), `hex()`.
+- Native unit tests: camera round-trips, panning, cursor-anchored zoom at and beyond the limits, `clamp_to`, `fit`, the `NodeInstance` stride against its vertex attributes, the `Globals` uniform size (std140), `hex()`.
 - `tests/shaders.rs`: every WGSL shader parses, validates, and translates to GLSL ES 3.0 with naga, so shader errors show up in `cargo test` instead of in the browser.
-- Camera math: world→screen→world round-trips, cursor-anchored zoom, and `fit` / `frame` bounds. These run natively.
+- Camera math for `frame` (M5). Native.
 - Picking near curves, at arrowheads, and where nodes overlap edges. Also native.
 - Performance: `content/_stress/` at 60 fps on a typical laptop; record the figure in Changes.
 - By hand: text sharpness at every zoom level, and how the level-of-detail transitions look.

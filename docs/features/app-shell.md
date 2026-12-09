@@ -51,7 +51,11 @@ struct AppState {
 | an edge | Arrow click ([navigation](navigation.md)) |
 | empty space | Pan |
 
-The wheel and pinch zoom. The DOM layers (sidebar, overlay) sit above the canvas and receive their own events.
+The wheel and trackpad pinch (a wheel event with `ctrlKey`) zoom at the cursor; the canvas has `touch-action: none`. Until picking lands, every drag pans. The camera stays clamped to the graph's bounds.
+
+**First view.** `Camera::fit` over the whole graph, with `FIT_PADDING_PX` around it. If that would be smaller than `INITIAL_SCALE_MIN` (titles unreadable), the view opens at `INITIAL_SCALE_MIN` on the root node, or on the graph's middle if there is no root.
+
+The DOM layers (sidebar, overlay) sit above the canvas and receive their own events.
 
 **Time ruler** (timeline mode only):
 - A DOM strip pinned to the top of the canvas.
@@ -70,6 +74,9 @@ The wheel and pinch zoom. The DOM layers (sidebar, overlay) sit above the canvas
 | Key | File | Default | Effect |
 | --- | --- | --- | --- |
 | `CLICK_SLOP_PX` | `canvas.rs` | 4 | Pointer movement that turns a click into a drag |
+| `FIT_PADDING_PX` | `canvas.rs` | 48 | Space around the graph in the first view |
+| `INITIAL_SCALE_MIN` | `canvas.rs` | 0.5 | The first view is never more zoomed out than this |
+| `WHEEL_ZOOM` / `PINCH_ZOOM` | `canvas.rs` | 0.0015 / 0.01 | Zoom per wheel pixel / per pinch step |
 | `?debug` | URL | off | Shows hidden graphs on the landing page |
 
 ## Tests
@@ -79,6 +86,7 @@ The wheel and pinch zoom. The DOM layers (sidebar, overlay) sit above the canvas
 
 ## Changes
 
+- 2026-12-08: Drag pans, the wheel and pinch zoom at the cursor, and the first view fits the graph (no smaller than 0.5×) ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: The app loads the graph named in `#/<graph>` (else the first visible one) from the bundle and draws its nodes at their temporary positions ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Leptos app with a full-window canvas that draws one node box and redraws only on resize. Checked by hand: a release build served under `/causality/` in headless Chrome, at 1× and 2× ([M0](../roadmap.md)).
 - 2026-12-08: Planned. Not yet built ([M0](../roadmap.md) and [M2](../todo/renderer-m2-draw-graph.md)).
