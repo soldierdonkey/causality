@@ -54,7 +54,7 @@ From top to bottom:
 
 ## Changes
 
-- 2026-12-08: Built ([M6](../todo/sidebar-m6-sidebar-filters-routing.md)): the panel with thesis, essay, legend, filters and index, collapse with the camera shift, keyboard index, focus highlight and pan, focus return. Checked: unit tests; e2e (the whole suite, release build); screenshots of `_feature-test` and `assignment` with the sidebar open, with a node open beside it, and with the filters set. **Not confirmed by hand:** the feel of the pan at real speed on a real GPU, and with a screen reader (M7).
+- 2026-12-08: Built ([M6](../roadmap.md)): the panel with thesis, essay, legend, filters and index, collapse with the camera shift, keyboard index, focus highlight and pan, focus return. Checked: unit tests; e2e (the whole suite, release build); screenshots of `_feature-test` and `assignment` with the sidebar open, with a node open beside it, and with the filters set. **Not confirmed by hand:** the feel of the pan at real speed on a real GPU, and with a screen reader (M7).
 
 ## Gotchas
 

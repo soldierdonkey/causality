@@ -45,7 +45,7 @@ If any step fails, nothing is deployed, and the last good version stays online.
 
 ## Changes
 
-- 2026-12-08: `content/assignment/` holds the placeholder graph ("What caused the First World War?", 51 nodes) in place of the stub, and the landing page goes straight to it while it is the only visible graph ([M6](../todo/sidebar-m6-sidebar-filters-routing.md)). `cg check content/*` reports no problems for it. **Not yet published:** the push that deploys it waits for the user's approval.
+- 2026-12-08: `content/assignment/` holds the placeholder graph ("What caused the First World War?", 51 nodes) in place of the stub, and the landing page goes straight to it while it is the only visible graph ([M6](../roadmap.md)). `cg check content/*` reports no problems for it. **Not yet published:** the push that deploys it waits for the user's approval.
 - 2026-12-08: The e2e step runs the Playwright suite against a release build with test hooks, and keeps traces of a failed run ([M2](../roadmap.md)).
 - 2026-12-08: The stress, check and bundle steps run `cg` for real; `content/assignment/` gets a placeholder `overview.md` so that the check passes ([M1](../roadmap.md)).
 - 2026-12-08: `pages.yml` runs unit tests, builds with Trunk and deploys to Pages; the steps for `cg stress`, `cg check`, `cg bundle` and e2e are placeholders until M1 and M2. The first run (push of M0) deployed in about 3 minutes, and the live page draws the box ([M0](../roadmap.md)).

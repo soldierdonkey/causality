@@ -127,7 +127,7 @@ This doc describes the tests.
 
 ## Changes
 
-- 2026-12-08: Sidebar, filters, index and routing scenarios (about 40 in four files), the `greyed` field on `edges()`, and an `assignment` shape check ([M6](../todo/sidebar-m6-sidebar-filters-routing.md)). `openGraph()` collapses the sidebar by default so the older scenarios keep their geometry. The whole suite (92) passes locally on the release build.
+- 2026-12-08: Sidebar, filters, index and routing scenarios (about 40 in four files), the `greyed` field on `edges()`, and an `assignment` shape check ([M6](../roadmap.md)). `openGraph()` collapses the sidebar by default so the older scenarios keep their geometry. The whole suite (92) passes locally on the release build.
 - 2026-12-08: Navigation scenarios (16, `navigation.spec.ts`), the hooks `flying()` and `pinned()`, and wiki links in `first-world-war`, `mutual-a` and `caesar-assassinated` that join the test graph's separate groups ([M5](../roadmap.md)). `overlay.spec.ts` now clicks the margin away from the arrow buttons. The whole suite passes locally on the release build.
 - 2026-12-08: Overlay scenarios (13), and `first-event` gained a "Markdown in the viewer" section; 36 in all, 36/36 locally on the release build ([M4](../roadmap.md)). The "press that barely moves" drag scenario now expects the click to open the node.
 - 2026-12-08: Drag, saved-layout and download scenarios; 23 in all, 23/23 locally ([M3](../roadmap.md)).

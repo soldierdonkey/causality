@@ -83,7 +83,7 @@ The panel scrolls inside itself when the content is taller than the window. **Sh
 
 ## Changes
 
-- 2026-12-08: The overlay sits over the canvas area beside the sidebar, opens from the URL (deep links), and returns focus to the canvas area or the index entry ([M6](../todo/sidebar-m6-sidebar-filters-routing.md)). Checked: e2e; screenshot with a node open beside the sidebar.
+- 2026-12-08: The overlay sits over the canvas area beside the sidebar, opens from the URL (deep links), and returns focus to the canvas area or the index entry ([M6](../roadmap.md)). Checked: e2e; screenshot with a node open beside the sidebar.
 - 2026-12-08: Arrow buttons in the side margins, footer items as buttons, wiki links as links, and opening another node while open (the hop) added with [navigation](navigation.md) ([M5](../roadmap.md)). Checked as listed there.
 
 - 2026-12-08: In graphs with a timeline the ruler stays above the panel, which starts 32 px below it; the dive rescales its date marks. Checked in screenshots mid-dive and open, and e2e.

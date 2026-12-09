@@ -48,7 +48,7 @@ None.
 
 ## Changes
 
-- 2026-12-08: Built ([M6](../todo/sidebar-m6-sidebar-filters-routing.md)). Checked: unit tests; e2e; a screenshot of `_feature-test` with the date range set (the nodes outside it greyed, their whiskers and arrows with them).
+- 2026-12-08: Built ([M6](../roadmap.md)). Checked: unit tests; e2e; a screenshot of `_feature-test` with the date range set (the nodes outside it greyed, their whiskers and arrows with them).
 
 ## Gotchas
 

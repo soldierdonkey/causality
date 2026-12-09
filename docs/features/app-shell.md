@@ -95,7 +95,7 @@ The wheel and trackpad pinch (a wheel event with `ctrlKey`) zoom at the cursor; 
 
 ## Changes
 
-- 2026-12-08: The page is a sidebar beside a canvas area, the app starts from the URL (landing page, graph, or a node open), and the canvas follows the sidebar's width ([M6](../todo/sidebar-m6-sidebar-filters-routing.md)). Checked: unit and e2e; screenshots of `_feature-test` and `assignment` with the sidebar open and collapsed.
+- 2026-12-08: The page is a sidebar beside a canvas area, the app starts from the URL (landing page, graph, or a node open), and the canvas follows the sidebar's width ([M6](../roadmap.md)). Checked: unit and e2e; screenshots of `_feature-test` and `assignment` with the sidebar open and collapsed.
 - 2026-12-08: A click on an arrow frames and pins it, the camera can fly (`fly_to`), the first view is centered on the root, and the canvas gained `nav.rs` and the pinned label ([M5](../roadmap.md), [navigation](navigation.md)).
 
 - 2026-12-08: A click on a node opens its overlay; while it is open the canvas takes no pan, zoom, drag or hover, and the overlay's transition sets the camera and draws frames itself (`set_modal`, `draw_now`) ([M4](../roadmap.md)).

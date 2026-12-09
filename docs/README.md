@@ -49,4 +49,4 @@ One row per feature. Name = doc filename = CHANGELOG and commit prefix. Paths an
 | testing | [features/testing.md](features/testing.md) | `content/_feature-test*/`, `e2e/` |
 | agent-commands | [features/agent-commands.md](features/agent-commands.md) | `AGENTS.md`, `.claude/commands/` |
 
-Every feature in this table has been built; each doc's Changes section records when. The sidebar, filters and routing arrived with [M6](todo/sidebar-m6-sidebar-filters-routing.md).
+Every feature in this table has been built; each doc's Changes section records when. The sidebar, filters and routing arrived with [M6](roadmap.md).
