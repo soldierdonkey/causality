@@ -14,7 +14,7 @@ The `cg-app` crate's frame. It mounts the Leptos app and holds the app state. It
 - `crates/app/src/scene.rs`: builds the renderer's `Scene` from the `Graph` and its `LayoutState` (colors, kinds, root, edges, whiskers); `apply_hover` (hover lighting); `edge_tooltip`; `BACKGROUND`.
 - `crates/app/src/state.rs` (planned): `AppState`.
 - `crates/app/src/canvas.rs`: renderer setup, sizing the canvas to the window and the device pixel ratio, `request_redraw()`, pointer events (pan, zoom, hover through `Picker`), the tooltip timer.
-- `crates/app/src/ruler.rs` (planned): sticky time ruler.
+- `crates/app/src/ruler.rs`: the `Ruler` component, `ticks()` (adaptive steps from millennia to months) and `gridlines()`.
 - `crates/app/src/tooltip.rs`: the `Tooltip` component (a DOM tooltip at the pointer), `Tip`, `TOOLTIP_DELAY_MS`.
 - `crates/app/src/landing.rs` (planned): the graph list at `#/`.
 - `crates/app/graphs/` (generated, not tracked): output of `cg bundle`.
@@ -66,9 +66,9 @@ The wheel and trackpad pinch (a wheel event with `ctrlKey`) zoom at the cursor; 
 The DOM layers (sidebar, overlay) sit above the canvas and receive their own events.
 
 **Time ruler** (timeline mode only):
-- A DOM strip pinned to the top of the canvas.
-- Its ticks adapt to zoom (centuries → decades → years → months), and are placed with `Camera::world_to_screen`, so they line up with the canvas.
-- The renderer draws matching faint vertical gridlines.
+- A DOM strip pinned to the top of the canvas, hidden in free mode.
+- Every drawn frame, `ruler::ticks` turns the visible x range into dates through `LayoutState::timeline()`, and picks the smallest step that keeps ticks `MIN_TICK_SPACING_PX` (90) apart: 1–5000 years, or 1, 3 or 6 months once a year is wide enough. Year ticks fall on round years as historians count them (1900, 100 BCE; never "1 BCE" for a step above 1). Labels use content-model's `format_year` and `MONTHS`; in month mode, January ticks show the year in bold.
+- Ticks are placed with `Camera::world_to_screen`, so they line up with the canvas, and the renderer draws a faint gridline under each (`ruler::gridlines` → `Renderer::render`). The signal is only set when the ticks change.
 
 **Landing page.** `#/` lists the graphs in `index.json`. Hidden (`_`) graphs are listed only with `?debug`. If there is exactly one visible graph, the page goes straight to it.
 
@@ -90,12 +90,14 @@ The DOM layers (sidebar, overlay) sit above the canvas and receive their own eve
 
 ## Tests
 
+- Unit (ruler): decade steps zoomed out, month steps zoomed in, BCE ticks on round historian years, screen x matching the camera.
 - Unit: `apply_hover` for a node and an edge, `edge_tooltip` with and without a label; graph choice from the hash.
 - e2e ([testing](testing.md)): the graph loads; the node count matches the bundle; pan and zoom change the camera; `?debug` lists the test graphs.
 - By hand: no CPU use when idle (check the browser's performance panel).
 
 ## Changes
 
+- 2026-12-08: Time ruler with adaptive ticks and matching canvas gridlines in timeline mode. Checked with Playwright in headless Chromium: ticks line up with gridlines and whiskers on `_stress` and `_feature-test`; no ruler in free mode ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Hover lights a node's direct neighbours and dims the rest; tooltips show cut-off titles and edge labels after 300 ms. Checked by hand with Playwright in headless Chromium: node hover, edge hover, truncated-title tooltip ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Drag pans, the wheel and pinch zoom at the cursor, and the first view fits the graph (no smaller than 0.5×) ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: The app loads the graph named in `#/<graph>` (else the first visible one) from the bundle and draws its nodes at their temporary positions ([M2](../todo/renderer-m2-draw-graph.md)).

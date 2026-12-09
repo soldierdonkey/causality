@@ -10,7 +10,7 @@ The `cg-content-model` crate. It reads a graph's Markdown files into a validated
 - `crates/content-model/src/diagnostic.rs`: `Diagnostic` and `Level`.
 - `crates/content-model/src/frontmatter.rs`: splits the `---` block from the body, and parses the YAML into a small `Value` tree with file lines. This is the **only** module that uses the YAML crate. It also rephrases the YAML parser's messages in plain English.
 - `crates/content-model/src/read.rs`: reads one file's `Value` tree into a raw node or overview, with field-level diagnostics (types, allowed values, unknown fields).
-- `crates/content-model/src/date.rs`: `HistDate`, `Precision`, `DateError`; parsing, `display()`, `midpoint()`, `is_range()`, and the day-number conversions `days_from_civil()` / `civil_from_days()`.
+- `crates/content-model/src/date.rs`: `HistDate`, `Precision`, `DateError`; parsing, `display()`, `midpoint()`, `is_range()`, the day-number conversions `days_from_civil()` / `civil_from_days()`, and `format_year()` / `MONTHS` (also used by the app's time ruler).
 - `crates/content-model/src/edges.rs`: `merge()` turns every node's `leads_to` and `caused_by` into one list of `Edge`s.
 - `crates/content-model/src/validate.rs`: checks that need the whole graph (duplicate ids, categories, `root`, timeline warnings), then builds the `Graph`.
 - `crates/content-model/src/suggest.rs`: did-you-mean (`closest()`, `did_you_mean()`), `is_kebab()`, `kebab()`.
@@ -100,6 +100,7 @@ None.
 
 ## Changes
 
+- 2026-12-08: `date::format_year` and `date::MONTHS` are public, for the app's time ruler ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Warn about `.md` files outside `nodes/`; an unreadable `date:` no longer also counts as a missing one ([M1](../roadmap.md)).
 - 2026-12-08: Wiki links and images: `wikilink::extract()`, `images::extract()`/`resolve()`/`rewrite()`; unknown links warn and missing or misplaced images are errors, both with did-you-mean. `parse_graph()` takes `assets` ([M1](../roadmap.md)).
 - 2026-12-08: Edge merging: `leads_to` and `caused_by` become one edge, with conflict warnings on the `caused_by` side; unknown targets get a did-you-mean ([M1](../roadmap.md)).

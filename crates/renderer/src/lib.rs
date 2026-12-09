@@ -14,6 +14,7 @@ pub use camera::{Camera, SCALE_MAX, SCALE_MIN};
 pub use nodes::{NodeInstance, hex};
 pub use pick::{EDGE_HIT_PX, Hit, Picker};
 pub use scene::{Emphasis, NodeKind, Rect, Scene, SceneEdge, SceneNode, SceneWhisker, Strength};
+pub use segments::Gridline;
 pub use text::{TextRenderer, platform_text};
 
 use std::borrow::Cow;
@@ -118,6 +119,7 @@ pub struct Renderer {
     edge_pipeline: wgpu::RenderPipeline,
     node_pipeline: wgpu::RenderPipeline,
     text_pipeline: wgpu::RenderPipeline,
+    gridlines: GrowBuffer,
     whiskers: GrowBuffer,
     edges: GrowBuffer,
     nodes: GrowBuffer,
@@ -267,6 +269,7 @@ impl Renderer {
         );
 
         let mut renderer = Self {
+            gridlines: GrowBuffer::new(&device, "gridlines"),
             whiskers: GrowBuffer::new(&device, "whiskers"),
             edges: GrowBuffer::new(&device, "edges"),
             nodes: GrowBuffer::new(&device, "nodes"),
@@ -397,9 +400,9 @@ impl Renderer {
         self.text.atlas = Some(atlas);
     }
 
-    /// Draws one frame of the last scene set. The app calls this only when
-    /// something changed.
-    pub fn render(&mut self, camera: &Camera) {
+    /// Draws one frame of the last scene set, with time `gridlines` under it
+    /// (empty in free mode). The app calls this only when something changed.
+    pub fn render(&mut self, camera: &Camera, gridlines: &[Gridline]) {
         let level = self.text.atlas.as_ref().map_or(1, |a| a.level_for(camera.scale * self.pixel_ratio));
         if level != self.text.built_level
             && let Some(atlas) = &self.text.atlas
@@ -409,11 +412,11 @@ impl Renderer {
             self.text.built_level = level;
         }
 
+        let viewport = [self.config.width as f32 / self.pixel_ratio, self.config.height as f32 / self.pixel_ratio];
+        let lines = segments::gridlines(gridlines, camera.visible(viewport));
+        self.gridlines.write(&self.device, &self.queue, &lines);
         let globals = Globals {
-            viewport: [
-                self.config.width as f32 / self.pixel_ratio,
-                self.config.height as f32 / self.pixel_ratio,
-            ],
+            viewport,
             center: camera.center,
             scale: camera.scale,
             pill: lod::pill_amount(camera.scale),
@@ -448,6 +451,11 @@ impl Renderer {
                 ..Default::default()
             });
             pass.set_bind_group(0, &self.globals_bind_group, &[]);
+            if self.gridlines.len > 0 {
+                pass.set_pipeline(&self.segment_pipeline);
+                pass.set_vertex_buffer(0, self.gridlines.buffer.slice(..));
+                pass.draw(0..6, 0..self.gridlines.len);
+            }
             if self.whiskers.len > 0 {
                 pass.set_pipeline(&self.segment_pipeline);
                 pass.set_vertex_buffer(0, self.whiskers.buffer.slice(..));

@@ -6,6 +6,7 @@ Newest first. One line per change that a reader or author would notice, starting
 
 ### Features:
 
+- app-shell: dated graphs show a time ruler along the top, with faint lines down the canvas. Its marks go from millennia down to months as you zoom in.
 - renderer: zoomed far out, minor events shrink to plain colored pills without titles, so the main events stay readable; their full title appears when you rest the pointer on one.
 - app-shell: hovering an event highlights it with its direct causes and effects and fades the rest. Resting on an event whose title was cut short, or on an arrow, shows its full title or the arrow's label.
 - renderer: causes are joined to their effects by curved arrows: dashed for weak links, thicker for strong ones. Arrows between the same two events in both directions curve apart.

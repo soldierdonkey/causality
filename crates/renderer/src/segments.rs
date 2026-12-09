@@ -5,7 +5,7 @@
 use bytemuck::{Pod, Zeroable};
 
 use crate::nodes;
-use crate::scene::Scene;
+use crate::scene::{Rect, Scene};
 
 /// Whisker line width, in CSS pixels.
 const WHISKER_WIDTH_PX: f32 = 1.5;
@@ -66,6 +66,24 @@ pub(crate) fn whiskers(scene: &Scene) -> Vec<SegmentInstance> {
     out
 }
 
+/// A vertical time gridline, built by the app from the ruler's ticks.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Gridline {
+    /// World x.
+    pub x: f32,
+    pub width_px: f32,
+    /// Non-premultiplied sRGB.
+    pub color: [f32; 4],
+}
+
+/// Vertical lines across `visible` at each gridline's x.
+pub(crate) fn gridlines(lines: &[Gridline], visible: Rect) -> Vec<SegmentInstance> {
+    lines
+        .iter()
+        .map(|g| SegmentInstance::new([g.x, visible.min[1]], [g.x, visible.max[1]], g.width_px, g.color))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -75,6 +93,13 @@ mod tests {
     fn stride_matches_attributes() {
         let last = SegmentInstance::ATTRIBUTES.last().unwrap();
         assert_eq!(size_of::<SegmentInstance>() as u64, last.offset + last.format.size());
+    }
+
+    #[test]
+    fn gridlines_span_the_view() {
+        let v = Rect { min: [-10.0, -50.0], max: [10.0, 70.0] };
+        let g = gridlines(&[Gridline { x: 3.0, width_px: 1.0, color: [0.0; 4] }], v);
+        assert_eq!((g[0].a, g[0].b), ([3.0, -50.0], [3.0, 70.0]));
     }
 
     #[test]

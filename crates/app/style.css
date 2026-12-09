@@ -65,3 +65,38 @@ body {
   pointer-events: none;
   z-index: 10;
 }
+
+/* Time ruler (src/ruler.rs): a strip over the top of the canvas. Ticks are
+   placed by Rust at the same x as the canvas gridlines. */
+.ruler {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1.75rem;
+  background: rgba(247, 245, 240, 0.9);
+  border-bottom: 1px solid rgba(51, 51, 64, 0.15);
+  overflow: hidden;
+  pointer-events: none;
+  font-size: 0.75rem;
+  color: #4a4e57;
+  z-index: 5;
+}
+
+.ruler.hidden {
+  display: none;
+}
+
+.ruler .tick {
+  position: absolute;
+  bottom: 0;
+  padding: 0 0 0.3rem 0.3rem;
+  border-left: 1px solid rgba(51, 51, 64, 0.35);
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.ruler .tick.major {
+  font-weight: 700;
+  color: #1f2328;
+}

@@ -8,11 +8,12 @@ use std::rc::Rc;
 use cg_content_model::Graph;
 use cg_layout::LayoutState;
 use cg_renderer::{Camera, Hit, NodeKind, Picker, Rect, Renderer, Scene};
-use leptos::prelude::{RwSignal, Set};
+use leptos::prelude::{RwSignal, Set, WithUntracked};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::closure::Closure;
 use web_sys::{HtmlCanvasElement, PointerEvent, WheelEvent};
 
+use crate::ruler::{self, Tick};
 use crate::scene;
 use crate::tooltip::{TOOLTIP_DELAY_MS, Tip};
 
@@ -35,7 +36,6 @@ struct CanvasState {
     canvas: HtmlCanvasElement,
     renderer: Renderer,
     graph: Graph,
-    #[allow(dead_code)] // read by the ruler
     layout: LayoutState,
     scene: Scene,
     picker: Picker,
@@ -44,6 +44,7 @@ struct CanvasState {
     /// The pointer over the canvas, in CSS pixels.
     pointer: Option<[f32; 2]>,
     tooltip: RwSignal<Option<Tip>>,
+    ruler: RwSignal<Vec<Tick>>,
     /// Bumped on every hover change, so a pending tooltip timer can tell it is stale.
     hover_generation: u32,
     /// Where the camera may go: the graph, so it never scrolls away.
@@ -62,9 +63,14 @@ impl CanvasState {
     }
 }
 
-/// Sets up the renderer on `canvas`, places `graph`, and draws the first
-/// frame. Tooltips are shown through `tooltip`.
-pub async fn start(canvas: HtmlCanvasElement, graph: Graph, tooltip: RwSignal<Option<Tip>>) -> Result<(), String> {
+/// The DOM layers the canvas drives: tooltips and the time ruler.
+pub struct Overlays {
+    pub tooltip: RwSignal<Option<Tip>>,
+    pub ruler: RwSignal<Vec<Tick>>,
+}
+
+/// Sets up the renderer on `canvas`, places `graph`, and draws the first frame.
+pub async fn start(canvas: HtmlCanvasElement, graph: Graph, overlays: Overlays) -> Result<(), String> {
     load_fonts().await;
     let (width, height, ratio) = fit_to_window(&canvas);
     let text = cg_renderer::platform_text(FONT_FAMILY);
@@ -88,7 +94,8 @@ pub async fn start(canvas: HtmlCanvasElement, graph: Graph, tooltip: RwSignal<Op
         picker,
         hovered: None,
         pointer: None,
-        tooltip,
+        tooltip: overlays.tooltip,
+        ruler: overlays.ruler,
         hover_generation: 0,
         bounds,
         camera,
@@ -290,8 +297,16 @@ fn request_redraw(state: &Shared) {
     let frame = Closure::once_into_js(move || {
         let mut s = state.borrow_mut();
         s.frame_pending = false;
+        let ticks = match s.layout.timeline() {
+            Some(t) => ruler::ticks(&t, &s.camera, s.viewport()),
+            None => Vec::new(),
+        };
+        let gridlines = ruler::gridlines(&ticks);
+        if s.ruler.with_untracked(|old| *old != ticks) {
+            s.ruler.set(ticks);
+        }
         let CanvasState { renderer, camera, .. } = &mut *s;
-        renderer.render(camera);
+        renderer.render(camera, &gridlines);
     });
     window()
         .request_animation_frame(frame.unchecked_ref())

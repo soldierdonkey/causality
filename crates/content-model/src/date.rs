@@ -50,7 +50,8 @@ impl DateError {
     }
 }
 
-const MONTHS: [&str; 12] = [
+/// Short English month names, as `display()` writes them.
+pub const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
@@ -322,7 +323,8 @@ pub fn civil_from_days(days: i64) -> (i64, u32, u32) {
     (year, month, day)
 }
 
-fn format_year(astro: i64) -> String {
+/// An astronomical year as historians write it: `1914`, `44 BCE` (for −43).
+pub fn format_year(astro: i64) -> String {
     if astro <= 0 { format!("{} BCE", 1 - astro) } else { astro.to_string() }
 }
 
