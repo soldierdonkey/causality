@@ -57,19 +57,41 @@ test('drag pans and the wheel zooms at the cursor', async ({ page }) => {
   expect(center(after).y).toBeCloseTo(at.y, 0);
 });
 
-test('command-scroll zooms like the plain wheel, at the cursor', async ({ page }) => {
-  await openGraph(page, '_feature-test-undated');
-  const target = onScreen(await nodes(page))[0];
-  const at = center(target);
-  await page.mouse.move(at.x, at.y);
+test('command-scroll compresses the timeline instead of zooming, around the date under the pointer', async ({ page }) => {
+  await openGraph(page, '_feature-test');
+  const x = async (id: string) => (await node(page, id)).wx;
+  const gap = async () => (await x('month-precision')) - (await x('first-event'));
   const before = await camera(page);
+  const gap0 = await gap();
+  const first = await node(page, 'first-event');
+  const at = center(first);
+  await page.mouse.move(at.x, at.y);
+
+  await page.keyboard.down('Meta');
+  await page.mouse.wheel(0, 300);
+  await page.keyboard.up('Meta');
+  await expect.poll(gap).toBeLessThan(gap0 * 0.8);
+  const after = await camera(page);
+  expect(after.scale).toBe(before.scale); // not a zoom
+  // The date under the pointer stays under it.
+  expect(center(await node(page, 'first-event')).x).toBeCloseTo(at.x, 0);
+
+  // Scrolling the other way stretches it back.
+  const compressed = await gap();
+  await page.keyboard.down('Meta');
+  await page.mouse.wheel(0, -300);
+  await page.keyboard.up('Meta');
+  await expect.poll(gap).toBeGreaterThan(compressed * 1.2);
+});
+
+test('command-scroll in a graph without dates zooms like the plain wheel', async ({ page }) => {
+  await openGraph(page, '_feature-test-undated');
+  const before = await camera(page);
+  await page.mouse.move(640, 400);
   await page.keyboard.down('Meta');
   await page.mouse.wheel(0, -300);
   await page.keyboard.up('Meta');
   await expect.poll(async () => (await camera(page)).scale).toBeGreaterThan(before.scale);
-  const after = center((await node(page, target.id))!);
-  expect(after.x).toBeCloseTo(at.x, 0);
-  expect(after.y).toBeCloseTo(at.y, 0);
 });
 
 test('hovering a node lights its direct neighbours and dims the rest', async ({ page }) => {

@@ -22,7 +22,7 @@ use cg_renderer::Strength;
 const OPEN_KEY: &str = "cg.sidebar.open";
 
 /// The time-scale slider's range, in percent of the automatic width.
-const TIME_SCALE_MIN: u32 = 3;
+const TIME_SCALE_MIN: u32 = 3; // matches canvas::TIME_SCALE_MIN
 const TIME_SCALE_MAX: u32 = 100;
 
 /// What the sidebar shows, from the graph: plain data, so it builds natively.
@@ -119,6 +119,7 @@ pub(crate) fn Sidebar(
     data: SidebarData,
     open: RwSignal<bool>,
     filter: RwSignal<Filter>,
+    time_scale: RwSignal<f64>,
     actions: Actions,
 ) -> impl IntoView {
     let SidebarData { graph, title, thesis, essay_html, legend, uncategorized, entries, span, home } = data;
@@ -139,7 +140,7 @@ pub(crate) fn Sidebar(
         }
     };
 
-    let time_view = span.map(|_| time_scale_view(actions));
+    let time_view = span.map(|_| time_scale_view(time_scale, actions));
     let legend_view = legend_view(&legend, uncategorized, filter, change);
     let filters_view = filters_view(&legend, uncategorized, span, filter, change);
     let index_view = index_view(graph, entries, filter, actions);
@@ -191,13 +192,13 @@ pub(crate) fn Sidebar(
 
 /// A slider that compacts the timeline's horizontal scale, so more of the
 /// graph fits on screen at once (dated graphs only).
-fn time_scale_view(actions: Actions) -> impl IntoView + use<> {
-    let percent = RwSignal::new(TIME_SCALE_MAX);
+fn time_scale_view(time_scale: RwSignal<f64>, actions: Actions) -> impl IntoView + use<> {
+    let percent = move || (time_scale.get() * 100.0).round() as u32;
     view! {
         <section class="sidebar-section sidebar-time" aria-labelledby="time-heading">
             <h2 id="time-heading">"Time scale"</h2>
             <label class="time-scale">
-                <span class="time-scale-label">"Compact time: " <output>{move || format!("{}%", percent.get())}</output></span>
+                <span class="time-scale-label">"Compact time: " <output>{move || format!("{}%", percent())}</output></span>
                 <input
                     type="range"
                     name="time-scale"
@@ -205,10 +206,9 @@ fn time_scale_view(actions: Actions) -> impl IntoView + use<> {
                     min=TIME_SCALE_MIN.to_string()
                     max=TIME_SCALE_MAX.to_string()
                     step="1"
-                    prop:value=move || percent.get().to_string()
+                    prop:value=move || percent().to_string()
                     on:input=move |e| {
                         if let Ok(v) = event_target_value(&e).parse::<u32>() {
-                            percent.set(v.clamp(TIME_SCALE_MIN, TIME_SCALE_MAX));
                             actions.time_scale(f64::from(v) / 100.0);
                         }
                     }
@@ -217,9 +217,8 @@ fn time_scale_view(actions: Actions) -> impl IntoView + use<> {
             <button
                 class="filter-reset"
                 type="button"
-                hidden=move || (percent.get() == TIME_SCALE_MAX).then_some("")
+                hidden=move || (percent() == TIME_SCALE_MAX).then_some("")
                 on:click=move |_| {
-                    percent.set(TIME_SCALE_MAX);
                     actions.time_scale(1.0);
                 }
             >

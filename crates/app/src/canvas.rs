@@ -45,6 +45,9 @@ const PAN_MS: f64 = 250.0;
 /// The time simulated by the first frame after the layout wakes, in seconds.
 const FIRST_STEP_S: f32 = 1.0 / 60.0;
 
+/// The most the timeline can be compacted to (a factor of its automatic width).
+pub(crate) const TIME_SCALE_MIN: f64 = 0.03;
+
 /// A pointer held down on a node: a click so far, or a drag.
 #[derive(Clone, Copy)]
 struct Press {
@@ -149,6 +152,8 @@ pub(crate) struct CanvasState {
     /// the last resize: when the sidebar opens or closes, the camera moves
     /// by the same amount so nodes keep their place on screen.
     left: f32,
+    /// The timeline's compaction (1 is the automatic scale), for the sidebar's slider.
+    pub(crate) time_scale: RwSignal<f64>,
     /// A message for the reader, such as "no such event".
     pub(crate) notice: RwSignal<Option<String>>,
     /// The camera is flying to a new view.
@@ -310,6 +315,7 @@ impl CanvasState {
 /// (`None` without `?debug`).
 pub struct Overlays {
     pub overlay: overlay::Handle,
+    pub time_scale: RwSignal<f64>,
     pub notice: RwSignal<Option<String>>,
     pub tooltip: RwSignal<Option<Tip>>,
     pub pinned_label: RwSignal<Option<Tip>>,
@@ -363,6 +369,7 @@ pub(crate) async fn start(
         filter: Filter::default(),
         left: canvas.get_bounding_client_rect().left() as f32,
         notice: overlays.notice,
+        time_scale: overlays.time_scale,
         fly: None,
         ruler: overlays.ruler,
         saved: overlays.saved,
@@ -630,6 +637,13 @@ fn listen_pointer(canvas: &HtmlCanvasElement, state: &Shared) -> Result<(), Stri
         s.fly = None;
         let speed = if e.ctrl_key() { PINCH_ZOOM } else { WHEEL_ZOOM };
         let factor = (-(e.delta_y() as f32) * line * speed).exp();
+        // Command-scroll isn't a zoom: it compresses the timeline (scrolling
+        // up stretches it back), keeping the date under the pointer in place.
+        if e.meta_key() && s.layout.timeline().is_some() {
+            let to = (s.layout.time_scale() * f64::from(factor)).clamp(TIME_SCALE_MIN, 1.0);
+            s.apply_time_scale(to, Some(e.offset_x() as f32));
+            return true;
+        }
         let viewport = s.viewport();
         let at = [e.offset_x() as f32, e.offset_y() as f32];
         s.camera.zoom_at(at, factor, viewport);
@@ -842,35 +856,45 @@ pub(crate) fn set_filter(state: &Shared, filter: Filter) {
 }
 
 /// Compacts the timeline's horizontal scale to `factor` (1 is the automatic
-/// scale): the graph is laid out again with its dated nodes closer together,
-/// the reader's saved positions are put back, and the camera keeps looking at
-/// the same date at the same zoom. Does nothing in a graph with no timeline.
+/// scale) from the sidebar's slider: the camera keeps looking at the same date.
 pub(crate) fn set_time_scale(state: &Shared, factor: f64) {
-    {
-        let mut s = state.borrow_mut();
-        let Some(old) = s.layout.timeline() else { return };
-        let mut layout = LayoutState::with_time_scale(&s.graph, factor);
-        if let Some(saved) = persistence::load(&s.graph) {
+    state.borrow_mut().apply_time_scale(factor, None);
+    request_redraw(state);
+}
+
+impl CanvasState {
+    /// Lays the graph out again with the timeline's horizontal scale at
+    /// `factor`: dated nodes closer together, the reader's saved positions
+    /// put back, the camera at the same zoom. The date under `anchor` (a
+    /// pointer x in CSS pixels; the middle of the view if `None`) stays at the
+    /// same place on screen. Does nothing in a graph with no timeline.
+    pub(crate) fn apply_time_scale(&mut self, factor: f64, anchor: Option<f32>) {
+        let Some(old) = self.layout.timeline() else { return };
+        let mut layout = LayoutState::with_time_scale(&self.graph, factor);
+        if let Some(saved) = persistence::load(&self.graph) {
             layout.restore(&saved);
         }
         let Some(new) = layout.timeline() else { return };
-        s.camera.center[0] = new.x_of_day(old.day_of_x(s.camera.center[0]));
-        s.layout = layout;
-        s.last_step = None;
-        s.press = None;
-        s.fly = None;
-        let mut scene = scene::build(&s.graph, &s.layout);
-        s.filter.apply(&s.graph, &mut scene);
-        s.picker = Picker::new(&scene);
-        s.picker_stale = false;
-        s.bounds = scene.bounds().unwrap_or(s.bounds);
-        s.scene = scene;
-        let bounds = s.bounds;
-        s.camera.clamp_to(bounds);
-        s.tooltip.set(None);
-        refocus(&mut s);
+        let viewport = self.viewport();
+        let at = anchor.map_or(self.camera.center[0], |x| self.camera.screen_to_world([x, 0.0], viewport)[0]);
+        let moved = new.x_of_day(old.day_of_x(at));
+        self.camera.center[0] += moved - at;
+        self.time_scale.set(f64::from(layout.time_scale()));
+        self.layout = layout;
+        self.last_step = None;
+        self.press = None;
+        self.fly = None;
+        let mut scene = scene::build(&self.graph, &self.layout);
+        self.filter.apply(&self.graph, &mut scene);
+        self.picker = Picker::new(&scene);
+        self.picker_stale = false;
+        self.bounds = scene.bounds().unwrap_or(self.bounds);
+        self.scene = scene;
+        let bounds = self.bounds;
+        self.camera.clamp_to(bounds);
+        self.tooltip.set(None);
+        refocus(self);
     }
-    request_redraw(state);
 }
 
 /// Lights a node for the sidebar's index (`None` lets go). With `reveal`, a

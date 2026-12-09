@@ -156,6 +156,18 @@ test('the time scale can be compacted, and put back', async ({ page }) => {
   await expect(slider).toHaveValue('100');
 });
 
+test('command-scroll moves the time-scale slider', async ({ page }) => {
+  await openGraph(page, '_feature-test', '', { sidebar: true });
+  const slider = page.getByLabel('Time scale, as a percentage of the full width');
+  await expect(slider).toHaveValue('100');
+  await page.mouse.move((await canvasLeft(page)) + 400, 400);
+  await page.keyboard.down('Meta');
+  await page.mouse.wheel(0, 400);
+  await page.keyboard.up('Meta');
+  await expect.poll(async () => +(await slider.inputValue())).toBeLessThan(100);
+  await expect(page.getByRole('button', { name: 'Full width' })).toBeVisible();
+});
+
 test('a graph without dates has no time scale', async ({ page }) => {
   await openGraph(page, '_feature-test-undated', '', { sidebar: true });
   await expect(page.getByLabel('Time scale, as a percentage of the full width')).toHaveCount(0);

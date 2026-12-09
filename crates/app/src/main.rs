@@ -42,6 +42,8 @@ struct Page {
     side: RwSignal<Option<sidebar::SidebarData>>,
     error: RwSignal<Option<String>>,
     notice: RwSignal<Option<String>>,
+    /// The timeline's compaction, shared by the slider and Command-scroll.
+    time_scale: RwSignal<f64>,
     tip: RwSignal<Option<tooltip::Tip>>,
     pinned_label: RwSignal<Option<tooltip::Tip>>,
     ticks: RwSignal<Vec<ruler::Tick>>,
@@ -63,6 +65,7 @@ fn App() -> impl IntoView {
         side: RwSignal::new(None),
         error: RwSignal::new(None),
         notice: RwSignal::new(None),
+        time_scale: RwSignal::new(1.0),
         tip: RwSignal::new(None),
         pinned_label: RwSignal::new(None),
         ticks: RwSignal::new(Vec::new()),
@@ -93,6 +96,7 @@ fn App() -> impl IntoView {
         }
     };
     let actions = sidebar::Actions { state };
+    let time_scale = page.time_scale;
     let Page { landing, side, error, notice, tip, pinned_label, ticks, saved, fps, overlay, .. } = page;
 
     view! {
@@ -101,7 +105,7 @@ fn App() -> impl IntoView {
             class:hidden=move || landing.with(|l| l.is_some())
             data-sidebar=move || if side.with(|s| s.is_some()) && open.get() { "open" } else { "closed" }
         >
-            {move || side.get().map(|data| view! { <sidebar::Sidebar data=data open=open filter=filter actions=actions /> })}
+            {move || side.get().map(|data| view! { <sidebar::Sidebar data=data open=open filter=filter time_scale=time_scale actions=actions /> })}
             <div class="canvas-area" tabindex="-1">
                 <canvas node_ref=canvas_ref class="graph-canvas" aria-hidden="true"></canvas>
                 <ruler::Ruler ticks=ticks />
@@ -148,6 +152,7 @@ async fn boot(canvas: HtmlCanvasElement, page: &Page) -> Result<(), String> {
     let overlays = canvas::Overlays {
         overlay: page.overlay.clone(),
         notice: page.notice,
+        time_scale: page.time_scale,
         tooltip: page.tip,
         pinned_label: page.pinned_label,
         ruler: page.ticks,
