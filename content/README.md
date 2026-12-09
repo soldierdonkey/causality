@@ -4,7 +4,7 @@ Graphs, one folder per graph (`content/<graph-id>/`). The folder name is the gra
 
 | Folder | What it is |
 | --- | --- |
-| `assignment/` | The assignment graph. A placeholder on the causes of the First World War until the topic is known. |
+| `assignment/` | The assignment graph: the causes of the Civil War. |
 | `_feature-test/` | Uses every feature; reachable only with `?debug` |
 | `_feature-test-undated/` | No dates, so it tests free mode |
 | `_stress/` | 200 generated nodes. Not tracked; made by `cg stress`. |

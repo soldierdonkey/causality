@@ -11,7 +11,7 @@ Settled on 2026-12-08. Change them here if the plan changes, and update the feat
 | Audience | Students making graded projects, professors grading them, and teachers assigning asynchronous homework ([vision](vision.md)) |
 | Authors | Non-programmers. They publish through GitHub Pages; other hosting much later. |
 | Scope | M0–M6 for one specific assignment; development continues afterwards |
-| Assignment shape | Topic unknown. Target about 20 major and 30 minor nodes, dated and causal, with a paragraph-length thesis and sources. Until it is known, `content/assignment/` is a placeholder on a real subject with real dates and sources (the causes of the First World War); the real content is a follow-up todo and doesn't block M7 or M8. |
+| Assignment shape | The causes of the American Civil War: 15 major and 30 minor nodes, all dated and causal, with a paragraph-length thesis and the same two sources on every node. The node list is final. (Until the topic was known the target was about 20 major and 30 minor, and `content/assignment/` held a placeholder on the First World War.) |
 | Root node | Optional `root` node. Events flow left to right, and no single endpoint is required. |
 | Time axis | x = time, y = free. The timeline turns off (free mode) when no node has a date. |
 | Time scale | Linear for now. A later `eras` option will be purely additive. |

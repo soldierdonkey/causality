@@ -1,0 +1,19 @@
+---
+title: "Annexation of Texas"
+kind: minor
+date: 1845
+category: territorial
+position: { y: 0 }
+leads_to:
+  - target: thornton-affair
+    strength: strong
+  - target: mexican-american-war
+    strength: strong
+sources:
+  - "Foner, Eric. The Civil War and Reconstruction. Lecture series. New York: Columbia University, 2014–2016. YouTube playlist, Columbia Learn. <https://www.youtube.com/playlist?list=PLSuwqsAnJMtyg3ROpOADVoW1NV5kmskFM>."
+  - "Locke, Joseph L., and Ben Wright, eds. The American Yawp: A Massively Collaborative Open U.S. History Textbook. Stanford, CA: Stanford University Press, 2019. <https://www.americanyawp.com>."
+---
+
+Texas entered the Union as a huge slave state.
+
+*Background: Texas Revolution (1836), Manifest Destiny*

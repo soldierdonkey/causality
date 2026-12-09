@@ -6,7 +6,7 @@ How a graph gets from Markdown to a public link without the author installing an
 
 - `.github/workflows/pages.yml`: test → stress → check → bundle → e2e → build → deploy.
 - `.github/workflows/release.yml` (planned, M8): prebuilt app and `cg` releases.
-- `content/assignment/`: the assignment graph. Until the topic is known it is a placeholder on a real, well-known subject, the causes of the First World War (51 dated nodes: 20 major, 31 minor; a paragraph thesis; a root; book sources). A follow-up todo replaces it with the real content; see [testing](testing.md).
+- `content/assignment/`: the assignment graph, the causes of the American Civil War (45 dated nodes: 15 major, 30 minor; a paragraph thesis; the root `secession-and-fort-sumter`; six categories; the same two sources on every node). Its shape is checked by `sidebar.spec.ts`; see [testing](testing.md).
 - `content/README.md`: what each graph folder is.
 
 ## How it works
@@ -45,6 +45,7 @@ If any step fails, nothing is deployed, and the last good version stays online.
 
 ## Changes
 
+- 2026-12-09: `content/assignment/` holds the real assignment graph, "What caused the Civil War?", in place of the First World War placeholder: 15 major and 30 minor dated nodes (1803–1861), with the categories `legislative`, `judicial`, `political`, `territorial`, `social` and `violence`. The author's two sources are on every node, because `overview.md` has no `sources` field. Every edge has a `strength`, written on both ends: `strong` for a direct cause within the same theme (the Mexican-American War line, for example), `moderate` for some causality, `weak` for only a thematic link or the same people involved. `cg check content/*` reports no problems; `sidebar.spec.ts` checks the new shape. **Not yet published:** the author proofreads it in `trunk serve` before committing and pushing.
 - 2026-12-08: `content/assignment/` holds the placeholder graph ("What caused the First World War?", 51 nodes) in place of the stub, and the landing page goes straight to it while it is the only visible graph ([M6](../roadmap.md)). `cg check content/*` reports no problems for it. **Not yet published:** the push that deploys it waits for the user's approval.
 - 2026-12-08: The e2e step runs the Playwright suite against a release build with test hooks, and keeps traces of a failed run ([M2](../roadmap.md)).
 - 2026-12-08: The stress, check and bundle steps run `cg` for real; `content/assignment/` gets a placeholder `overview.md` so that the check passes ([M1](../roadmap.md)).

@@ -148,6 +148,7 @@ export interface Bundle {
     kind: 'major' | 'minor';
     category: string | null;
     date: { start: number; end: number } | null;
+    sources: string[];
   }[];
   edges: { source: string; target: string; strength: 'weak' | 'moderate' | 'strong' }[];
 }

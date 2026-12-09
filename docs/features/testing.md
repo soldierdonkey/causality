@@ -7,7 +7,7 @@ The test graphs and the end-to-end suite. Unit tests live with each crate and ar
 - `content/_feature-test/`: uses every feature (24 nodes; BCE nodes in `nodes/bce/`), with `images/test-pattern.png`.
 - `content/_feature-test-undated/`: the same features with no dates, so free mode (14 nodes), with its own `images/test-pattern.png`.
 - `content/_stress/` (generated, not tracked): from `cg stress`.
-- `content/assignment/`: the assignment graph (a placeholder on the causes of the First World War), owned by [publishing](publishing.md).
+- `content/assignment/`: the assignment graph (the causes of the American Civil War), owned by [publishing](publishing.md).
 - `e2e/package.json`, `e2e/package-lock.json`: the suite's only dependency, `@playwright/test` (pinned), and the scripts `build`, `e2e` and `test`.
 - `e2e/playwright.config.ts`: Chromium with SwiftShader, `baseURL`, and the `webServer` that serves the build.
 - `e2e/serve.mjs`: a static file server for `crates/app/dist-e2e/` (no dependencies).
@@ -33,7 +33,7 @@ The test graphs and the end-to-end suite. Unit tests live with each crate and ar
 | `_feature-test` | **Every feature in one graph** (list below) |
 | `_feature-test-undated` | The same features with **no dates**. Checks that free mode takes over when the timeline turns off, and has a renamed `relation`. |
 | `_stress` | `cg stress --nodes 200 --minor-ratio 0.8`, for performance and level of detail |
-| `assignment` | The real deliverable, and a realistic demo of what students and professors will see. Until the topic is known it holds placeholder content of the target shape on a real subject, the causes of the First World War: dated, causal, 20 major and 31 minor nodes, a paragraph-length thesis, and sources. `sidebar.spec.ts` checks its shape. |
+| `assignment` | The real deliverable, and a realistic demo of what students and professors will see. The causes of the American Civil War: dated, causal, 15 major and 30 minor nodes, a paragraph-length thesis, and sources on every node. `sidebar.spec.ts` checks its shape. |
 
 **`_feature-test` must contain:**
 - every date form: BCE, approximate, year, month and day precision;

@@ -106,23 +106,23 @@ test('a graph without dates has no date range', async ({ page }) => {
 test('the published assignment graph has the shape the assignment asks for', async ({ page }) => {
   await openGraph(page, 'assignment', '', { sidebar: true });
   const b = await bundle(page, 'assignment');
-  // About 20 major and 30 minor nodes, all dated, with a paragraph-length thesis.
+  // 15 major and 30 minor nodes, all dated and with sources, and a paragraph-length thesis.
   const major = b.nodes.filter((n) => n.kind === 'major').length;
-  expect(major).toBeGreaterThanOrEqual(18);
-  expect(major).toBeLessThanOrEqual(22);
-  expect(b.nodes.length - major).toBeGreaterThanOrEqual(26);
-  expect(b.nodes.length - major).toBeLessThanOrEqual(34);
+  expect(major).toBe(15);
+  expect(b.nodes.length - major).toBe(30);
   expect(b.nodes.every((n) => n.date)).toBe(true);
+  expect(b.nodes.every((n) => n.sources.length > 0)).toBe(true);
   expect(b.overview.thesis!.length).toBeGreaterThan(400);
   await expect(page.locator('.sidebar-title')).toHaveText(b.overview.title);
-  await expect(page.locator('.sidebar-thesis')).toContainText('not the work of one villain');
+  await expect(page.locator('.sidebar-thesis')).toContainText('The Civil War was caused by slavery.');
   await expect(page.locator('.index-count')).toHaveText(`(${b.nodes.length})`);
-  // Every node opens with sources, and the first view is on the root.
+  // The essay links to the root, which opens with its sources.
   expect((await nodes(page)).length).toBe(b.nodes.length);
-  await page.locator('.sidebar-essay a.wiki-link[data-node="great-powers-at-war"]').click();
+  await page.locator('.sidebar-essay a.wiki-link[data-node="secession-and-fort-sumter"]').click();
   await overlayPhase(page, 'open');
-  await expect(page.locator('#overlay-title')).toHaveText('The Great Powers go to war');
-  await expect(page.locator('.overlay-sources li').first()).toBeVisible();
+  await expect(page.locator('#overlay-title')).toHaveText('Secession and Fort Sumter');
+  await expect(page.locator('.overlay-sources li')).toHaveCount(2);
+  await expect(page.locator('.overlay-sources a').first()).toHaveAttribute('href', /^https:\/\/www\.youtube\.com\//);
 });
 
 test('the time scale can be compacted, and put back', async ({ page }) => {

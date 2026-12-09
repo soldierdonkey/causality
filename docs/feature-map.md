@@ -44,7 +44,7 @@ Paths are repo-relative. **(planned)** marks paths that don't exist yet. Remove 
 | testing | `e2e/tests/` | The e2e scenarios (`graph`, `drag`, `persistence`, `overlay`, `navigation`, `sidebar`, `index`, `filters`, `routing`) and `window.__cgTest` helpers |
 | testing | `crates/app/dist-e2e/` (generated, not tracked) | The release build with `test-hooks` that e2e runs against |
 | testing | `crates/app/src/test_hooks.rs` | `window.__cgTest`, only with the `test-hooks` feature |
-| publishing | `content/assignment/` | The assignment graph (a placeholder on the causes of the First World War until the topic is known) |
+| publishing | `content/assignment/` | The assignment graph (the causes of the Civil War) |
 | publishing | `content/README.md` | What each graph folder is |
 
 ## Tooling and docs

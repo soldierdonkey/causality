@@ -1,27 +1,29 @@
 ---
-title: "What caused the First World War?"
+title: "What caused the Civil War?"
 thesis: >
-  The war of 1914 was not the work of one villain or one mistake but of a system that could not
-  contain a local crisis. After 1871 a united Germany sat at the centre of Europe. Bismarck kept
-  the peace by isolating France, but once he was gone the alliances hardened into two armed camps,
-  and Germany's fleet and its claim to world power drove Britain toward France and Russia. Each
-  crisis from Morocco to the Balkan Wars ended without a general war and taught the powers that
-  backing down was costly and that military plans, not diplomats, set the pace. In July 1914 the
-  assassination at Sarajevo gave Austria-Hungary its chance to break Serbia; Germany's blank
-  cheque, Russia's mobilisation and the Schlieffen Plan's rigid timetable then turned a Balkan
-  quarrel into a continental war, and the invasion of Belgium brought in Britain.
-root: great-powers-at-war
+  The Civil War was caused by slavery. By 1800, slavery had been a part of
+  American society for nearly two hundred years. However, it was the question
+  of whether slavery would spread to the West that split the country in two. Each
+  attempt to resolve this question made the divide worse: the
+  [[missouri-compromise|Missouri Compromise line]], the [[compromise-of-1850]],
+  [[kansas-nebraska-act|popular sovereignty]], and
+  *[[dred-scott-v-sandford|Dred Scott]]*. Each failure convinced antislavery
+  Northerners that the slaveholding South was plotting against their free way
+  of life. These failures also broke apart the national parties that held the
+  Union together. [[election-of-1860|Abraham Lincoln's victory]] was won on
+  a promise to stop slavery's expansion, and as a result, the South
+  [[secession-and-fort-sumter|seceded]] to protect slavery.
+root: secession-and-fort-sumter
 categories:
+  legislative: "#2e86c1"
+  judicial: "#7d3c98"
   political: "#b03a2e"
-  military: "#566573"
-  economic: "#2e86c1"
+  territorial: "#1e8449"
   social: "#b9770e"
+  violence: "#4d5656"
 ---
 
-This graph traces the causes of the First World War as a chain of events from the founding of the German Empire in 1871 to the declarations of war in the summer of 1914. It is a worked example for the assignment: it stands in for the real topic, and shows how a graph reads in the app.
+**How to read it.** Time flows from left to right. A solid box denotes a major event, while a pale box with a colored edge is a minor event that explains a major one. Color is the type of cause: legislative, judicial, political, territorial expansion, social and moral, or violence. Arrows point from cause to effect. Click an event to learn more.
 
-**How to read it.** Time runs left to right. A solid box is a major event; a pale box with a coloured edge is a minor event that helps explain a major one. Colour is the kind of cause: political and diplomatic, military, economic, or social. An arrow points from a cause to its effect, and its thickness is how strongly the cause is argued to have mattered. Hover over an arrow for the reason, or open an event to see the arrows as buttons at its sides.
+Start with the final event, [[secession-and-fort-sumter]], and follow its causes back, or begin with [[louisiana-purchase]] and follow its effects to the start of the Civil War.
 
-**Where historians disagree.** Fritz Fischer argued in the 1960s that Germany's leaders sought a war to win world power. Later work, notably Christopher Clark's, spreads the responsibility over the leaders of all the powers and stresses how the alliance system made each decision depend on the others. The graph tries to show the pieces that all sides accept: the alliance blocs, the arms race, the Balkan crises, and the July decisions. Start with the final event, [[great-powers-at-war]], and follow its causes back, or begin with [[german-empire-proclaimed]] and follow its effects forward.
-
-Sources are listed at the bottom of each event. The surveys by Clark, MacMillan and Joll and Martel cover the whole story and are the best places to continue.
