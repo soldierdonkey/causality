@@ -32,7 +32,9 @@ Settled on 2026-12-08. Change them here if the plan changes, and update the feat
 | Who drags | Both authors and readers; there is no separate layout mode |
 | Layout persistence | localStorage, plus write-back into the `.md` files |
 | Node style | Uniform rounded rectangles with the title inside |
-| Clicks in the overlay margin | Empty space closes the overlay; a node or arrow navigates |
+| Clicks in the overlay margin | A click on empty margin closes the overlay. The margins are plain background, with no map nodes or arrows to click ([viewer-m4-overlay](todo/viewer-m4-overlay.md)). |
+| Connections in the overlay | Arrow buttons in the side margins, one per connection (causes left, effects right), and the "Caused by" / "Led to" footer lists. Navigation is built in M5. |
+| Overlay margins | Fixed 96 px at the sides and 32 px above and below, plain background; the panel and its text take the rest of the width |
 | Arrow click on the canvas | Flies to frame both endpoint nodes |
 | Viewer editing | Read-only |
 | Sidebar contents | Thesis and essay, legend, filters, and a collapsible index |
@@ -54,3 +56,4 @@ Settled on 2026-12-08. Change them here if the plan changes, and update the feat
 ## Notes
 
 - 2026-12-08: Two rounds of questions were resolved in chat. The single-file plan was then split into these docs. The BCE convention was added during the split: authors write the years historians use, so an ISO-style astronomical year 0 would confuse them.
+- 2026-12-08: Overlay margins: `/resolve` on [viewer-m4-overlay](todo/viewer-m4-overlay.md) replaced "a node or arrow navigates" in the margin with plain-background margins and arrow buttons. Reason: the widest text box matters more than seeing the surroundings, and the footer lists keep the edge labels.
