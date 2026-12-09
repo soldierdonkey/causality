@@ -10,7 +10,7 @@ mod scene;
 mod segments;
 pub mod text;
 
-pub use camera::{Camera, SCALE_MAX, SCALE_MIN};
+pub use camera::{Camera, FRAME_SCALE_MAX, FLY_MS, Flight, OVERLAY_FLY_MS, SCALE_MAX, SCALE_MIN};
 pub use nodes::{NodeInstance, hex};
 pub use pick::{EDGE_HIT_PX, Hit, Picker};
 pub use scene::{Emphasis, NodeKind, Rect, Scene, SceneEdge, SceneNode, SceneWhisker, Strength};

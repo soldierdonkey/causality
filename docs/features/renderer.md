@@ -7,7 +7,7 @@ The `cg-renderer` crate. It draws a `Scene` (node boxes, whiskers, edges, titles
 - `crates/renderer/Cargo.toml`: wgpu 31 (`webgl` and `wgsl` features only), bytemuck; on `wasm32` only, web-sys, js-sys and wasm-bindgen for Canvas2D text; naga as a dev-dependency.
 - `crates/renderer/src/lib.rs`: `Renderer` (`new`, `resize`, `set_scene`, `render(camera, gridlines)`, `title_truncated`), `RendererError`, the `Pipelines` helper.
 - `crates/renderer/src/scene.rs`: `Scene`, `SceneNode`, `SceneWhisker`, `SceneEdge`, `Strength`, `NodeKind`, `Emphasis`, `Rect` (world-space rectangles and `Scene::bounds`).
-- `crates/renderer/src/camera.rs`: `Camera { center, scale }`, `world_to_screen`, `screen_to_world`, `visible`, `pan_by`, `zoom_at`, `clamp_to`, `fit`; `SCALE_MIN`, `SCALE_MAX`. Planned for M5: `frame()` and the fly-to animation.
+- `crates/renderer/src/camera.rs`: `Camera { center, scale }`, `world_to_screen`, `screen_to_world`, `visible`, `pan_by`, `zoom_at`, `clamp_to`, `fit`, `frame`; `Flight` (the fly-to path); `SCALE_MIN`, `SCALE_MAX`, `FRAME_SCALE_MAX`, `FLY_MS`, `OVERLAY_FLY_MS`.
 - `crates/renderer/src/nodes.rs`, `crates/renderer/src/shaders/nodes.wgsl`: node styles (`NodeStyle`, `style()`, shared with titles and whiskers) and instanced SDF rounded rectangles with border, glow and the pill morph (`NodeInstance`, `hex()`).
 - `crates/renderer/tests/shaders.rs`: checks that every shader validates and translates to GLSL ES 3.0, as WebGL2 needs.
 - `crates/renderer/src/segments.rs`, `crates/renderer/src/shaders/segments.wgsl`: anti-aliased straight segments (`SegmentInstance`), width in CSS pixels: whiskers and their caps (`whiskers()`), and the time gridlines (`Gridline`, `gridlines()`).
@@ -78,8 +78,8 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 - `Camera { center, scale }`: `center` is the world point in the middle of the canvas, `scale` is CSS pixels per world unit.
 - `pan_by(delta)` moves the view with the pointer. `zoom_at(anchor, factor, viewport)` keeps the world point under the cursor fixed, with the scale clamped to `SCALE_MIN`–`SCALE_MAX` (0.2×–4×).
 - `clamp_to(bounds)` keeps the center inside the graph's bounds, so the graph can't be scrolled out of sight.
-- `Camera::fit(bounds, viewport, padding)` frames the whole graph. `frame(a, b)` frames two nodes (M5, used for [arrow clicks](navigation.md)).
-- **Fly-to** is a smooth zoom-and-pan in the van Wijk–Nuij style (zoom out, pan, zoom in). It lasts about 500–700 ms, longer for longer distances. With reduced motion it becomes a 150 ms crossfade-like jump.
+- `Camera::fit(bounds, viewport, padding)` frames the whole graph. `Camera::frame(a, b, viewport, padding)` is `fit` of two rectangles, never zoomed in past `FRAME_SCALE_MAX` (1.5), so two close nodes aren't blown up (used for [arrow clicks](navigation.md)).
+- **Fly-to** is `Flight::new(from, to, viewport_width)`: a smooth zoom-and-pan along the path of van Wijk and Nuij's "Smooth and efficient zooming and panning" (ρ = √2): the view zooms out while it pans, then in. `at(t)` gives the camera at `t` (0 to 1) of the way, easing in and out (smoothstep), exact at both ends, with the scale kept within `SCALE_MIN`–`SCALE_MAX`. A move with no pan is a pure zoom at a constant factor per step. `duration_ms()` is 500 ms for a short flight up to 700 ms for a long one (path length 2 and over); the caller may cap it, as the [overlay](navigation.md) does with `OVERLAY_FLY_MS` (400). The renderer only supplies the math; the app's frames drive it (`canvas::fly_to`). With reduced motion the app jumps to the end instead.
 
 **Picking.** `Picker::new(&scene)` puts every node rectangle and every segment of every `EdgePath` (the same sampled curves that are drawn) into a grid of 256-unit cells; segments are inserted with the widest band they can have (at `SCALE_MIN`). `pick(world_point, scale) -> Option<Hit>` looks only at the point's cell: a node whose box contains the point wins (the last one drawn, if several), else the nearest edge within 7 CSS px of its curve (a 14 px band, `EDGE_HIT_PX`), which includes the arrowhead. The app converts the pointer with `Camera::screen_to_world` and rebuilds the picker only when positions change.
 
@@ -95,6 +95,8 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 | --- | --- | --- | --- |
 | `SCALE_MIN` / `SCALE_MAX` | `camera.rs` | 0.2 / 4.0 | Zoom limits |
 | `FLY_MS` | `camera.rs` | 500–700, by distance | Fly-to duration |
+| `OVERLAY_FLY_MS` | `camera.rs` | 400 | The longest a fly-to takes while the overlay is open |
+| `FRAME_SCALE_MAX` | `camera.rs` | 1.5 | `Camera::frame` never zooms in past this |
 | `WHISKER_WIDTH_PX` / `WHISKER_CAP` / `WHISKER_ALPHA` | `segments.rs` | 1.5 px / 20 units / 0.55 | Whisker line width, cap height, opacity |
 | `EDGE_HIT_PX` | `pick.rs` | 14 | Width of the clickable band around an edge |
 | `EDGE_BEND` | `edges.rs` | 0.15 (max 120 units) | Curve bend, as a fraction of the distance |
@@ -112,13 +114,15 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 - Whiskers (unit): a line and two caps at the node's height, greyed with the node; `Scene::bounds` includes them.
 - Text (unit, with `StubText`): one-line titles and pen positions, wrapping between words, "…" on the second line, a word too long for a line, non-ASCII titles; atlas packing without overlaps, level choice, dropping levels when too tall; mip averaging; glyph quads centered in the box at every level.
 - `tests/shaders.rs`: every WGSL shader (with `common.wgsl` prepended) parses, validates, and translates to GLSL ES 3.0 with naga, so shader errors show up in `cargo test` instead of in the browser.
-- Camera math for `frame` (M5). Native.
+- `Camera::frame` shows both rectangles within the padding and is capped at `FRAME_SCALE_MAX`; `Flight` starts and ends on its cameras, zooms out on a long pan, moves the center only forward, zooms at a constant factor when there is no pan, keeps the scale within limits, and takes longer for longer flights. Native.
 - Picking (unit): inside boxes, the edge band at two scales, reverse edges, arrowheads, nodes over edges and over each other.
 - Performance: `content/_stress/` at 60 fps on a typical laptop, read from the `?debug` readout while panning; record the figure and the machine in Changes.
 - e2e ([testing](testing.md)): every node and edge drawn, hover lighting, tooltips, context loss.
 - By hand: text sharpness at every zoom level, and how the level-of-detail transitions look.
 
 ## Changes
+
+- 2026-12-08: `Camera::frame` and `Flight` (the van Wijk–Nuij fly-to) added, with native tests ([M5](../roadmap.md), [navigation](navigation.md)). 60 fps check: on `_stress` (1440×900 CSS px) in headless Chromium with ANGLE Metal on an Apple M3 MacBook, a fly-to ran 33 frames in 538 ms (**61 fps**) and `render` took 0.4–0.6 ms. No per-frame rendering code changed.
 
 - 2026-12-08: With dragging, the scene is uploaded again every frame the layout moves. 60 fps check in [layout](layout.md#changes): 59–60 fps on `_stress` while dragging ([M3](../roadmap.md)).
 - 2026-12-08: 60 fps check: `_stress` (200 nodes, 1440×900 CSS px at 2× pixel ratio) panned continuously for 4 s at 0.2× and zoomed in reads **60 fps, 0.7 ms per `render`** on an Apple M3 MacBook (headless Chromium, ANGLE Metal; 241 frames in 4.0 s) ([M2](../roadmap.md)).
