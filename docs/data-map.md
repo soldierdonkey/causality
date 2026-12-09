@@ -24,6 +24,7 @@ There are three kinds of data:
 | Graph bundle | `crates/app/graphs/<graph>.json` | JSON | `cg bundle` | app |
 | Graph list | `crates/app/graphs/index.json` | JSON | `cg bundle` | app (landing page) |
 | Saved layout | browser localStorage, key `cg:layout:<graph-id>` | JSON | app | app |
+| Sidebar state | browser localStorage, key `cg.sidebar.open` | `"true"` or `"false"` | app | app ([sidebar](features/sidebar.md)) |
 | Layout download | `<graph-id>-layout.zip` | zip of `.md` files + `layout.json` | app | author (upload to GitHub), `cg apply-layout` |
 
 ---

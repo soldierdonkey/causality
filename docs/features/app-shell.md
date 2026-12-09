@@ -1,44 +1,31 @@
 # app-shell
 
-The `cg-app` crate's frame. It mounts the Leptos app and holds the app state. It runs the render loop, routes pointer events between the canvas and the DOM, and draws the time ruler, tooltips and landing page. It also covers the workspace files. The overlay, navigation, sidebar, filters and persistence have their own docs.
+The `cg-app` crate's frame. It mounts the Leptos app and holds the app state. It runs the render loop, routes pointer events between the canvas and the DOM, and draws the time ruler, tooltips and landing page. It also covers the workspace files. The overlay, navigation (including routing), sidebar, filters and persistence have their own docs.
 
 ## Files
 
 - `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`: the workspace (edition 2024, shared `[workspace.dependencies]`, a size-optimized release profile), and the stable toolchain with the `wasm32-unknown-unknown` target.
 - `crates/app/Cargo.toml`: leptos 0.8 (`csr`), `cg-content-model`, `cg-layout`, `cg-renderer`, wgpu (for `SurfaceTarget::Canvas`), web-sys, js-sys, wasm-bindgen, serde_json; the `test-hooks` feature ([testing](testing.md)). zip and flate2 are for the layout download ([persistence](persistence.md)); pulldown-cmark is for the [viewer](viewer.md)'s Markdown.
 - `crates/app/index.html`: the Trunk entry point (`data-wasm-opt="z"` in release builds). `<link data-trunk rel="copy-dir" href="graphs">` copies the bundle into `dist/`; Trunk fails if the folder is missing, so run `cg bundle` first.
-- `crates/app/style.css`: `@font-face` for Source Sans 3, page layout (full-window `.graph-canvas`, `.canvas-error`); later overlay and sidebar styles, transitions.
+- `crates/app/style.css`: `@font-face` for Source Sans 3, page layout (`.app`, `.canvas-area` beside the sidebar, `.graph-canvas`, `.canvas-error`, `.notice`, `.landing*`), and the overlay, sidebar and ruler styles.
 - `crates/app/fonts/`: Source Sans 3 regular and bold (`.otf.woff2`), copied to `dist/fonts/` by `<link data-trunk rel="copy-dir" href="fonts">`. License: `THIRD_PARTY_NOTICES.md`.
-- `crates/app/src/main.rs`: mounts the app and the canvas, loads the graph, and shows a message if loading or the renderer fails.
-- `crates/app/src/load.rs`: fetches `graphs/index.json` and the chosen `<graph>.json`, and checks `bundle_version`.
+- `crates/app/src/main.rs`: mounts the app (`App`) and starts the page (`boot`): the landing page, or the graph the URL names with its sidebar, canvas and router; shows a message if loading or the renderer fails.
+- `crates/app/src/load.rs`: `load_index` fetches `graphs/index.json`; `load_graph` fetches `<graph>.json` and checks `bundle_version`; `debug()` reads `?debug`.
 - `crates/app/src/scene.rs`: builds the renderer's `Scene` from the `Graph` and its `LayoutState` (colors, kinds, root, edges, whiskers); `apply_hover` (hover lighting); `edge_tooltip`; `BACKGROUND`.
-- `crates/app/src/state.rs` (planned): `AppState`.
 - `crates/app/src/canvas.rs`: `start` (which restores a saved layout and returns the canvas state for the buttons), renderer setup, sizing the canvas to the window and the device pixel ratio, `request_redraw()`, pointer events (drag, pan, zoom, hover through `Picker`, the arrow click), stepping the layout (`CanvasState::advance`), the fly-to (`fly_to`, `step_fly`), the pinned arrow (`pin_edge`), `initial_camera`, the tooltip timer.
 - `crates/app/src/ruler.rs`: the `Ruler` component, `ticks()` (adaptive steps from millennia to months) and `gridlines()`.
 - `crates/app/src/overlay.rs`, `crates/app/src/dive.rs`, `crates/app/src/panel.rs`, `crates/app/src/markdown.rs`: the node overlay ([viewer](viewer.md)); `canvas.rs` opens it on a click and gives it the canvas to move.
 - `crates/app/src/tooltip.rs`: the `Tooltip` component (a DOM tooltip at the pointer), `PinnedLabel` (the label of a pinned arrow, [navigation](navigation.md)), `Tip`, `TOOLTIP_DELAY_MS`.
-- `crates/app/src/nav.rs`: the navigation actions ([navigation](navigation.md)).
-- `crates/app/src/landing.rs` (planned): the graph list at `#/`.
+- `crates/app/src/nav.rs`, `crates/app/src/router.rs`: the navigation actions and URL routing ([navigation](navigation.md)).
+- `crates/app/src/sidebar.rs`, `crates/app/src/node_index.rs`, `crates/app/src/filters.rs`: the sidebar ([sidebar](sidebar.md), [filters](filters.md)).
+- `crates/app/src/landing.rs`: `listed` (which graphs the landing page shows) and the `Landing` component.
 - `crates/app/graphs/` (generated, not tracked): output of `cg bundle`.
 
 ## How it works
 
-**Loading.** On start, `load.rs` fetches `graphs/index.json` and reads the URL hash once: `#/<graph>` picks that graph; with no hash it takes the first graph that isn't hidden (the first of any if all are hidden). An unknown id, a failed fetch or a different `bundle_version` shows a message instead of the canvas. M6's router replaces the hash reading with the same URL shape. The canvas waits for both weights of the font (`document.fonts.load`, `FONT_FAMILY`), then places the graph with `LayoutState::new` and draws the `Scene` that `scene.rs` builds.
+**Loading.** On start, `boot` (`main.rs`) fetches `graphs/index.json` and reads the route from the URL hash ([navigation](navigation.md#how-it-works)): `#/<graph>` (or `#/<graph>/<node>`) loads that graph; `#/` or no hash shows the landing page. An unknown id, a failed fetch or a different `bundle_version` shows a message instead of the canvas. For a graph it builds the sidebar's data, waits a tick so the page lays the sidebar out, and starts the canvas. The canvas waits for both weights of the font (`document.fonts.load`, `FONT_FAMILY`), then places the graph with `LayoutState::new` and draws the `Scene` that `scene.rs` builds.
 
-**State.**
-
-```rust
-struct AppState {
-    graph: Graph,                          // immutable after load
-    layout: RwSignal<LayoutState>,         // cg-layout
-    camera: RwSignal<Camera>,              // cg-renderer
-    selected: RwSignal<Option<NodeId>>,    // node open in the overlay
-    focus_edge: RwSignal<Option<EdgeId>>,  // edge framed by an arrow click
-    hovered: RwSignal<Option<Hit>>,
-    filter: RwSignal<Filter>,
-    sidebar_open: RwSignal<bool>,
-}
-```
+**State.** The graph, its layout, the `Scene`, the camera, the hover and the pinned arrow live in `CanvasState` (`canvas.rs`), shared as `Rc<RefCell<…>>` on the one thread; the DOM layers get their data through signals. The page's signals are in `Page` (`main.rs`): the sidebar's data and open flag, the `Filter`, the tooltips, the ruler's ticks, the notice and the error. What the overlay shows is decided by the URL ([navigation](navigation.md)), not by a signal.
 
 **Render loop.**
 - `request_redraw()` schedules at most one `requestAnimationFrame`. The first frame, a window resize, a pan, a zoom, a hover change and a restored WebGL context call it; nothing else does, so an idle page draws nothing. So does a drag; while the layout simulation is awake, each frame schedules the next.
@@ -73,17 +60,17 @@ The wheel and trackpad pinch (a wheel event with `ctrlKey`) zoom at the cursor; 
 
 **First view** (`initial_camera`). With a root: centered on it at the scale that would fit the whole graph (`Camera::fit` with `FIT_PADDING_PX`), between `INITIAL_SCALE_MIN` and `INITIAL_SCALE_MAX`. Without one: `Camera::fit` over the whole graph; if that would be smaller than `INITIAL_SCALE_MIN` (titles unreadable), `INITIAL_SCALE_MIN` on the graph's middle.
 
-The DOM layers (sidebar, overlay) sit above the canvas and receive their own events.
+**Page layout.** `.app` holds the [sidebar](sidebar.md) and `.canvas-area`, which starts at `--canvas-left` (the sidebar's width while it is open, else 0). The canvas fills the area; the time ruler, layout buttons, tooltips, the pinned arrow's label and the notice are positioned inside it (`position: absolute`), so they line up with the canvas's own pointer coordinates. The overlay covers the same area. When the area is resized by the sidebar, a `ResizeObserver` (the window's `resize` handler) resizes the drawing buffer and moves the camera so nodes keep their place in the window. The DOM layers receive their own events.
 
 **Time ruler** (timeline mode only):
 - A DOM strip pinned to the top of the canvas, hidden in free mode.
 - Every drawn frame, `ruler::ticks` turns the visible x range into dates through `LayoutState::timeline()`, and picks the smallest step that keeps ticks `MIN_TICK_SPACING_PX` (90) apart: 1–5000 years, or 1, 3 or 6 months once a year is wide enough. Year ticks fall on round years as historians count them (1900, 100 BCE; never "1 BCE" for a step above 1). Labels use content-model's `format_year` and `MONTHS`; in month mode, January ticks show the year in bold.
 - Ticks are placed with `Camera::world_to_screen`, so they line up with the canvas, and the renderer draws a faint gridline under each (`ruler::gridlines` → `Renderer::render`). The signal is only set when the ticks change.
 
-**Landing page.** `#/` lists the graphs in `index.json`. Hidden (`_`) graphs are listed only with `?debug`. If there is exactly one visible graph, the page goes straight to it.
+**Landing page.** `#/` lists the graphs in `index.json` as links to `#/<graph>` (`landing::listed`, the `Landing` component). Hidden (`_`) graphs are listed only with `?debug`, tagged "test graph". If exactly one graph is listed, there is nothing to choose and `#/` replaces itself with `#/<graph>` (no history entry). The graph isn't started behind the landing page, and a click on a link reloads the page into it. With no graphs listed it says so.
 
 **Accessibility.**
-- The canvas is `aria-hidden`. The sidebar's [index](sidebar.md) is the accessible version of the graph.
+- The canvas is `aria-hidden`. The sidebar's [index](sidebar.md) is the accessible version of the graph: every node is a real button, reachable from the keyboard.
 - Color is never the only signal: categories are named in the legend and the overlay, and kinds differ in fill and font weight.
 - `prefers-reduced-motion` is checked by each animation when it starts (the overlay reads it every time a node opens). Animations become a 150 ms crossfade.
 
@@ -102,12 +89,13 @@ The DOM layers (sidebar, overlay) sit above the canvas and receive their own eve
 ## Tests
 
 - Unit (ruler): decade steps zoomed out, month steps zoomed in, BCE ticks on round historian years, screen x matching the camera.
-- Unit: the `?debug` flag, `apply_hover` for a node and an edge, `edge_tooltip` with and without a label; graph choice from the hash.
-- e2e ([testing](testing.md)): the graph loads and the node and edge counts match the bundle; the default graph and an unknown graph; pan and cursor-anchored zoom; hover lighting; tooltips; the ruler only in timeline mode; no frames while idle; recovery from a lost WebGL context; the `?debug` readout. Later: `?debug` lists the test graphs on the landing page.
+- Unit: the `?debug` flag, `apply_hover` for a node and an edge, `edge_tooltip` with and without a label; the hash forms (`router.rs`); which graphs the landing page lists (`landing.rs`).
+- e2e ([testing](testing.md)): the graph loads and the node and edge counts match the bundle; `#/` goes to the only visible graph, and an unknown graph shows a message; pan and cursor-anchored zoom; hover lighting; tooltips; the ruler only in timeline mode; no frames while idle; recovery from a lost WebGL context; the `?debug` readout. `?debug` lists the test graphs on the landing page, and its links work (`routing.spec.ts`).
 - By hand: no CPU use when idle (check the browser's performance panel). e2e checks that no frames are drawn while idle.
 
 ## Changes
 
+- 2026-12-08: The page is a sidebar beside a canvas area, the app starts from the URL (landing page, graph, or a node open), and the canvas follows the sidebar's width ([M6](../todo/sidebar-m6-sidebar-filters-routing.md)). Checked: unit and e2e; screenshots of `_feature-test` and `assignment` with the sidebar open and collapsed.
 - 2026-12-08: A click on an arrow frames and pins it, the camera can fly (`fly_to`), the first view is centered on the root, and the canvas gained `nav.rs` and the pinned label ([M5](../roadmap.md), [navigation](navigation.md)).
 
 - 2026-12-08: A click on a node opens its overlay; while it is open the canvas takes no pan, zoom, drag or hover, and the overlay's transition sets the camera and draws frames itself (`set_modal`, `draw_now`) ([M4](../roadmap.md)).
@@ -125,3 +113,4 @@ The DOM layers (sidebar, overlay) sit above the canvas and receive their own eve
 - `cargo test --workspace` builds `cg-app` natively too. Code that only exists on wasm (such as `wgpu::SurfaceTarget::Canvas`) needs a `cfg(target_arch = "wasm32")` gate with a native stub, as in `canvas.rs`.
 - Run `trunk` from `crates/app/`. Run `cg bundle … --out crates/app/graphs` first, or the app has nothing to load.
 - Routing uses the URL hash (`#/…`), so GitHub Pages never needs to serve unknown paths ([publishing](publishing.md#gotchas)).
+- Anything positioned over the canvas must be inside `.canvas-area` ([sidebar](sidebar.md#gotchas)).

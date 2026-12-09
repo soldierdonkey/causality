@@ -8,7 +8,7 @@ The overlay that shows a node's Markdown. Clicking a node opens it as if the cam
 - `crates/app/src/nav.rs`: the actions the overlay's links call ([navigation](navigation.md)).
 - `crates/app/src/dive.rs`: the transition's geometry as a pure function, `pose(&Dive, p)`; `dive_camera`; the constants.
 - `crates/app/src/panel.rs`: `Panel`, the plain data the overlay shows for one node, built from the `Graph` by `build`; the footer lists' order.
-- `crates/app/src/markdown.rs`: pulldown-cmark → HTML, with the link and wiki-link rules below. The [sidebar](sidebar.md) will use it too.
+- `crates/app/src/markdown.rs`: pulldown-cmark → HTML, with the link and wiki-link rules below. The [sidebar](sidebar.md) uses it too, for the essay.
 - `crates/app/style.css`: the `.overlay*` rules, `--paper`, `--overlay-side`, `--overlay-vertical`.
 - `crates/app/src/canvas.rs`: a click on a node opens it (`Handle::open`); `set_modal` stops the canvas taking input while the overlay is open; `draw_now` draws a frame for the driver.
 - `crates/app/src/main.rs`, `crates/app/Cargo.toml` (`pulldown-cmark`; web-sys features `DomRect`, `KeyboardEvent`, `MediaQueryList`, `Node`, `NodeList`): the wiring.
@@ -30,11 +30,11 @@ The panel is laid out by CSS at its resting rectangle; each frame it is moved on
 
 Each frame sets the camera, draws the canvas (`canvas::draw_now`), and sets the panel styles in the same animation frame, so they never differ by a frame. When the transition ends, the driver removes the inline styles and the stylesheet decides again.
 
-**Closing** (Esc, ✕, or a click on empty margin) runs `p` downwards through the same function, from wherever it has got to, so closing or reopening halfway retraces the motion. It ends on exactly the camera the reader had before opening. Frames longer than `MAX_FRAME_MS` (250) count as 250 ms, so a slow machine takes about as long, and a hidden tab doesn't jump to the end in one step. Then the dialog closes, the canvas takes input again, and focus returns to the element that had it before opening (the page body if none did).
+**Closing** (Esc, ✕, or a click on empty margin) runs `p` downwards through the same function, from wherever it has got to, so closing or reopening halfway retraces the motion. It ends on exactly the camera the reader had before opening. Frames longer than `MAX_FRAME_MS` (250) count as 250 ms, so a slow machine takes about as long, and a hidden tab doesn't jump to the end in one step. Then the dialog closes, the canvas takes input again, and focus returns to the index entry the reader opened it from, else to the canvas area ([sidebar](sidebar.md)).
 
 **Reduced motion** (`prefers-reduced-motion: reduce`, read each time a node opens): the camera doesn't move; the backdrop, panel and content crossfade over `REDUCED_DURATION_MS` (150).
 
-**Panel layout.** The panel fills a frame with fixed margins of `--overlay-side` (96 px) on the left and right and `--overlay-vertical` (32 px) above and below, over a plain-background backdrop: no map nodes or arrows show in the margins. **In a graph with a timeline** the [time ruler](app-shell.md) stays visible along the top and the panel starts `--overlay-vertical` below it (`--overlay-top` = `--ruler-height`, set by `data-dated` on the dialog). The ruler keeps following the camera while it dives, so its date marks go from decades to years or months, which makes the jump read as a jump through time; its background goes from 90% to fully opaque with the backdrop, so the map doesn't show through it. The text fills the panel's width, with no maximum. A thin bar in the node's color runs along the top. From top to bottom:
+**Panel layout.** The dialog covers the canvas area (`left: var(--canvas-left)`), so the [sidebar](sidebar.md) stays visible beside it. The panel fills a frame with fixed margins of `--overlay-side` (96 px) on the left and right and `--overlay-vertical` (32 px) above and below, over a plain-background backdrop: no map nodes or arrows show in the margins. **In a graph with a timeline** the [time ruler](app-shell.md) stays visible along the top and the panel starts `--overlay-vertical` below it (`--overlay-top` = `--ruler-height`, set by `data-dated` on the dialog). The ruler keeps following the camera while it dives, so its date marks go from decades to years or months, which makes the jump read as a jump through time; its background goes from 90% to fully opaque with the backdrop, so the map doesn't show through it. The text fills the panel's width, with no maximum. A thin bar in the node's color runs along the top. From top to bottom:
 1. The title, then the date in readable form, a category chip (the category name with a dot in the node's color), and a "Minor" tag for minor nodes.
 2. The rendered Markdown body, if any.
 3. **Sources**, if any.
@@ -78,11 +78,12 @@ The panel scrolls inside itself when the content is taller than the window. **Sh
 - Unit: `dive.rs` (the dive camera never zooms out or past `SCALE_MAX`; closed and open states; the panel starts on the node and follows it while the camera moves; the zoom is even; reduced motion keeps the camera), `markdown.rs` (HTML escaped, link rules, wiki links, images, headings), `panel.rs` (date, body, sources, short panel, footer order, `relation` headings).
 - e2e (`overlay.spec.ts`): open by click, with the camera centered on the node at `max(scale, 2)`; Esc, ✕, and clicks left, right, above and below the panel close it and restore the camera exactly; a click inside doesn't close; sources, both lists, the image; web and mail links in a new tab, other links and raw HTML as text, a bare wiki link as the node's title; short panels for a major and a minor node without a body (centered, full width); no input while open; closing halfway through opening; the transition's samples (scale and panel width never go backwards, ends at the resting state); reduced motion; focus return; Tab stays inside; the ruler stays above the panel in a dated graph and its marks change, and the panel starts at 32 px without one; renamed `relation` headings (`_feature-test-undated`); the 200-node `_stress` graph.
 - Navigation from the panel (arrow buttons, footer items, wiki links, the hop) is tested in `navigation.spec.ts` ([navigation](navigation.md#tests)). `overlay.spec.ts` clicks the margin at the top, away from the arrow buttons.
-- Not yet: opening by deep link (M6).
+- Opening by deep link, and the overlay beside the sidebar, are tested in `routing.spec.ts` and `sidebar.spec.ts`.
 - By hand: the transition reads as "diving into the node" and the reverse returns to the same view. See Changes for what has been checked.
 
 ## Changes
 
+- 2026-12-08: The overlay sits over the canvas area beside the sidebar, opens from the URL (deep links), and returns focus to the canvas area or the index entry ([M6](../todo/sidebar-m6-sidebar-filters-routing.md)). Checked: e2e; screenshot with a node open beside the sidebar.
 - 2026-12-08: Arrow buttons in the side margins, footer items as buttons, wiki links as links, and opening another node while open (the hop) added with [navigation](navigation.md) ([M5](../roadmap.md)). Checked as listed there.
 
 - 2026-12-08: In graphs with a timeline the ruler stays above the panel, which starts 32 px below it; the dive rescales its date marks. Checked in screenshots mid-dive and open, and e2e.
@@ -96,6 +97,7 @@ The panel scrolls inside itself when the content is taller than the window. **Sh
 - Leptos's `ElementExt::style` is in scope in `overlay.rs`, so `element.style()` is ambiguous there; use the `css()` helper.
 - The per-frame inline styles (`transform`, `opacity`, `background-color`, `border-radius`) are removed when the transition ends. Don't leave rules for them in `style.css` that assume they are set.
 - `RULER_ALPHA` (0.9) in `overlay.rs` must match the ruler's background in `style.css`; the driver sets the ruler's `background-color` inline while the overlay runs and removes it on close.
-- Deep links arrive with the router in [M6](../roadmap.md).
+- The overlay is opened and closed by the router ([navigation](navigation.md)); `Handle::open` and `close` are not called from the UI directly.
+- The panel's resting rectangle is measured in window coordinates and converted to canvas coordinates (`Handle::measure`), because the canvas starts where the sidebar ends.
 - The arrow buttons and the panel's text fade together through `set_faded` / `clear_faded`; their inline `opacity` is removed like the others when a transition or hop ends.
 - Reactive blocks in `Overlay` must be `Send`, so they reach the `Handle` (an `Rc`) through a `StoredValue::new_local`.

@@ -4,7 +4,7 @@ The last milestone before the assignment: the sidebar (thesis, essay, legend, in
 
 - **Feature:** `sidebar` ([doc](../features/sidebar.md)); also [filters](../features/filters.md), [navigation](../features/navigation.md) (routing), [app-shell](../features/app-shell.md) (landing page), [publishing](../features/publishing.md) (assignment content)
 - **Added:** 2026-12-08
-- **Progress:** 0/9 (keep in sync with the row in [../TODO.md](../TODO.md))
+- **Progress:** 8/9 (keep in sync with the row in [../TODO.md](../TODO.md))
 - **Done when:** the app is live on GitHub Pages with the placeholder `content/assignment/` graph; shared deep links open the right node; a keyboard-only reader can reach every node through the index. The ✅ **assignment ready** flag moves to the follow-up todo that puts the real content in (see Decisions).
 
 ## Decisions
@@ -27,20 +27,21 @@ Settled on 2026-12-08. Change them here if the plan changes.
 
 ## Steps
 
-- [ ] Sidebar panel and collapse (the canvas resizes; the camera offset keeps nodes in place); title and thesis; essay with wiki links
-- [ ] Legend (categories, kinds, root); a click toggles the category filter
-- [ ] Filters: category, kind, date range (overlap rule), minimum edge strength; a Reset filters button; greying in the `Scene`
-- [ ] Index: chronological (undated last) or alphabetical, search, keyboard navigation, focus highlights and pans to the node only if off-screen, focus returns to the entry after the overlay closes
-- [ ] Routing: `#/`, `#/<graph>`, `#/<graph>/<node>`; the hash drives the state (`hashchange`), a graph change reloads the page; Back and Forward; unknown-node notice
-- [ ] Landing page (`?debug` shows test graphs; one visible graph → `#/` replaces itself with `#/<graph>`)
-- [ ] Placeholder `content/assignment/` (real well-known history: about 20 major and 30 minor dated causal nodes, paragraph thesis, real sources)
-- [ ] e2e: sidebar, filters, index, routing
+- [x] Sidebar panel and collapse (the canvas resizes; the camera offset keeps nodes in place); title and thesis; essay with wiki links
+- [x] Legend (categories, kinds, root); a click toggles the category filter
+- [x] Filters: category, kind, date range (overlap rule), minimum edge strength; a Reset filters button; greying in the `Scene`
+- [x] Index: chronological (undated last) or alphabetical, search, keyboard navigation, focus highlights and pans to the node only if off-screen, focus returns to the entry after the overlay closes
+- [x] Routing: `#/`, `#/<graph>`, `#/<graph>/<node>`; the hash drives the state (`hashchange`), a graph change reloads the page; Back and Forward; unknown-node notice
+- [x] Landing page (`?debug` shows test graphs; one visible graph → `#/` replaces itself with `#/<graph>`)
+- [x] Placeholder `content/assignment/` (real well-known history: about 20 major and 30 minor dated causal nodes, paragraph thesis, real sources)
+- [x] e2e: sidebar, filters, index, routing
 - [ ] Publish (push; **user approves**); update docs, CHANGELOG and roadmap
 
 ## Files
 
 - `crates/app/src/sidebar.rs`, `crates/app/src/node_index.rs`, `crates/app/src/filters.rs`, `crates/app/src/router.rs`, `crates/app/src/landing.rs`
 - `content/assignment/`
+- `e2e/tests/sidebar.spec.ts`, `e2e/tests/index.spec.ts`, `e2e/tests/filters.spec.ts`, `e2e/tests/routing.spec.ts`
 
 ## Notes
 
@@ -49,3 +50,6 @@ Settled on 2026-12-08. Change them here if the plan changes.
 - 2026-12-08: Sidebar and canvas layout: considered a canvas that shrinks beside the sidebar, a full-window canvas with the sidebar floating over it (camera inset), and shrinking with an overlay fallback on narrow windows. Chose the shrinking canvas, because the camera, picking and overlay code keep working in the canvas's own coordinates; the user added a camera offset adjustment on collapse so the view doesn't jump.
 - 2026-12-08: The assignment topic is unknown, so the placeholder step keeps the pipeline testable until the real content exists.
 - 2026-12-08: M1 added a minimal `content/assignment/overview.md` (title and thesis only), because CI's `cg check content/*` needs every graph folder to have one. The placeholder step replaces it.
+- 2026-12-08: Built, except the push. The placeholder is the causes of the First World War: 20 major and 31 minor nodes (the 1839 Treaty of London was cut as a node, because one node 30 years before the next doubled the timeline's width). With linear time the graph is still about 21,000 world units wide, since 20 of the 51 nodes fall in 1912–14 and the scale follows the busiest stretch; the first view is the root at scale 0.5, which shows 1913–16. The `eras` option in the roadmap's Later list is what would fix that. The generator that wrote the files was a throwaway script, not kept: the files are plain content now.
+- 2026-12-08: Checks run: `cargo test --workspace`; `cg check content/*` (no errors; `assignment` has no problems); the whole e2e suite on the release build; screenshots of `_feature-test` and `assignment` (sidebar open and collapsed, a node open beside it, filters set, the index filtered). Not run: `_stress` at 60 fps, because `renderer` and `layout` weren't touched. Not checked by hand: the feel of the pan and the dive on a real GPU, and a screen reader (M7).
+- 2026-12-08: The last step, the push that deploys, waits for the user's approval ([publishing](../features/publishing.md)). When it is done: tick it, move the ✅ on M6 in [../roadmap.md](../roadmap.md) to done, remove this todo's row from [../TODO.md](../TODO.md), delete this file, and add the follow-up todo for the real assignment content.

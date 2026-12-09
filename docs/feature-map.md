@@ -25,12 +25,12 @@ Paths are repo-relative. **(planned)** marks paths that don't exist yet. Remove 
 | app-shell | `crates/app/fonts/` | Source Sans 3 (regular, bold) woff2, shared by the canvas titles and the DOM |
 | app-shell | `crates/app/src/tooltip.rs` | DOM tooltips over the canvas, and the pinned arrow's label |
 | app-shell | `crates/app/src/ruler.rs` | Time ruler and the gridlines under it |
-| app-shell | `crates/app/src/state.rs`, `src/landing.rs` (planned) | App state, landing page |
+| app-shell | `crates/app/src/landing.rs` | Landing page: which graphs it lists, and the list |
 | app-shell | `crates/app/graphs/` (generated, not tracked) | `cg bundle` output; Trunk copies it into `dist/` |
 | viewer | `crates/app/src/overlay.rs`, `crates/app/src/dive.rs`, `crates/app/src/panel.rs`, `crates/app/src/markdown.rs` | Overlay panel, the dive transition and its geometry, the panel's data, Markdown rendering, links, images |
-| navigation | `crates/app/src/nav.rs`, `crates/app/src/router.rs` (planned) | Arrow clicks, in-overlay links and arrow buttons, fly-to requests, URL hash routing |
-| sidebar | `crates/app/src/sidebar.rs`, `crates/app/src/node_index.rs` (planned) | Thesis, essay, legend, collapsible index |
-| filters | `crates/app/src/filters.rs` (planned) | Filter state and greying |
+| navigation | `crates/app/src/nav.rs`, `crates/app/src/router.rs` | Arrow clicks, in-overlay links and arrow buttons, fly-to requests, URL hash routing (deep links, Back and Forward) |
+| sidebar | `crates/app/src/sidebar.rs`, `crates/app/src/node_index.rs` | Thesis, essay, legend, collapsible index; the page layout beside the canvas |
+| filters | `crates/app/src/filters.rs` | Filter state and greying |
 | persistence | `crates/app/src/persistence.rs` | localStorage, Reset layout, Download layout |
 
 ## Content and tests
@@ -41,10 +41,10 @@ Paths are repo-relative. **(planned)** marks paths that don't exist yet. Remove 
 | testing | `content/_feature-test-undated/` | The same features with no dates (free mode) |
 | testing | `content/_stress/` (generated, not tracked) | 200-node performance graph from `cg stress` |
 | testing | `e2e/package.json`, `e2e/package-lock.json`, `e2e/playwright.config.ts`, `e2e/serve.mjs` | Playwright setup and the static server for the e2e build |
-| testing | `e2e/tests/` | The e2e scenarios (`graph`, `drag`, `persistence`, `overlay`, `navigation`) and `window.__cgTest` helpers |
+| testing | `e2e/tests/` | The e2e scenarios (`graph`, `drag`, `persistence`, `overlay`, `navigation`, `sidebar`, `index`, `filters`, `routing`) and `window.__cgTest` helpers |
 | testing | `crates/app/dist-e2e/` (generated, not tracked) | The release build with `test-hooks` that e2e runs against |
 | testing | `crates/app/src/test_hooks.rs` | `window.__cgTest`, only with the `test-hooks` feature |
-| publishing | `content/assignment/` (stub) | The assignment graph |
+| publishing | `content/assignment/` | The assignment graph (a placeholder on the causes of the First World War until the topic is known) |
 | publishing | `content/README.md` | What each graph folder is |
 
 ## Tooling and docs

@@ -15,7 +15,7 @@ use crate::canvas::{CanvasState, Shared};
 /// - `frames()`: frames drawn so far;
 /// - `nodes()`: `{ id, title, x, y, w, h, wx, wy, kind, emphasis, greyed, pill, truncated }`,
 ///   with the box in CSS pixels from the canvas's top-left, and its center in world units;
-/// - `edges()`: `{ source, target, x, y, emphasis }`, with the curve's midpoint in CSS pixels
+/// - `edges()`: `{ source, target, x, y, emphasis, greyed }` (greyed by a filter, or because an end is), with the curve's midpoint in CSS pixels
 ///   (`x` and `y` are null if the edge isn't drawn);
 /// - `camera()`: `{ x, y, scale }`;
 /// - `hovered()`: `{ node }` or `{ edge }` (indices), or null;
@@ -102,6 +102,7 @@ fn edges(s: &CanvasState) -> Value {
                 "target": s.graph.nodes[e.target].id,
                 "x": mid.map(|m| m[0]), "y": mid.map(|m| m[1]),
                 "emphasis": emphasis(e.emphasis),
+                "greyed": e.greyed || s.scene.nodes[e.source].greyed || s.scene.nodes[e.target].greyed,
             })
         })
         .collect()

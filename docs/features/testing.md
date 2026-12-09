@@ -7,16 +7,19 @@ The test graphs and the end-to-end suite. Unit tests live with each crate and ar
 - `content/_feature-test/`: uses every feature (24 nodes; BCE nodes in `nodes/bce/`), with `images/test-pattern.png`.
 - `content/_feature-test-undated/`: the same features with no dates, so free mode (14 nodes), with its own `images/test-pattern.png`.
 - `content/_stress/` (generated, not tracked): from `cg stress`.
-- `content/assignment/` (stub): the assignment graph, owned by [publishing](publishing.md).
+- `content/assignment/`: the assignment graph (a placeholder on the causes of the First World War), owned by [publishing](publishing.md).
 - `e2e/package.json`, `e2e/package-lock.json`: the suite's only dependency, `@playwright/test` (pinned), and the scripts `build`, `e2e` and `test`.
 - `e2e/playwright.config.ts`: Chromium with SwiftShader, `baseURL`, and the `webServer` that serves the build.
 - `e2e/serve.mjs`: a static file server for `crates/app/dist-e2e/` (no dependencies).
-- `e2e/tests/hooks.ts`: typed access to `window.__cgTest`, `openGraph()`, and small helpers (`openNode()` clicks a node and waits for its overlay; `overlayPhase()`).
+- `e2e/tests/hooks.ts`: typed access to `window.__cgTest`, `openGraph()` (the sidebar is collapsed unless `{ sidebar: true }`, so the canvas fills the window; `{ hash }` opens a deep link), and small helpers (`openNode()` clicks a node and waits for its overlay; `overlayPhase()`; `bundle()` reads a graph's JSON; `canvasLeft()`).
 - `e2e/tests/graph.spec.ts`: the M2 scenarios (below).
 - `e2e/tests/drag.spec.ts`: dragging ([layout](layout.md#tests)).
 - `e2e/tests/persistence.spec.ts`: the saved layout and the download ([persistence](persistence.md#tests)).
 - `e2e/tests/overlay.spec.ts`: the node overlay ([viewer](viewer.md#tests)).
 - `e2e/tests/navigation.spec.ts`: arrow clicks, arrow buttons, links, fly-to ([navigation](navigation.md#tests)).
+- `e2e/tests/sidebar.spec.ts`, `e2e/tests/index.spec.ts`: the sidebar and its index ([sidebar](sidebar.md#tests)).
+- `e2e/tests/filters.spec.ts`: filters and greying ([filters](filters.md#tests)).
+- `e2e/tests/routing.spec.ts`: deep links, Back and Forward, the landing page ([navigation](navigation.md#tests)).
 - `e2e/tests/zip.ts`: reads the downloaded zip with `node:zlib`, so the suite needs no zip library.
 - `crates/app/src/test_hooks.rs`: `window.__cgTest`, compiled only with the `test-hooks` cargo feature.
 - `crates/app/dist-e2e/` (generated, not tracked): the e2e build.
@@ -30,7 +33,7 @@ The test graphs and the end-to-end suite. Unit tests live with each crate and ar
 | `_feature-test` | **Every feature in one graph** (list below) |
 | `_feature-test-undated` | The same features with **no dates**. Checks that free mode takes over when the timeline turns off, and has a renamed `relation`. |
 | `_stress` | `cg stress --nodes 200 --minor-ratio 0.8`, for performance and level of detail |
-| `assignment` | The real deliverable, and a realistic demo of what students and professors will see. Until the topic is known it holds placeholder content of the target shape: dated, causal, about 20 major and 30 minor nodes, a paragraph-length thesis, and sources. |
+| `assignment` | The real deliverable, and a realistic demo of what students and professors will see. Until the topic is known it holds placeholder content of the target shape on a real subject, the causes of the First World War: dated, causal, 20 major and 31 minor nodes, a paragraph-length thesis, and sources. `sidebar.spec.ts` checks its shape. |
 
 **`_feature-test` must contain:**
 - every date form: BCE, approximate, year, month and day precision;
@@ -80,8 +83,8 @@ When a reader-visible feature is added, add coverage here in the same commit ([A
 
 **Test hooks.** The canvas can't be queried like DOM, so a build with the `test-hooks` feature exposes `window.__cgTest`, an object of functions that return plain data:
 - `ready()` is true once a frame has been drawn, and `frames()` counts the frames drawn;
-- `nodes()` returns each node's `id`, `title`, screen rectangle (`x`, `y`, `w`, `h`, CSS pixels from the canvas's top-left), world center (`wx`, `wy`), `kind`, `emphasis` (`normal`, `hovered`, `lit`, `dimmed`), `greyed`, `pill` and `truncated`;
-- `edges()` returns each edge's `source`, `target`, the screen midpoint of its curve (`x`, `y`; null if not drawn) and `emphasis`;
+- `nodes()` returns each node's `id`, `title`, screen rectangle (`x`, `y`, `w`, `h`, CSS pixels from the canvas's top-left, which is the window's left edge only while the sidebar is collapsed), world center (`wx`, `wy`), `kind`, `emphasis` (`normal`, `hovered`, `lit`, `dimmed`), `greyed`, `pill` and `truncated`;
+- `edges()` returns each edge's `source`, `target`, the screen midpoint of its curve (`x`, `y`; null if not drawn), `emphasis` and `greyed` (by a filter, or because an end is);
 - `camera()` returns `{ x, y, scale }`, and `hovered()` what the pointer is over;
 - `asleep()` reports whether the layout simulation is asleep, and `flying()` whether the camera is flying to a new view;
 - `pinned()` returns the `source` and `target` ids of the arrow a click pinned, or null.
@@ -95,7 +98,7 @@ The tests point at coordinates from these, and check the results through them an
 
 Scenarios (`tests/graph.spec.ts`; each feature doc's Tests section lists its own):
 - every node and edge of the bundle is drawn, for `_feature-test`, `_feature-test-undated` and `_stress`;
-- with no hash, the first visible graph is shown; an unknown graph shows a message;
+- with no hash, the only visible graph is shown; an unknown graph shows a message;
 - drag pans by the pointer's movement; the wheel zooms and keeps the node under the cursor in place;
 - hovering a node lights exactly its direct neighbours and the edges to them, dims the rest, and leaving clears it;
 - a cut-off title and an edge label appear as tooltips, and a title that fits has none;
@@ -104,9 +107,10 @@ Scenarios (`tests/graph.spec.ts`; each feature doc's Tests section lists its own
 - after `WEBGL_lose_context` loses and restores the context, the graph is drawn again;
 - `?debug` shows the frame readout;
 - dragging, the saved layout and the download (`drag.spec.ts`, `persistence.spec.ts`; see [layout](layout.md#tests) and [persistence](persistence.md#tests));
-- the node overlay: opening, closing, the Markdown rules, short panels, reduced motion, focus (`overlay.spec.ts`; see [viewer](viewer.md#tests)).
+- the node overlay: opening, closing, the Markdown rules, short panels, reduced motion, focus (`overlay.spec.ts`; see [viewer](viewer.md#tests));
+- the sidebar, filters, index and routing (`sidebar.spec.ts`, `filters.spec.ts`, `index.spec.ts`, `routing.spec.ts`).
 
-The app reads the hash only on load until M6's router, so `openGraph()` goes through `about:blank` to open each graph in a fresh load.
+`openGraph()` goes through `about:blank` to open each graph in a fresh load, and sets the sidebar's collapse state in localStorage first.
 
 **CI.** [publishing](publishing.md)'s workflow runs unit tests, `cg check`, and e2e before every deploy.
 
@@ -123,6 +127,7 @@ This doc describes the tests.
 
 ## Changes
 
+- 2026-12-08: Sidebar, filters, index and routing scenarios (about 40 in four files), the `greyed` field on `edges()`, and an `assignment` shape check ([M6](../todo/sidebar-m6-sidebar-filters-routing.md)). `openGraph()` collapses the sidebar by default so the older scenarios keep their geometry. The whole suite (92) passes locally on the release build.
 - 2026-12-08: Navigation scenarios (16, `navigation.spec.ts`), the hooks `flying()` and `pinned()`, and wiki links in `first-world-war`, `mutual-a` and `caesar-assassinated` that join the test graph's separate groups ([M5](../roadmap.md)). `overlay.spec.ts` now clicks the margin away from the arrow buttons. The whole suite passes locally on the release build.
 - 2026-12-08: Overlay scenarios (13), and `first-event` gained a "Markdown in the viewer" section; 36 in all, 36/36 locally on the release build ([M4](../roadmap.md)). The "press that barely moves" drag scenario now expects the click to open the node.
 - 2026-12-08: Drag, saved-layout and download scenarios; 23 in all, 23/23 locally ([M3](../roadmap.md)).
@@ -135,5 +140,6 @@ This doc describes the tests.
 
 - e2e is the only JavaScript or TypeScript in the repo. Keep app logic out of it.
 - The release build runs `wasm-opt`, which Trunk downloads on first use; a first local `npm run e2e` takes a few minutes.
-- Going from `#/a` to `#/b` with `page.goto` doesn't reload the page, and the app reads the hash only on load (until M6); use `openGraph()`.
+- Going from `#/a` to `#/b` with `page.goto` is a hash change, which reloads the app into the other graph asynchronously; use `openGraph()`, which waits for the first frame.
+- A scenario that clicks and sends a key in the same instant races the router, which opens the overlay on `hashchange`; wait for the overlay (or `flying()`) first.
 - Animation and feel can't be tested automatically, so contributors say what they checked by hand.

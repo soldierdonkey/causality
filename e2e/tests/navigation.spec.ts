@@ -6,6 +6,7 @@ import {
   camera,
   center,
   edges,
+  flying,
   landed,
   node,
   nodes,
@@ -224,7 +225,7 @@ test('the footer lists and wiki links navigate too', async ({ page }) => {
   await links.nth(1).click();
   await expect(title(page)).toHaveText('Long range (whisker visible)');
   await arrivedAt(page, 'first-world-war');
-  expect(page.url()).toBe(url); // no routing until M6
+  expect(page.url()).toBe(`${url.split('#')[0]}#/_feature-test/first-world-war`);
 
   // From the keyboard.
   await page.locator('.overlay-body a.wiki-link[data-node="mutual-a"]').focus();
@@ -310,6 +311,7 @@ test('Esc in the middle of a hop closes cleanly on the node it was heading to', 
   await openGraph(page, '_feature-test');
   await openNode(page, 'first-event');
   await arrowButtons(page, 'effects').first().click();
+  await expect.poll(() => flying(page)).toBe(true); // the hop has begun
   await page.keyboard.press('Escape');
   await overlayPhase(page, 'closed');
   expect(await page.evaluate(() => window.__cgTest!.flying())).toBe(false);

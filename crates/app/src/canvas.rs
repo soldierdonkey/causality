@@ -14,6 +14,7 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen::closure::Closure;
 use web_sys::{HtmlCanvasElement, PointerEvent, WheelEvent};
 
+use crate::filters::Filter;
 use crate::nav;
 use crate::overlay;
 use crate::persistence;
@@ -39,6 +40,8 @@ const PINCH_ZOOM: f32 = 0.01;
 /// A press on a node or an arrow becomes a drag once the pointer moves this
 /// far, in CSS pixels. Less is a click.
 const DRAG_THRESHOLD_PX: f32 = 4.0;
+/// How long a pan to reveal a node takes, in ms ([`pan_to`]).
+const PAN_MS: f64 = 250.0;
 /// The time simulated by the first frame after the layout wakes, in seconds.
 const FIRST_STEP_S: f32 = 1.0 / 60.0;
 
@@ -66,9 +69,34 @@ struct Pan {
     moved: bool,
 }
 
-/// A camera flight in progress ([`fly_to`]).
+/// The path of a camera animation.
+enum Path {
+    /// A van Wijk-Nuij flight ([`fly_to`]): zooms out while it pans.
+    Flight(Flight),
+    /// A pan at constant zoom ([`pan_to`]).
+    Pan { from: Camera, to: Camera },
+}
+
+impl Path {
+    /// The camera `t` (0 to 1) of the way.
+    fn at(&self, t: f32) -> Camera {
+        match self {
+            Path::Flight(flight) => flight.at(t),
+            Path::Pan { from, to } => {
+                let t = t.clamp(0.0, 1.0);
+                let e = t * t * (3.0 - 2.0 * t);
+                Camera {
+                    center: [from.center[0] + (to.center[0] - from.center[0]) * e, from.center[1] + (to.center[1] - from.center[1]) * e],
+                    scale: from.scale,
+                }
+            }
+        }
+    }
+}
+
+/// A camera animation in progress ([`fly_to`], [`pan_to`]).
 struct Fly {
-    flight: Flight,
+    flight: Path,
     /// The timestamp of the first frame, once there is one.
     started: Option<f64>,
     /// In ms.
@@ -113,6 +141,16 @@ pub(crate) struct CanvasState {
     /// The arrow that stays highlighted after a click on it (an index into
     /// `scene.edges`), until something else is clicked.
     pinned: Option<usize>,
+    /// The node the sidebar's index has focus on, lit like a hovered one.
+    highlight: Option<usize>,
+    /// What the sidebar's filters grey.
+    pub(crate) filter: Filter,
+    /// Where the canvas's left edge was, in CSS pixels from the window's, at
+    /// the last resize: when the sidebar opens or closes, the camera moves
+    /// by the same amount so nodes keep their place on screen.
+    left: f32,
+    /// A message for the reader, such as "no such event".
+    pub(crate) notice: RwSignal<Option<String>>,
     /// The camera is flying to a new view.
     fly: Option<Fly>,
     /// Whether this graph has a saved layout.
@@ -178,6 +216,13 @@ impl CanvasState {
     /// The canvas size in CSS pixels.
     pub(crate) fn viewport(&self) -> [f32; 2] {
         [self.canvas.client_width() as f32, self.canvas.client_height() as f32]
+    }
+
+    /// The canvas's top-left corner in CSS pixels from the window's: where
+    /// the sidebar ends, and 0 without one.
+    pub(crate) fn origin(&self) -> [f32; 2] {
+        let r = self.canvas.get_bounding_client_rect();
+        [r.left() as f32, r.top() as f32]
     }
 
     /// The world point under a pointer position in CSS pixels.
@@ -265,6 +310,7 @@ impl CanvasState {
 /// (`None` without `?debug`).
 pub struct Overlays {
     pub overlay: overlay::Handle,
+    pub notice: RwSignal<Option<String>>,
     pub tooltip: RwSignal<Option<Tip>>,
     pub pinned_label: RwSignal<Option<Tip>>,
     pub ruler: RwSignal<Vec<Tick>>,
@@ -275,7 +321,12 @@ pub struct Overlays {
 /// Sets up the renderer on `canvas`, places `graph` (with the reader's saved
 /// layout), and draws the first frame. Returns the canvas state, for the
 /// buttons that act on it.
-pub(crate) async fn start(canvas: HtmlCanvasElement, graph: Graph, overlays: Overlays) -> Result<Shared, String> {
+pub(crate) async fn start(
+    canvas: HtmlCanvasElement,
+    graph: Graph,
+    overlays: Overlays,
+    focus: Option<&str>,
+) -> Result<Shared, String> {
     load_fonts().await;
     let mut layout = LayoutState::new(&graph);
     if let Some(saved) = persistence::load(&graph) {
@@ -286,8 +337,10 @@ pub(crate) async fn start(canvas: HtmlCanvasElement, graph: Graph, overlays: Ove
     let renderer = new_renderer(&canvas, &scene).await?;
     let bounds = scene.bounds().unwrap_or(Rect { min: [0.0, 0.0], max: [0.0, 0.0] });
     let viewport = [canvas.client_width() as f32, canvas.client_height() as f32];
-    let root = graph.overview.root.as_deref().and_then(|r| graph.nodes.iter().position(|n| n.id == r));
-    let camera = initial_camera(bounds, viewport, root.map(|i| scene.nodes[i].center));
+    // The first view is centered on the node a deep link names, else on the root.
+    let find = |id: &str| graph.nodes.iter().position(|n| n.id == id);
+    let first = focus.and_then(find).or_else(|| graph.overview.root.as_deref().and_then(find));
+    let camera = initial_camera(bounds, viewport, first.map(|i| scene.nodes[i].center));
     let picker = Picker::new(&scene);
     let state = Rc::new(RefCell::new(CanvasState {
         canvas: canvas.clone(),
@@ -306,6 +359,10 @@ pub(crate) async fn start(canvas: HtmlCanvasElement, graph: Graph, overlays: Ove
         tooltip: overlays.tooltip,
         pinned_label: overlays.pinned_label,
         pinned: None,
+        highlight: None,
+        filter: Filter::default(),
+        left: canvas.get_bounding_client_rect().left() as f32,
+        notice: overlays.notice,
         fly: None,
         ruler: overlays.ruler,
         saved: overlays.saved,
@@ -338,6 +395,20 @@ pub(crate) async fn start(canvas: HtmlCanvasElement, graph: Graph, overlays: Ove
                 if let Some(renderer) = &mut s.renderer {
                     renderer.resize(w, h, r);
                 }
+                // The sidebar opened or closed: the canvas's left edge moved, and
+                // its middle with it. Move the camera half as far, so nodes stay
+                // where they were in the window.
+                let left = s.canvas.get_bounding_client_rect().left() as f32;
+                if left != s.left {
+                    let shift = (left - s.left) / (2.0 * s.camera.scale);
+                    s.camera.center[0] += shift;
+                    let camera = s.camera;
+                    if let Some(fly) = &mut s.fly {
+                        // A flight in progress aims for a view in the old canvas.
+                        fly.flight = Path::Pan { from: camera, to: camera };
+                    }
+                    s.left = left;
+                }
             }
             request_redraw(&state);
         })
@@ -345,6 +416,9 @@ pub(crate) async fn start(canvas: HtmlCanvasElement, graph: Graph, overlays: Ove
     window()
         .add_event_listener_with_callback("resize", on_resize.as_ref().unchecked_ref())
         .map_err(|e| format!("{e:?}"))?;
+    // The window's size isn't the only thing that resizes the canvas: so does the sidebar.
+    let observer = web_sys::ResizeObserver::new(on_resize.as_ref().unchecked_ref()).map_err(|e| format!("{e:?}"))?;
+    observer.observe(&canvas);
     on_resize.forget(); // lives as long as the page
 
     request_redraw(&state);
@@ -622,7 +696,7 @@ fn set_hover(state: &Shared, hit: Option<Hit>) -> bool {
 /// Restyles the scene for what is lit: what the pointer is over, else the
 /// pinned arrow.
 fn refocus(s: &mut CanvasState) {
-    let focus = s.hovered.or(s.pinned.map(Hit::Edge));
+    let focus = s.hovered.or(s.highlight.map(Hit::Node)).or(s.pinned.map(Hit::Edge));
     let CanvasState { scene, renderer, .. } = s;
     scene::apply_hover(scene, focus);
     if let Some(renderer) = renderer {
@@ -709,6 +783,7 @@ pub(crate) fn set_modal(state: &Shared, modal: bool) {
             s.pan = None;
             s.fly = None;
             s.pinned = None;
+            s.highlight = None;
             s.pinned_label.set(None);
             s.tooltip.set(None);
             refocus(&mut s);
@@ -728,8 +803,60 @@ pub(crate) fn fly_to(state: &Shared, to: Camera, cap_ms: Option<f64>) {
         } else {
             let flight = Flight::new(s.camera, to, s.viewport()[0]);
             let duration = cap_ms.map_or(flight.duration_ms(), |cap| flight.duration_ms().min(cap));
-            s.fly = Some(Fly { flight, started: None, duration });
+            s.fly = Some(Fly { flight: Path::Flight(flight), started: None, duration });
         }
+    }
+    request_redraw(state);
+}
+
+/// Pans the camera to `to` at constant zoom, taking `PAN_MS`. With reduced
+/// motion it jumps instead.
+pub(crate) fn pan_to(state: &Shared, to: Camera) {
+    {
+        let mut s = state.borrow_mut();
+        if prefers_reduced_motion() {
+            s.camera = to;
+            s.fly = None;
+        } else {
+            s.fly = Some(Fly { flight: Path::Pan { from: s.camera, to }, started: None, duration: PAN_MS });
+        }
+    }
+    request_redraw(state);
+}
+
+/// Sets what the sidebar's filters grey: restyles the scene and redraws.
+pub(crate) fn set_filter(state: &Shared, filter: Filter) {
+    {
+        let mut s = state.borrow_mut();
+        let CanvasState { graph, scene, renderer, .. } = &mut *s;
+        filter.apply(graph, scene);
+        if let Some(renderer) = renderer {
+            renderer.set_scene(scene);
+        }
+        s.filter = filter;
+    }
+    request_redraw(state);
+}
+
+/// Lights a node for the sidebar's index (`None` lets go). With `reveal`, a
+/// node that isn't fully in view is also panned into it ([`nav::reveal_camera`]).
+pub(crate) fn highlight(state: &Shared, node: Option<usize>, reveal: bool) {
+    let target = {
+        let mut s = state.borrow_mut();
+        if s.modal && node.is_some() {
+            return;
+        }
+        s.highlight = node;
+        refocus(&mut s);
+        node.filter(|_| reveal).and_then(|node| {
+            let inset = nav::reveal_inset(s.layout.timeline().is_some());
+            let mut to = nav::reveal_camera(s.camera, s.viewport(), s.scene.nodes[node].rect(), inset)?;
+            to.clamp_to(s.bounds);
+            (to != s.camera).then_some(to)
+        })
+    };
+    if let Some(to) = target {
+        pan_to(state, to);
     }
     request_redraw(state);
 }

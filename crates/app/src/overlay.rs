@@ -24,6 +24,7 @@ use crate::canvas::{self, Shared};
 use crate::dive::{self, DURATION_MS, Dive, PANEL_RADIUS_PX, PAPER, REDUCED_DURATION_MS, ScreenRect};
 use crate::nav;
 use crate::panel::{self, Connection, Connections, Panel};
+use crate::router;
 
 /// The longest gap between two frames that counts as time passing, in ms. A
 /// slow machine still finishes in about the same time; a tab that was hidden
@@ -179,7 +180,7 @@ impl Handle {
                 from,
                 to,
                 reduced: canvas::prefers_reduced_motion(),
-                return_focus: window().document().and_then(|d| d.active_element()).and_then(|e| e.dyn_into().ok()),
+                return_focus: focus_origin(),
                 ..Run::default()
             };
         }
@@ -378,9 +379,12 @@ impl Handle {
         let frame = self.0.frame.get_untracked()?;
         let article = self.0.article.get_untracked()?;
         let origin = frame.get_bounding_client_rect();
+        // In the canvas's own coordinates, like the node's rectangle: the
+        // canvas starts where the sidebar ends.
+        let [left, top] = self.0.canvas.borrow().as_ref().map_or([0.0, 0.0], |c| c.borrow().origin());
         Some(ScreenRect {
-            x: origin.x() as f32 + article.offset_left() as f32,
-            y: origin.y() as f32 + article.offset_top() as f32,
+            x: origin.x() as f32 + article.offset_left() as f32 - left,
+            y: origin.y() as f32 + article.offset_top() as f32 - top,
             w: article.offset_width() as f32,
             h: article.offset_height() as f32,
         })
@@ -397,16 +401,20 @@ impl Handle {
         if let Some(article) = self.0.article.get_untracked() {
             let _ = article.focus();
         }
+        // The address may have changed while it was opening.
+        if let Some(canvas) = self.0.canvas.borrow().clone() {
+            router::reconcile(&canvas);
+        }
     }
 
     fn finish_close(&self, canvas: &Shared) {
-        let focus = {
+        let (focus, node) = {
             let mut run = self.0.run.borrow_mut();
             run.phase = Phase::Closed;
             run.last = None;
             run.p = 0.0;
             run.hop = None;
-            run.return_focus.take()
+            (run.return_focus.take(), run.node)
         };
         self.clear_styles();
         if let Some(ruler) = ruler() {
@@ -419,9 +427,16 @@ impl Handle {
             dialog.close();
         }
         canvas::set_modal(canvas, false);
-        if let Some(element) = focus.filter(|e| e.is_connected()) {
+        // Focus goes back to the index entry the reader came from (the entry
+        // of the node they ended on), else to the canvas area.
+        let element = focus.filter(|e| e.is_connected()).map(|element| {
+            if element.matches(".index-entry").unwrap_or(false) { index_entry(node).unwrap_or(element) } else { element }
+        });
+        if let Some(element) = element {
             let _ = element.focus();
         }
+        // The address may have changed while it was closing.
+        router::reconcile(canvas);
     }
 
     /// The browser closed the dialog itself: go back to the map now.
@@ -442,6 +457,7 @@ impl Handle {
         };
         canvas::cancel_fly(&canvas);
         canvas.borrow_mut().camera = from;
+        router::closed_by_browser(&canvas);
         self.finish_close(&canvas);
     }
 
@@ -576,6 +592,20 @@ impl Handle {
 /// `.style()` is ambiguous.)
 fn css(element: &HtmlElement) -> CssStyleDeclaration {
     HtmlElement::style(element)
+}
+
+/// Where focus goes back to when the overlay closes: the sidebar's index
+/// entry that was focused when a node opened, if that is where it was opened
+/// from; otherwise the canvas area.
+fn focus_origin() -> Option<HtmlElement> {
+    let document = window().document()?;
+    let entry = document.active_element().filter(|e| e.matches(".index-entry").unwrap_or(false));
+    entry.or(document.query_selector(".canvas-area").ok()?)?.dyn_into().ok()
+}
+
+/// The index entry of a node, if the sidebar has one.
+fn index_entry(node: usize) -> Option<HtmlElement> {
+    window().document()?.query_selector(&format!(".index-entry[data-node=\"{node}\"]")).ok()??.dyn_into().ok()
 }
 
 /// The time ruler, if the page has one.

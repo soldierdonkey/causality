@@ -165,6 +165,8 @@ test('closing halfway through opening returns to the same view', async ({ page }
   const before = await camera(page);
   const at = center(await node(page, 'first-event'));
   await page.mouse.click(at.x, at.y);
+  // The click set the address; the overlay opens when the router hears it.
+  await expect(overlayDialog(page)).toHaveAttribute('open', '');
   await page.keyboard.press('Escape'); // the transition has barely started
   await overlayPhase(page, 'closed');
   expect(await camera(page)).toEqual(before);
@@ -219,7 +221,7 @@ test('reduced motion: the camera stays and the overlay fades in', async ({ page 
   expect(await camera(page)).toEqual(before);
 });
 
-test('focus returns to what had it before opening', async ({ page }) => {
+test('focus returns to the canvas area, wherever it was before opening', async ({ page }) => {
   await openGraph(page, '_feature-test');
   await page.evaluate(() => {
     const probe = document.createElement('button');
@@ -236,14 +238,15 @@ test('focus returns to what had it before opening', async ({ page }) => {
   await overlayPhase(page, 'open');
   await page.keyboard.press('Escape');
   await overlayPhase(page, 'closed');
-  expect(await page.evaluate(() => document.activeElement?.id)).toBe('probe');
+  const onCanvasArea = () => page.evaluate(() => document.activeElement?.classList.contains('canvas-area'));
+  expect(await onCanvasArea()).toBe(true);
 
-  // With nothing focused before, the page body has focus afterwards.
+  // With nothing focused before, it is the same.
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await openNode(page, 'first-event');
   await page.keyboard.press('Escape');
   await overlayPhase(page, 'closed');
-  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('BODY');
+  expect(await onCanvasArea()).toBe(true);
 });
 
 test('a graph with renamed relation headings shows them', async ({ page }) => {

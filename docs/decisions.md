@@ -11,7 +11,7 @@ Settled on 2026-12-08. Change them here if the plan changes, and update the feat
 | Audience | Students making graded projects, professors grading them, and teachers assigning asynchronous homework ([vision](vision.md)) |
 | Authors | Non-programmers. They publish through GitHub Pages; other hosting much later. |
 | Scope | M0–M6 for one specific assignment; development continues afterwards |
-| Assignment shape | Topic unknown. Target about 20 major and 30 minor nodes, dated and causal, with a paragraph-length thesis and sources. |
+| Assignment shape | Topic unknown. Target about 20 major and 30 minor nodes, dated and causal, with a paragraph-length thesis and sources. Until it is known, `content/assignment/` is a placeholder on a real subject with real dates and sources (the causes of the First World War); the real content is a follow-up todo and doesn't block M7 or M8. |
 | Root node | Optional `root` node. Events flow left to right, and no single endpoint is required. |
 | Time axis | x = time, y = free. The timeline turns off (free mode) when no node has a date. |
 | Time scale | Linear for now. A later `eras` option will be purely additive. |
@@ -38,6 +38,12 @@ Settled on 2026-12-08. Change them here if the plan changes, and update the feat
 | Arrow click on the canvas | Flies to frame both endpoint nodes |
 | Viewer editing | Read-only |
 | Sidebar contents | Thesis and essay, legend, filters, and a collapsible index |
+| Sidebar state | Open by default; the reader's collapse is remembered in localStorage (`cg.sidebar.open`) |
+| Sidebar and canvas layout | The canvas fills the area beside the sidebar (a flex-like sibling, not an overlay), and the overlay covers that area. Collapsing resizes the canvas and shifts the camera so nodes keep their screen position ([sidebar](features/sidebar.md)). |
+| Index order | Dated graph: dated nodes by date (a range by its start), then undated nodes alphabetically, ties by title. Free mode: alphabetical. |
+| Index focus | Focusing an entry lights its node; a node that is off-screen is panned in the shortest way, without a change of zoom, and an on-screen one doesn't move the view. Closing the overlay returns focus to the index entry it was opened from, else to the canvas area. |
+| Reset filters | One "Reset filters" button, shown only while a criterion differs from its default ([filters](features/filters.md)) |
+| Routing | The URL hash is the source of truth: navigation actions only set it, and `hashchange` drives the overlay. A different graph reloads the page. With one listed graph, `#/` replaces itself with `#/<graph>` ([navigation](features/navigation.md)). |
 | Sidebar on selection | Always shows the overview |
 | Language | Rust is a hard requirement |
 | Content loading | A build-time bundle (`cg bundle`) |

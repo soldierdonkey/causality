@@ -24,6 +24,8 @@ export interface EdgeInfo {
   x: number | null;
   y: number | null;
   emphasis: Emphasis;
+  /** Greyed by a filter, or because one of its ends is. */
+  greyed: boolean;
 }
 export interface CameraInfo {
   x: number;
@@ -49,14 +51,22 @@ declare global {
   }
 }
 
-/** Opens a graph in a fresh page load and waits for its first frame. (The
- * app reads the hash only on load until M6's router, so going from one
- * `#/graph` to another needs a real navigation.) */
-export async function openGraph(page: Page, graph?: string, query = ''): Promise<void> {
+/** Opens a graph in a fresh page load and waits for its first frame. The
+ * sidebar is collapsed unless `sidebar` is true, so that the canvas fills the
+ * window, as most scenarios assume; the reader's choice is remembered in
+ * localStorage (`cg.sidebar.open`), so this sets it first. */
+export async function openGraph(
+  page: Page,
+  graph?: string,
+  query = '',
+  options: { sidebar?: boolean; hash?: string } = {},
+): Promise<void> {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('about:blank');
-  await page.goto(`/${query}${graph ? `#/${graph}` : ''}`);
+  await page.goto('/graphs/index.json'); // the app's origin, so its localStorage
+  await page.evaluate((open) => localStorage.setItem('cg.sidebar.open', String(open)), options.sidebar ?? false);
+  await page.goto(`/${query}${options.hash ?? (graph ? `#/${graph}` : '')}`);
   await page.waitForFunction(() => window.__cgTest?.ready() === true, undefined, { timeout: 20_000 });
   expect(errors).toEqual([]);
 }
@@ -127,3 +137,30 @@ export async function openNode(page: Page, id: string): Promise<void> {
   await page.mouse.click(at.x, at.y);
   await overlayPhase(page, 'open');
 }
+
+/** What the bundle says about a graph (the JSON `cg bundle` wrote). */
+export interface Bundle {
+  overview: { title: string; thesis: string | null; categories: Record<string, string> };
+  timeline: boolean;
+  nodes: {
+    id: string;
+    title: string;
+    kind: 'major' | 'minor';
+    category: string | null;
+    date: { start: number; end: number } | null;
+  }[];
+  edges: { source: string; target: string; strength: 'weak' | 'moderate' | 'strong' }[];
+}
+
+export async function bundle(page: Page, graph: string): Promise<Bundle> {
+  const response = await page.request.get(`/graphs/${graph}.json`);
+  return response.json();
+}
+
+/** Where the canvas starts, in CSS pixels from the window's left: the sidebar's width while it is open. */
+export const canvasLeft = (page: Page) =>
+  page.locator('canvas.graph-canvas').evaluate((c) => c.getBoundingClientRect().left);
+
+/** The sidebar and the pieces the scenarios use. */
+export const sidebar = (page: Page) => page.locator('aside.sidebar');
+export const indexEntries = (page: Page) => page.locator('.index-item:not([hidden]) .index-entry');

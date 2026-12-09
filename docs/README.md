@@ -39,7 +39,7 @@ One row per feature. Name = doc filename = CHANGELOG and commit prefix. Paths an
 | cli | [features/cli.md](features/cli.md) | `crates/cli/` |
 | layout | [features/layout.md](features/layout.md) | `crates/layout/` |
 | renderer | [features/renderer.md](features/renderer.md) | `crates/renderer/` |
-| app-shell | [features/app-shell.md](features/app-shell.md) | `crates/app/` (shell modules) |
+| app-shell | [features/app-shell.md](features/app-shell.md) | `crates/app/` (shell modules, `landing.rs`) |
 | viewer | [features/viewer.md](features/viewer.md) | `crates/app/src/overlay.rs`, `crates/app/src/dive.rs`, `crates/app/src/panel.rs`, `crates/app/src/markdown.rs` |
 | navigation | [features/navigation.md](features/navigation.md) | `crates/app/src/nav.rs`, `crates/app/src/router.rs` |
 | sidebar | [features/sidebar.md](features/sidebar.md) | `crates/app/src/sidebar.rs`, `crates/app/src/node_index.rs` |
@@ -49,4 +49,4 @@ One row per feature. Name = doc filename = CHANGELOG and commit prefix. Paths an
 | testing | [features/testing.md](features/testing.md) | `content/_feature-test*/`, `e2e/` |
 | agent-commands | [features/agent-commands.md](features/agent-commands.md) | `AGENTS.md`, `.claude/commands/` |
 
-M0 built the first pieces of content-model, layout, renderer, cli, app-shell, testing and publishing, and M3 added persistence; the other features are still **planned**. Each doc's Changes section records when its feature was first built.
+Every feature in this table has been built; each doc's Changes section records when. The sidebar, filters and routing arrived with [M6](todo/sidebar-m6-sidebar-filters-routing.md).
