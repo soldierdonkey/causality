@@ -6,12 +6,12 @@ The `cg-renderer` crate. It draws a `Scene` (node boxes, whiskers, edges, titles
 
 - `crates/renderer/Cargo.toml`: wgpu 31 (`webgl` and `wgsl` features only), bytemuck; on `wasm32` only, web-sys, js-sys and wasm-bindgen for Canvas2D text; naga as a dev-dependency.
 - `crates/renderer/src/lib.rs`: `Renderer` (`new`, `resize`, `set_scene`, `render`), `RendererError`.
-- `crates/renderer/src/scene.rs`: `Scene`, `SceneNode`, `SceneWhisker`, `NodeKind`, `Emphasis`, `Rect` (world-space rectangles and `Scene::bounds`).
+- `crates/renderer/src/scene.rs`: `Scene`, `SceneNode`, `SceneWhisker`, `SceneEdge`, `Strength`, `NodeKind`, `Emphasis`, `Rect` (world-space rectangles and `Scene::bounds`).
 - `crates/renderer/src/camera.rs`: `Camera { center, scale }`, `world_to_screen`, `screen_to_world`, `visible`, `pan_by`, `zoom_at`, `clamp_to`, `fit`; `SCALE_MIN`, `SCALE_MAX`. Planned for M5: `frame()` and the fly-to animation.
 - `crates/renderer/src/nodes.rs`, `crates/renderer/src/shaders/nodes.wgsl`: node styles (`NodeStyle`, `style()`, shared with titles and whiskers) and instanced SDF rounded rectangles with border, glow and the pill morph (`NodeInstance`, `hex()`).
 - `crates/renderer/tests/shaders.rs`: checks that every shader validates and translates to GLSL ES 3.0, as WebGL2 needs.
 - `crates/renderer/src/segments.rs`, `crates/renderer/src/shaders/segments.wgsl`: anti-aliased straight segments (`SegmentInstance`), width in CSS pixels: whiskers and their caps (`whiskers()`), and later the time gridlines.
-- `crates/renderer/src/edges.rs`, `crates/renderer/src/shaders/edges.wgsl` (planned): Bézier tessellation, dashes, arrowheads.
+- `crates/renderer/src/edges.rs`, `crates/renderer/src/shaders/edges.wgsl`: `Curve`, `EdgePath` and `edge_path` (trimmed, sampled curves, shared with picking), `tessellate` (hand-rolled strips and arrowheads), dashes and widths in the shader.
 - `crates/renderer/src/text.rs`: the `TextRenderer` trait with `Canvas2dText` (wasm32) and `StubText` (native); `layout_title` (two-line wrapping with "…"); the glyph `Atlas` (shelf packing, levels, `mipmaps`); `GlyphInstance` quads.
 - `crates/renderer/src/shaders/common.wgsl`: `Globals` and helpers, prepended to every shader by `Pipelines::build`.
 - `crates/renderer/src/shaders/text.wgsl`: glyph quads sampling the atlas.
@@ -59,12 +59,13 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 - If the range is narrower than the box, the whisker is hidden behind it.
 - It greys out with its node, and stays visible when minor nodes fade to pills.
 
-**Edges.**
-- Each edge is a quadratic Bézier, bent slightly so that A→B and B→A don't overlap.
-- It is trimmed to the target box's border, where the arrowhead sits.
-- Each curve is tessellated (`lyon`) into a strip. The strip is rebuilt only when nodes move.
-- `strength` sets the style: weak is thin and dashed (the dash is computed in the shader from the length along the curve), moderate is normal, strong is thick.
-- Edges are highlighted on hover, and greyed when either end is greyed.
+**Edges.** The app passes one `SceneEdge { source, target, strength, greyed, emphasis }` per edge.
+- Each edge is a quadratic Bézier between the two box centers (`Curve::between`), its control point pushed `EDGE_BEND` (15%) of the distance to the right of the direction of travel (at most 120 units), so A→B and B→A bend to opposite sides.
+- `edge_path` trims it where it leaves the cause's box and `TIP_GAP` (2 units) before the effect's box (a 64-step scan, then bisection), and samples the visible part every ~20 world units (8–32 samples) with normals and arc length. If the boxes overlap so nothing is visible, there is no edge. Picking uses the same `EdgePath`.
+- `tessellate` hand-rolls a triangle strip per path: each sample gives two vertices, (world point, normal, side). The shader pushes them apart by the width in CSS pixels, plus a pixel for anti-aliasing, so the strip is rebuilt only when the scene changes, never on zoom. The strip stops under the arrowhead.
+- The arrowhead is a triangle at the tip in CSS pixels, anti-aliased with barycentric coordinates.
+- `strength` sets the style: weak is 1.25 px and dashed (6 px on, 4 off, from the arc length × scale in the shader), moderate 1.75 px, strong 3 px, with matching arrowheads.
+- Edges are a neutral dark grey. Lit edges (hover) are darker and 1.4× wider; dimmed ones fade to `DIM_OPACITY`; an edge is greyed when it or either end is greyed.
 
 **Level of detail.** Below a zoom threshold, minor nodes fade to plain colored pills without titles, and their edges thin out. They never disappear. Major titles are always drawn.
 
@@ -91,7 +92,8 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 | `FLY_MS` | `camera.rs` | 500–700, by distance | Fly-to duration |
 | `WHISKER_WIDTH_PX` / `WHISKER_CAP` / `WHISKER_ALPHA` | `segments.rs` | 1.5 px / 20 units / 0.55 | Whisker line width, cap height, opacity |
 | `EDGE_HIT_PX` | `pick.rs` | 14 | Width of the clickable band around an edge |
-| `EDGE_BEND` | `edges.rs` | tune | Curve bend |
+| `EDGE_BEND` | `edges.rs` | 0.15 (max 120 units) | Curve bend, as a fraction of the distance |
+| `LOD_THIN` | `edges.wgsl` | 0.6 | Width of edges touching a minor node once it is a pill |
 | `LOD_MINOR_SCALE` | `lod.rs` | tune | Zoom below which minor nodes become pills |
 | `GREY_OPACITY` | `nodes.rs` | 0.3 | Opacity of greyed items |
 | `DIM_OPACITY` | `nodes.rs` | 0.25 | Opacity of items dimmed by hovering another node |
@@ -100,6 +102,7 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 ## Tests
 
 - Native unit tests: camera round-trips, panning, cursor-anchored zoom at and beyond the limits, `clamp_to`, `fit`, the `NodeInstance` stride against its vertex attributes, node styles for each kind and state, the `Globals` uniform size (std140), `hex()`.
+- Edges (unit): trimming at both borders, arc length, reverse edges bending to opposite sides, overlapping boxes giving no edge, strip and arrowhead vertex counts and strength styles.
 - Whiskers (unit): a line and two caps at the node's height, greyed with the node; `Scene::bounds` includes them.
 - Text (unit, with `StubText`): one-line titles and pen positions, wrapping between words, "…" on the second line, a word too long for a line, non-ASCII titles; atlas packing without overlaps, level choice, dropping levels when too tall; mip averaging; glyph quads centered in the box at every level.
 - `tests/shaders.rs`: every WGSL shader (with `common.wgsl` prepended) parses, validates, and translates to GLSL ES 3.0 with naga, so shader errors show up in `cargo test` instead of in the browser.
@@ -110,6 +113,7 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 
 ## Changes
 
+- 2026-12-08: Edges: quadratic Béziers trimmed at both boxes, hand-rolled strips with arc length (no lyon), arrowheads, and weak (dashed), moderate and strong styles. Checked by eye in headless Chrome at 1× and 2× ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Whiskers: a segment pass draws `|----|` behind ranged nodes in the node's color. Checked by eye on `_stress` in headless Chrome ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Titles: a Canvas2D glyph atlas (1×, 2×, 4×, mipmapped) behind `TextRenderer`, two-line wrapping with "…", bold for major and regular for minor nodes, in self-hosted Source Sans 3. Checked by eye in headless Chrome at 1× and 2× pixel ratio: sharp, wrapped, accented letters and „quotes“ correct ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Node styles: major, minor, root (thicker border and glow), greyed, hovered and dimmed, computed in `nodes::style()`; the shader draws the glow and is ready for the pill morph ([M2](../todo/renderer-m2-draw-graph.md)).

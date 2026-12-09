@@ -2,6 +2,7 @@
 //! Markdown or history: the app builds the `Scene`. See `docs/features/renderer.md`.
 
 mod camera;
+pub mod edges;
 mod nodes;
 mod scene;
 mod segments;
@@ -9,13 +10,14 @@ pub mod text;
 
 pub use camera::{Camera, SCALE_MAX, SCALE_MIN};
 pub use nodes::{NodeInstance, hex};
-pub use scene::{Emphasis, NodeKind, Rect, Scene, SceneNode, SceneWhisker};
+pub use scene::{Emphasis, NodeKind, Rect, Scene, SceneEdge, SceneNode, SceneWhisker, Strength};
 pub use text::{TextRenderer, platform_text};
 
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 
 use bytemuck::{Pod, Zeroable};
+use edges::EdgeVertex;
 use segments::SegmentInstance;
 use text::{Atlas, GlyphInstance, PlacedTitle, TitleLayout, Weight};
 
@@ -110,9 +112,11 @@ pub struct Renderer {
     atlas_layout: wgpu::BindGroupLayout,
     atlas_sampler: wgpu::Sampler,
     segment_pipeline: wgpu::RenderPipeline,
+    edge_pipeline: wgpu::RenderPipeline,
     node_pipeline: wgpu::RenderPipeline,
     text_pipeline: wgpu::RenderPipeline,
     whiskers: GrowBuffer,
+    edges: GrowBuffer,
     nodes: GrowBuffer,
     glyphs: GrowBuffer,
     text: TextState,
@@ -237,6 +241,13 @@ impl Renderer {
             SegmentInstance::layout(),
             wgpu::PrimitiveTopology::TriangleList,
         );
+        let edge_pipeline = pipelines.build(
+            "edges",
+            include_str!("shaders/edges.wgsl"),
+            &[],
+            EdgeVertex::layout(),
+            wgpu::PrimitiveTopology::TriangleList,
+        );
         let node_pipeline = pipelines.build(
             "nodes",
             include_str!("shaders/nodes.wgsl"),
@@ -254,6 +265,7 @@ impl Renderer {
 
         let mut renderer = Self {
             whiskers: GrowBuffer::new(&device, "whiskers"),
+            edges: GrowBuffer::new(&device, "edges"),
             nodes: GrowBuffer::new(&device, "nodes"),
             glyphs: GrowBuffer::new(&device, "glyphs"),
             surface,
@@ -266,6 +278,7 @@ impl Renderer {
             atlas_layout,
             atlas_sampler,
             segment_pipeline,
+            edge_pipeline,
             node_pipeline,
             text_pipeline,
             text: TextState {
@@ -297,6 +310,8 @@ impl Renderer {
     pub fn set_scene(&mut self, scene: &Scene) {
         self.background = scene.background;
         self.whiskers.write(&self.device, &self.queue, &segments::whiskers(scene));
+        let paths = edges::edge_paths(scene);
+        self.edges.write(&self.device, &self.queue, &edges::tessellate(scene, &paths));
         let instances: Vec<NodeInstance> = scene.nodes.iter().map(nodes::instance).collect();
         self.nodes.write(&self.device, &self.queue, &instances);
         self.set_titles(scene);
@@ -434,6 +449,11 @@ impl Renderer {
                 pass.set_pipeline(&self.segment_pipeline);
                 pass.set_vertex_buffer(0, self.whiskers.buffer.slice(..));
                 pass.draw(0..6, 0..self.whiskers.len);
+            }
+            if self.edges.len > 0 {
+                pass.set_pipeline(&self.edge_pipeline);
+                pass.set_vertex_buffer(0, self.edges.buffer.slice(..));
+                pass.draw(0..self.edges.len, 0..1);
             }
             if self.nodes.len > 0 {
                 pass.set_pipeline(&self.node_pipeline);

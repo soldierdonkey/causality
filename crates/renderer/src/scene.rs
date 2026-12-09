@@ -11,6 +11,28 @@ pub struct Scene {
     pub nodes: Vec<SceneNode>,
     /// Bars behind nodes whose date is a range.
     pub whiskers: Vec<SceneWhisker>,
+    pub edges: Vec<SceneEdge>,
+}
+
+/// An arrow from one node (the cause) to another (the effect).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SceneEdge {
+    /// Indices into `Scene::nodes`.
+    pub source: usize,
+    pub target: usize,
+    pub strength: Strength,
+    /// Greyed by a filter. An edge is also greyed when either end is.
+    pub greyed: bool,
+    pub emphasis: Emphasis,
+}
+
+/// Line style of an edge: weak is thin and dashed, strong is thick.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Strength {
+    Weak,
+    #[default]
+    Moderate,
+    Strong,
 }
 
 /// The bar behind a ranged node, `|----[node]----|`, drawn at the node's

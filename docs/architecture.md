@@ -11,7 +11,7 @@ All logic is in Rust (a hard requirement, see [decisions](decisions.md)). HTML a
 | UI shell | **Leptos** (client-side rendering) | The sidebar, overlay, filters, tooltips and index are DOM, which gives good text, scrolling and accessibility |
 | Graph rendering | **wgpu** with its **WebGL2** backend, drawing to a `<canvas>` behind the DOM | Draws 100–200+ nodes at 60 fps while the physics runs. Can switch to WebGPU later without a rewrite. |
 | Node shapes | Instanced quads with an SDF rounded-rectangle shader; whiskers in an earlier instanced pass | Cheap at any node count and sharp at any zoom |
-| Edges | Quadratic Béziers tessellated with `lyon`; arrowheads drawn as instances | Simple, and curves show no visible faceting |
+| Edges | Quadratic Béziers sampled and tessellated by hand into strips with arc length (for dashes), widened in CSS pixels in the shader; arrowhead triangles in the same buffer | Small, no dependency, and the geometry doesn't change with zoom |
 | Text in the canvas | A **Canvas2D glyph atlas** (1×, 2×, 4×, mipmapped) sampled by a textured-quad pass, behind the `TextRenderer` trait; self-hosted Source Sans 3 | Browser font rendering that matches the DOM, and no wgpu version coupling (glyphon lagged behind wgpu 31). An MSDF atlas can replace it later behind the same trait ([renderer](features/renderer.md#how-it-works)). |
 | Picking | A Rust spatial grid over node rectangles and sampled edge curves | WebGL has no built-in hit-testing |
 | Layout and physics | A custom pure-Rust crate | Deterministic and unit-testable |

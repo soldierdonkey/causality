@@ -1,9 +1,9 @@
 //! Builds the renderer's `Scene` from the graph and its layout. The only
 //! place that turns history (kinds, categories, the root) into styles.
 
-use cg_content_model::{Graph, Kind};
+use cg_content_model::{Graph, Kind, Strength as GraphStrength};
 use cg_layout::{LayoutState, NODE_H, NODE_W};
-use cg_renderer::{Emphasis, NodeKind, Scene, SceneNode, SceneWhisker, hex};
+use cg_renderer::{Emphasis, NodeKind, Scene, SceneEdge, SceneNode, SceneWhisker, Strength, hex};
 
 /// Page background, matching `style.css`.
 pub const BACKGROUND: u32 = 0xf7f5f0;
@@ -29,7 +29,25 @@ pub fn build(graph: &Graph, layout: &LayoutState) -> Scene {
         })
         .collect();
     let whiskers = layout.whiskers().iter().map(|w| SceneWhisker { node: w.node, x0: w.x0, x1: w.x1 }).collect();
-    Scene { background: hex(BACKGROUND, 1.0), nodes, whiskers }
+    let index = |id: &str| graph.nodes.iter().position(|n| n.id == id);
+    let edges = graph
+        .edges
+        .iter()
+        .filter_map(|e| {
+            Some(SceneEdge {
+                source: index(&e.source)?,
+                target: index(&e.target)?,
+                strength: match e.strength {
+                    GraphStrength::Weak => Strength::Weak,
+                    GraphStrength::Moderate => Strength::Moderate,
+                    GraphStrength::Strong => Strength::Strong,
+                },
+                greyed: false,
+                emphasis: Emphasis::Normal,
+            })
+        })
+        .collect();
+    Scene { background: hex(BACKGROUND, 1.0), nodes, whiskers, edges }
 }
 
 /// `#rrggbb` (as content-model resolves every node color) → sRGB 0–1.
