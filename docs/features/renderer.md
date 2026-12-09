@@ -15,7 +15,7 @@ The `cg-renderer` crate. It draws a `Scene` (node boxes, whiskers, edges, titles
 - `crates/renderer/src/text.rs`: the `TextRenderer` trait with `Canvas2dText` (wasm32) and `StubText` (native); `layout_title` (two-line wrapping with "…"); the glyph `Atlas` (shelf packing, levels, `mipmaps`); `GlyphInstance` quads.
 - `crates/renderer/src/shaders/common.wgsl`: `Globals` and helpers, prepended to every shader by `Pipelines::build`.
 - `crates/renderer/src/shaders/text.wgsl`: glyph quads sampling the atlas.
-- `crates/renderer/src/pick.rs` (planned): spatial grid; hit-tests nodes and edges.
+- `crates/renderer/src/pick.rs`: `Picker` (a uniform spatial grid over node rectangles and edge-path segments), `Hit`, `EDGE_HIT_PX`.
 - `crates/renderer/src/lod.rs` (planned): zoom thresholds.
 
 ## How it works
@@ -76,7 +76,7 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 - `Camera::fit(bounds, viewport, padding)` frames the whole graph. `frame(a, b)` frames two nodes (M5, used for [arrow clicks](navigation.md)).
 - **Fly-to** is a smooth zoom-and-pan in the van Wijk–Nuij style (zoom out, pan, zoom in). It lasts about 500–700 ms, longer for longer distances. With reduced motion it becomes a 150 ms crossfade-like jump.
 
-**Picking.** `pick(screen_point) -> Option<Hit::Node(i) | Hit::Edge(i)>`. Node rectangles and sampled edge curves are stored in a spatial grid. An edge is hit if the point is within 7 px of the curve (a 14 px band).
+**Picking.** `Picker::new(&scene)` puts every node rectangle and every segment of every `EdgePath` (the same sampled curves that are drawn) into a grid of 256-unit cells; segments are inserted with the widest band they can have (at `SCALE_MIN`). `pick(world_point, scale) -> Option<Hit>` looks only at the point's cell: a node whose box contains the point wins (the last one drawn, if several), else the nearest edge within 7 CSS px of its curve (a 14 px band, `EDGE_HIT_PX`), which includes the arrowhead. The app converts the pointer with `Camera::screen_to_world` and rebuilds the picker only when positions change.
 
 **Setup.** `Renderer::new(target, width, height, pixel_ratio)` takes any `wgpu::SurfaceTarget`; the app passes `SurfaceTarget::Canvas`. It asks for the GL backend only (WebGL2) with `Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits())`, because the default 2048 px texture limit is smaller than a full-window canvas on a high-DPI screen. Sizes passed to `new` and `resize` are physical pixels; the shader works in CSS pixels (physical ÷ `pixel_ratio`).
 
@@ -107,12 +107,13 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 - Text (unit, with `StubText`): one-line titles and pen positions, wrapping between words, "…" on the second line, a word too long for a line, non-ASCII titles; atlas packing without overlaps, level choice, dropping levels when too tall; mip averaging; glyph quads centered in the box at every level.
 - `tests/shaders.rs`: every WGSL shader (with `common.wgsl` prepended) parses, validates, and translates to GLSL ES 3.0 with naga, so shader errors show up in `cargo test` instead of in the browser.
 - Camera math for `frame` (M5). Native.
-- Picking near curves, at arrowheads, and where nodes overlap edges. Also native.
+- Picking (unit): inside boxes, the edge band at two scales, reverse edges, arrowheads, nodes over edges and over each other.
 - Performance: `content/_stress/` at 60 fps on a typical laptop; record the figure in Changes.
 - By hand: text sharpness at every zoom level, and how the level-of-detail transitions look.
 
 ## Changes
 
+- 2026-12-08: Picking: `Picker` hit-tests nodes and edges (14 px band) through a spatial grid, with native tests ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Edges: quadratic Béziers trimmed at both boxes, hand-rolled strips with arc length (no lyon), arrowheads, and weak (dashed), moderate and strong styles. Checked by eye in headless Chrome at 1× and 2× ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Whiskers: a segment pass draws `|----|` behind ranged nodes in the node's color. Checked by eye on `_stress` in headless Chrome ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Titles: a Canvas2D glyph atlas (1×, 2×, 4×, mipmapped) behind `TextRenderer`, two-line wrapping with "…", bold for major and regular for minor nodes, in self-hosted Source Sans 3. Checked by eye in headless Chrome at 1× and 2× pixel ratio: sharp, wrapped, accented letters and „quotes“ correct ([M2](../todo/renderer-m2-draw-graph.md)).

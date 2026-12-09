@@ -4,7 +4,7 @@ Draw the graph with WebGL: nodes with titles, whiskers, curved arrows, camera, p
 
 - **Feature:** `renderer` ([doc](../features/renderer.md)); also [app-shell](../features/app-shell.md), [testing](../features/testing.md)
 - **Added:** 2026-12-08
-- **Progress:** 6/12 (keep in sync with the row in [../TODO.md](../TODO.md))
+- **Progress:** 7/12 (keep in sync with the row in [../TODO.md](../TODO.md))
 - **Done when:** `_feature-test` and `_stress` (200 nodes) render readably at 60 fps on a typical laptop, and the first e2e test passes.
 
 ## Decisions
@@ -34,7 +34,7 @@ Settled on 2026-12-08. Change them here if the plan changes.
 - [x] Text: Canvas2D glyph atlas (1×, 2×, 4×) behind `TextRenderer`, two-line wrapping with "…" measured with `measureText`; textured-quad pass. Self-host Source Sans 3 (regular, bold) via `@font-face`; build the atlas after `document.fonts.load`; add `THIRD_PARTY_NOTICES.md`
 - [x] Whisker pass
 - [x] Edges: hand-rolled quadratic Bézier strips (arc length per vertex), arrowheads, strength styles including dashes, trimming at the box border
-- [ ] Picking (nodes and edges); native tests
+- [x] Picking (nodes and edges); native tests
 - [ ] Hover highlighting (1-hop neighbours) and dimming; DOM tooltips (node title only when truncated or a pill; ~300 ms delay)
 - [ ] Level of detail: minor nodes become pills, faded by zoom across a band
 - [ ] Time ruler and gridlines

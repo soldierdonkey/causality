@@ -6,7 +6,7 @@ Progress = done steps / total steps in the todo file (rough).
 
 | Todo | Added | Progress | File |
 | --- | --- | --- | --- |
-| M2: WebGL drawing, camera, picking, ruler; e2e harness | 2026-12-08 | 6/12 | [todo/renderer-m2-draw-graph.md](todo/renderer-m2-draw-graph.md) |
+| M2: WebGL drawing, camera, picking, ruler; e2e harness | 2026-12-08 | 7/12 | [todo/renderer-m2-draw-graph.md](todo/renderer-m2-draw-graph.md) |
 | M3: timeline, grid, physics, drag; localStorage and write-back | 2026-12-08 | 0/11 | [todo/layout-m3-timeline-and-drag.md](todo/layout-m3-timeline-and-drag.md) |
 | M4: Markdown overlay with zoom transition | 2026-12-08 | 0/8 | [todo/viewer-m4-overlay.md](todo/viewer-m4-overlay.md) |
 | M5: arrow clicks, in-overlay navigation, fly-to | 2026-12-08 | 0/7 | [todo/navigation-m5-arrows-and-fly-to.md](todo/navigation-m5-arrows-and-fly-to.md) |
