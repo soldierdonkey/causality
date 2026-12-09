@@ -120,6 +120,7 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 
 ## Changes
 
+- 2026-12-08: With dragging, the scene is uploaded again every frame the layout moves. 60 fps check in [layout](layout.md#changes): 59–60 fps on `_stress` while dragging ([M3](../todo/layout-m3-timeline-and-drag.md)).
 - 2026-12-08: 60 fps check: `_stress` (200 nodes, 1440×900 CSS px at 2× pixel ratio) panned continuously for 4 s at 0.2× and zoomed in reads **60 fps, 0.7 ms per `render`** on an Apple M3 MacBook (headless Chromium, ANGLE Metal; 241 frames in 4.0 s) ([M2](../roadmap.md)).
 - 2026-12-08: Time gridlines: `render` draws the app's gridlines under the scene with the segment pass ([M2](../roadmap.md)).
 - 2026-12-08: Level of detail: below about 0.4× minor nodes fade into pills (no title, category fill) and their edges thin, all driven by the zoom in the shaders. Checked by zooming out on `_stress` with Playwright in headless Chromium ([M2](../roadmap.md)).

@@ -96,7 +96,8 @@ Scenarios (`tests/graph.spec.ts`; each feature doc's Tests section lists its own
 - dated graphs have a ruler, undated ones don't;
 - an idle page draws no frames, and a zoom draws again;
 - after `WEBGL_lose_context` loses and restores the context, the graph is drawn again;
-- `?debug` shows the frame readout.
+- `?debug` shows the frame readout;
+- dragging, the saved layout and the download (`drag.spec.ts`, `persistence.spec.ts`; see [layout](layout.md#tests) and [persistence](persistence.md#tests)).
 
 The app reads the hash only on load until M6's router, so `openGraph()` goes through `about:blank` to open each graph in a fresh load.
 
@@ -115,6 +116,7 @@ This doc describes the tests.
 
 ## Changes
 
+- 2026-12-08: Drag, saved-layout and download scenarios; 23 in all, 23/23 locally ([M3](../todo/layout-m3-timeline-and-drag.md)).
 - 2026-12-08: e2e harness: Playwright (Chromium + SwiftShader) against a static release build with `test-hooks`, `window.__cgTest`, 12 scenarios; runs in `pages.yml` before the deploy. Locally 12/12 pass, and 36/36 with `--repeat-each 3` ([M2](../roadmap.md)).
 - 2026-12-08: `_feature-test` filled in (every item on the checklist) and `_feature-test-undated` written; both bundle with only their intended warnings ([M1](../roadmap.md)).
 - 2026-12-08: `_feature-test` stub: an overview with a thesis, root, categories and a wiki link; a dated major node with a position, a strong edge and a source; a minor node with a year date and no body ([M0](../roadmap.md)).

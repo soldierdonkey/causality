@@ -72,7 +72,7 @@ Readers and authors drag the same way. There is no separate layout mode.
 
 ## Config / tunables
 
-These are constants in `crates/layout/src/lib.rs`, tuned by feel during M3.
+These are constants in `crates/layout/src/lib.rs`, chosen during M3. The feel of dragging has been checked only from still frames, so expect to tune the spring, push and damping.
 
 | Key | Default | Effect |
 | --- | --- | --- |
@@ -105,6 +105,8 @@ These are constants in `crates/layout/src/lib.rs`, tuned by feel during M3.
 - By hand: dragging feels smooth, and neighbors glide rather than jump. Say what was checked ([AGENTS.md](../../AGENTS.md) rule 7).
 
 ## Changes
+
+- 2026-12-08: 60 fps check: `_stress` (200 nodes, 1440×900 CSS px at 2× pixel ratio) while a node is dragged continuously for 4 s, at 0.5× and 0.2×: **59–60 fps, about 3 ms of work per frame** (layout step, scene upload and `render`) on an Apple M3 MacBook (release build, headless Chromium, ANGLE Metal). In one of three runs the 0.2× view read 56 fps, with the machine's load average near 8 ([M3](../todo/layout-m3-timeline-and-drag.md)).
 
 - 2026-12-08: Property tests on random graphs ([M3](../todo/layout-m3-timeline-and-drag.md)).
 

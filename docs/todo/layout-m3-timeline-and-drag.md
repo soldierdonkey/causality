@@ -4,7 +4,7 @@ Replace the temporary placement with the real layout: timeline mapping, grid, au
 
 - **Feature:** `layout` ([doc](../features/layout.md)); also [persistence](../features/persistence.md), [content-model](../features/content-model.md) (write-back), [cli](../features/cli.md) (`apply-layout`)
 - **Added:** 2026-12-08
-- **Progress:** 10/11 (keep in sync with the row in [../TODO.md](../TODO.md))
+- **Progress:** 11/11 (keep in sync with the row in [../TODO.md](../TODO.md))
 - **Done when:**
   - dragging feels smooth;
   - nothing overlaps at rest;
@@ -42,7 +42,7 @@ Settled on 2026-12-08. Change them here if the plan changes.
 - [x] localStorage save and load, and Reset layout (top-right toolbar, shown only while the key exists)
 - [x] `content-model` write-back (line scanner) plus byte-for-byte round-trip tests
 - [x] Download layout (`zip` crate + upload-instructions dialog; every node whose anchor differs from its file, see Decisions) and `cg apply-layout`
-- [ ] e2e: drag, reload, persists, reset; zip contents (dragged + auto-placed files, each differing only in its position line). Check `_stress` at 60 fps while dragging. Update docs and CHANGELOG.
+- [x] e2e: drag, reload, persists, reset; zip contents (dragged + auto-placed files, each differing only in its position line). Check `_stress` at 60 fps while dragging. Update docs and CHANGELOG.
 
 ## Files
 
@@ -58,3 +58,5 @@ Settled on 2026-12-08. Change them here if the plan changes.
 - 2026-12-08: What counts as changed: considered moved-only everywhere (the old spec), moved-only in localStorage with a zip that freezes every auto-placed and settle-moved node, and the same behind an opt-out checkbox. Chose the freezing zip, because only it makes the published graph match what the author arranged, and it repairs overlapping authored positions in the files.
 - 2026-12-08: Undated `x` in timeline mode: considered keeping cells and accepting drift, a computed x with vertical-only drag (a format-meaning change), and freezing the scale with a new `timeline_scale:` field. Kept cells, because undated nodes are rare in dated graphs, quantization makes scale steps uncommon, and the fix is one drag.
 - 2026-12-08: Download layout must reproduce files byte for byte, but the bundle's `body_md` is trimmed and has rewritten image paths. So the bundle now also keeps `source_head` and `source_tail` (bundle version 2).
+- 2026-12-08: Collisions act only while a node is held. With them on after a release, a node can wedge against a neighbour on the way to its anchor and rest overlapping ([layout](../features/layout.md#how-it-works)).
+- 2026-12-08: All steps done. Left open for one "done when" that only a person can judge: **dragging feels smooth**. Try it in `trunk serve` on `#/_feature-test`, `#/_feature-test-undated` and `#/_stress`; then close this todo ([workflow](README.md#finishing-a-todo)).
