@@ -4,7 +4,7 @@ Draw the graph with WebGL: nodes with titles, whiskers, curved arrows, camera, p
 
 - **Feature:** `renderer` ([doc](../features/renderer.md)); also [app-shell](../features/app-shell.md), [testing](../features/testing.md)
 - **Added:** 2026-12-08
-- **Progress:** 2/12 (keep in sync with the row in [../TODO.md](../TODO.md))
+- **Progress:** 3/12 (keep in sync with the row in [../TODO.md](../TODO.md))
 - **Done when:** `_feature-test` and `_stress` (200 nodes) render readably at 60 fps on a typical laptop, and the first e2e test passes.
 
 ## Decisions
@@ -30,7 +30,7 @@ Settled on 2026-12-08. Change them here if the plan changes.
 
 - [x] `Scene` type and the app's `Scene` builder; fetch `graphs/index.json` and pick the graph from `#/<graph>` (else the first); temporary placement in `cg-layout` behind the M3 API (rules in Decisions)
 - [x] Camera: pan, cursor-anchored zoom, clamping, `fit()`; native tests
-- [ ] SDF node pass, with major, minor, root, greyed and hover styles
+- [x] SDF node pass, with major, minor, root, greyed and hover styles
 - [ ] Text: Canvas2D glyph atlas (1×, 2×, 4×) behind `TextRenderer`, two-line wrapping with "…" measured with `measureText`; textured-quad pass. Self-host Source Sans 3 (regular, bold) via `@font-face`; build the atlas after `document.fonts.load`; add `THIRD_PARTY_NOTICES.md`
 - [ ] Whisker pass
 - [ ] Edges: hand-rolled quadratic Bézier strips (arc length per vertex), arrowheads, strength styles including dashes, trimming at the box border

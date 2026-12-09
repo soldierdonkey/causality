@@ -7,7 +7,7 @@ mod scene;
 
 pub use camera::Camera;
 pub use nodes::{NodeInstance, hex};
-pub use scene::{NodeKind, Rect, Scene, SceneNode};
+pub use scene::{Emphasis, NodeKind, Rect, Scene, SceneNode};
 
 use bytemuck::{Pod, Zeroable};
 
@@ -34,7 +34,9 @@ struct Globals {
     viewport: [f32; 2],
     center: [f32; 2],
     scale: f32,
-    _pad: [f32; 3],
+    /// 0–1: how far minor nodes have turned into pills (level of detail).
+    pill: f32,
+    _pad: [f32; 2],
 }
 
 pub struct Renderer {
@@ -218,7 +220,8 @@ impl Renderer {
             ],
             center: camera.center,
             scale: camera.scale,
-            _pad: [0.0; 3],
+            pill: 0.0,
+            _pad: [0.0; 2],
         };
         self.queue.write_buffer(&self.globals, 0, bytemuck::bytes_of(&globals));
 

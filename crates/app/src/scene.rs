@@ -3,7 +3,7 @@
 
 use cg_content_model::{Graph, Kind};
 use cg_layout::{LayoutState, NODE_H, NODE_W};
-use cg_renderer::{NodeKind, Scene, SceneNode, hex};
+use cg_renderer::{Emphasis, NodeKind, Scene, SceneNode, hex};
 
 /// Page background, matching `style.css`.
 pub const BACKGROUND: u32 = 0xf7f5f0;
@@ -24,6 +24,8 @@ pub fn build(graph: &Graph, layout: &LayoutState) -> Scene {
                 Kind::Minor => NodeKind::Minor,
             },
             root: root == Some(n.id.as_str()),
+            greyed: false,
+            emphasis: Emphasis::Normal,
         })
         .collect();
     Scene { background: hex(BACKGROUND, 1.0), nodes }

@@ -24,6 +24,9 @@ pub struct SceneNode {
     pub title: String,
     pub kind: NodeKind,
     pub root: bool,
+    /// Greyed out by a filter: faded, but still hoverable and clickable.
+    pub greyed: bool,
+    pub emphasis: Emphasis,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -31,6 +34,17 @@ pub enum NodeKind {
     #[default]
     Major,
     Minor,
+}
+
+/// How hovering changes an item: the hovered node, the items lit around it,
+/// or the dimmed rest. `Normal` when nothing is hovered.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Emphasis {
+    #[default]
+    Normal,
+    Hovered,
+    Lit,
+    Dimmed,
 }
 
 /// World-space rectangle: `min` is the top-left corner (y points down).

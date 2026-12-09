@@ -6,9 +6,9 @@ The `cg-renderer` crate. It draws a `Scene` (node boxes, whiskers, edges, titles
 
 - `crates/renderer/Cargo.toml`: wgpu 31 (`webgl` and `wgsl` features only), bytemuck; naga as a dev-dependency. glyphon and lyon arrive in M2.
 - `crates/renderer/src/lib.rs`: `Renderer` (`new`, `resize`, `set_scene`, `render`), `RendererError`.
-- `crates/renderer/src/scene.rs`: `Scene`, `SceneNode`, `NodeKind`, `Rect` (world-space rectangles and `Scene::bounds`).
+- `crates/renderer/src/scene.rs`: `Scene`, `SceneNode`, `NodeKind`, `Emphasis`, `Rect` (world-space rectangles and `Scene::bounds`).
 - `crates/renderer/src/camera.rs`: `Camera { center, scale }`, `world_to_screen`, `screen_to_world`, `visible`, `pan_by`, `zoom_at`, `clamp_to`, `fit`; `SCALE_MIN`, `SCALE_MAX`. Planned for M5: `frame()` and the fly-to animation.
-- `crates/renderer/src/nodes.rs`, `crates/renderer/src/shaders/nodes.wgsl`: instanced SDF rounded rectangles (`NodeInstance`, `hex()`).
+- `crates/renderer/src/nodes.rs`, `crates/renderer/src/shaders/nodes.wgsl`: node styles (`NodeStyle`, `style()`, shared with titles and whiskers) and instanced SDF rounded rectangles with border, glow and the pill morph (`NodeInstance`, `hex()`).
 - `crates/renderer/tests/shaders.rs`: checks that every shader validates and translates to GLSL ES 3.0, as WebGL2 needs.
 - `crates/renderer/src/whiskers.rs` (planned): instanced whisker lines and caps.
 - `crates/renderer/src/edges.rs`, `crates/renderer/src/shaders/edges.wgsl` (planned): Bézier tessellation, dashes, arrowheads.
@@ -30,15 +30,16 @@ Hover labels and tooltips are DOM, positioned by the app using `Camera::world_to
 
 **Scene.** The app builds a `Scene` (background, nodes with center, size, category color, title, kind and root flag) and hands it to `set_scene` when it changes. `set_scene` turns each `SceneNode` into styled instances and uploads them; `render(&camera)` only draws. A later node in `Scene.nodes` is drawn on top.
 
-**Nodes.** Every node is one `NodeInstance` (center, size, fill, border, radius, border width; flags in M2) in a single draw call. The vertex shader builds a quad from `vertex_index`, padded by 2 CSS px so the edge isn't clipped. The fragment shader computes the rounded rectangle's signed distance, which gives fill, border and anti-aliasing (`fwidth`, so edges stay one device pixel wide at any zoom and pixel ratio). Output is premultiplied alpha.
+**Nodes.** `nodes::style()` turns a `SceneNode`'s kind, `root`, `greyed` and `emphasis` into a `NodeStyle` (fill, border, title color, opacity, border width, glow); titles and whiskers use the same style. Every node is one `NodeInstance` (center, size, fill, border, glow color, pill color, and `shape` = radius, border width, glow width in CSS px, minor flag) in a single draw call. The vertex shader builds a quad from `vertex_index`, padded by 2 CSS px plus the glow so nothing is clipped. The fragment shader computes the rounded rectangle's signed distance, which gives fill, border, glow and anti-aliasing (`fwidth`, so edges stay one device pixel wide at any zoom and pixel ratio). Output is premultiplied alpha.
 
 | Style | Look |
 | --- | --- |
-| major | Filled with the category color; title bold, in a contrasting color |
-| minor | Pale fill, colored border, title in regular weight |
-| root | Thicker outline and a subtle glow |
-| greyed (by a filter) | Desaturated, about 30% opacity. Still hoverable and clickable. |
-| hovered / focused | Highlighted; every other node not linked to it is dimmed |
+| major | Filled with the category color, border 30% darker; title bold, white or near-black by the fill's luminance |
+| minor | Fill 85% white, border in the category color; title in regular weight, near-black |
+| root | 3.5-unit border and a 12 px glow |
+| greyed (by a filter) | Colors 80% desaturated, 30% opacity (`GREY_OPACITY`). Still hoverable and clickable. |
+| hovered | Darker, thicker border and a 10 px glow |
+| dimmed (another node is hovered, and this one isn't a direct neighbour) | 25% opacity (`DIM_OPACITY`) |
 
 Titles wrap to two lines and end with "…" if longer. The full title is in a DOM tooltip on hover.
 
@@ -80,11 +81,13 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 | `EDGE_HIT_PX` | `pick.rs` | 14 | Width of the clickable band around an edge |
 | `EDGE_BEND` | `edges.rs` | tune | Curve bend |
 | `LOD_MINOR_SCALE` | `lod.rs` | tune | Zoom below which minor nodes become pills |
-| `GREY_OPACITY` | `nodes.wgsl` | 0.3 | Opacity of greyed items |
+| `GREY_OPACITY` | `nodes.rs` | 0.3 | Opacity of greyed items |
+| `DIM_OPACITY` | `nodes.rs` | 0.25 | Opacity of items dimmed by hovering another node |
+| `ROOT_GLOW` / `HOVER_GLOW` | `nodes.rs` | 12 px, 0.35 / 10 px, 0.3 | Glow width and opacity |
 
 ## Tests
 
-- Native unit tests: camera round-trips, panning, cursor-anchored zoom at and beyond the limits, `clamp_to`, `fit`, the `NodeInstance` stride against its vertex attributes, the `Globals` uniform size (std140), `hex()`.
+- Native unit tests: camera round-trips, panning, cursor-anchored zoom at and beyond the limits, `clamp_to`, `fit`, the `NodeInstance` stride against its vertex attributes, node styles for each kind and state, the `Globals` uniform size (std140), `hex()`.
 - `tests/shaders.rs`: every WGSL shader parses, validates, and translates to GLSL ES 3.0 with naga, so shader errors show up in `cargo test` instead of in the browser.
 - Camera math for `frame` (M5). Native.
 - Picking near curves, at arrowheads, and where nodes overlap edges. Also native.
@@ -93,6 +96,7 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 
 ## Changes
 
+- 2026-12-08: Node styles: major, minor, root (thicker border and glow), greyed, hovered and dimmed, computed in `nodes::style()`; the shader draws the glow and is ready for the pill morph ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: wgpu 31 on WebGL2 clears the canvas and draws `Scene.nodes` as instanced SDF rounded rectangles. Checked by hand in headless Chrome (SwiftShader) at 1× and 2× pixel ratio: one sharp box, centered. Release WASM is 1.8 MB before compression. No stress graph yet, so no fps figure ([M0](../roadmap.md)).
 - 2026-12-08: Planned. Not yet built ([M2](../todo/renderer-m2-draw-graph.md)).
 
