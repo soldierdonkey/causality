@@ -264,6 +264,7 @@ dependencies = [
  "cg-layout",
  "cg-renderer",
  "console_error_panic_hook",
+ "js-sys",
  "leptos",
  "serde",
  "serde_json",

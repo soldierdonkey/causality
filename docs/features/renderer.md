@@ -114,11 +114,13 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 - `tests/shaders.rs`: every WGSL shader (with `common.wgsl` prepended) parses, validates, and translates to GLSL ES 3.0 with naga, so shader errors show up in `cargo test` instead of in the browser.
 - Camera math for `frame` (M5). Native.
 - Picking (unit): inside boxes, the edge band at two scales, reverse edges, arrowheads, nodes over edges and over each other.
-- Performance: `content/_stress/` at 60 fps on a typical laptop; record the figure in Changes.
+- Performance: `content/_stress/` at 60 fps on a typical laptop, read from the `?debug` readout while panning; record the figure and the machine in Changes.
+- e2e ([testing](testing.md)): every node and edge drawn, hover lighting, tooltips, context loss.
 - By hand: text sharpness at every zoom level, and how the level-of-detail transitions look.
 
 ## Changes
 
+- 2026-12-08: 60 fps check: `_stress` (200 nodes, 1440×900 CSS px at 2× pixel ratio) panned continuously for 4 s at 0.2× and zoomed in reads **60 fps, 0.7 ms per `render`** on an Apple M3 MacBook (headless Chromium, ANGLE Metal; 241 frames in 4.0 s) ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Time gridlines: `render` draws the app's gridlines under the scene with the segment pass ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Level of detail: below about 0.4× minor nodes fade into pills (no title, category fill) and their edges thin, all driven by the zoom in the shaders. Checked by zooming out on `_stress` with Playwright in headless Chromium ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: Picking: `Picker` hit-tests nodes and edges (14 px band) through a spatial grid, with native tests ([M2](../todo/renderer-m2-draw-graph.md)).

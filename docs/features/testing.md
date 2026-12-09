@@ -8,8 +8,13 @@ The test graphs and the end-to-end suite. Unit tests live with each crate and ar
 - `content/_feature-test-undated/`: the same features with no dates, so free mode (14 nodes), with its own `images/test-pattern.png`.
 - `content/_stress/` (generated, not tracked): from `cg stress`.
 - `content/assignment/` (stub): the assignment graph, owned by [publishing](publishing.md).
-- `e2e/` (stub): the Playwright suite. `package.json`, `playwright.config.ts`, and `tests/*.spec.ts` (planned).
-- `crates/app/src/test_hooks.rs` (planned): `window.__cgTest`, compiled only with the `test-hooks` cargo feature.
+- `e2e/package.json`, `e2e/package-lock.json`: the suite's only dependency, `@playwright/test` (pinned), and the scripts `build`, `e2e` and `test`.
+- `e2e/playwright.config.ts`: Chromium with SwiftShader, `baseURL`, and the `webServer` that serves the build.
+- `e2e/serve.mjs`: a static file server for `crates/app/dist-e2e/` (no dependencies).
+- `e2e/tests/hooks.ts`: typed access to `window.__cgTest`, `openGraph()`, and small helpers.
+- `e2e/tests/graph.spec.ts`: the M2 scenarios (below).
+- `crates/app/src/test_hooks.rs`: `window.__cgTest`, compiled only with the `test-hooks` cargo feature.
+- `crates/app/dist-e2e/` (generated, not tracked): the e2e build.
 
 ## How it works
 
@@ -63,15 +68,32 @@ Where each item is in `_feature-test`:
 
 When a reader-visible feature is added, add coverage here in the same commit ([AGENTS.md](../../AGENTS.md) rule 7).
 
-**Test hooks.** The canvas can't be queried like DOM, so a build with the `test-hooks` feature exposes `window.__cgTest`:
-- `nodes()` returns each node's id, screen rectangle, and style flags (greyed, highlighted, pill);
-- `edges()` returns each edge's screen midpoint and flags;
-- `camera()` returns the camera state;
-- `asleep()` reports whether the simulation is asleep.
+**Test hooks.** The canvas can't be queried like DOM, so a build with the `test-hooks` feature exposes `window.__cgTest`, an object of functions that return plain data:
+- `ready()` is true once a frame has been drawn, and `frames()` counts the frames drawn;
+- `nodes()` returns each node's `id`, `title`, screen rectangle (`x`, `y`, `w`, `h`, CSS pixels from the canvas's top-left), `kind`, `emphasis` (`normal`, `hovered`, `lit`, `dimmed`), `greyed`, `pill` and `truncated`;
+- `edges()` returns each edge's `source`, `target`, the screen midpoint of its curve (`x`, `y`; null if not drawn) and `emphasis`;
+- `camera()` returns `{ x, y, scale }`, and `hovered()` what the pointer is over;
+- `asleep()` reports whether the layout simulation is asleep (always true until M3).
 
-The tests click on coordinates from these, and check the results through them and the DOM.
+The tests point at coordinates from these, and check the results through them and the DOM.
 
-**e2e suite.** Playwright runs against `trunk serve --features test-hooks` with the test graphs bundled. The scenarios are listed in each feature doc's Tests section.
+**e2e suite.** Playwright, Chromium only, with WebGL through SwiftShader (`--use-angle=swiftshader --enable-unsafe-swiftshader`), so it runs the same on a laptop and on CI. That limits what is tested automatically, not where the app runs; Firefox and WebKit projects can be added later. It runs against a **static release build**, never `trunk serve`, so it tests what readers get:
+1. Bundle the graphs with the test graphs: `cargo run -p cg -- stress --out content/_stress` and `cargo run -p cg -- bundle content --out crates/app/graphs --include-tests` (from the repo root).
+2. In `e2e/`: `npm ci` and `npx playwright install chromium` once, then `npm run e2e`. That runs `npm run build` (`trunk build --release --features test-hooks --dist dist-e2e` in `crates/app/`), then `playwright test`. `npm test` reruns the tests without rebuilding.
+3. Playwright's `webServer` starts `node serve.mjs ../crates/app/dist-e2e 4173` and waits for `graphs/index.json`.
+
+Scenarios (`tests/graph.spec.ts`; each feature doc's Tests section lists its own):
+- every node and edge of the bundle is drawn, for `_feature-test`, `_feature-test-undated` and `_stress`;
+- with no hash, the first visible graph is shown; an unknown graph shows a message;
+- drag pans by the pointer's movement; the wheel zooms and keeps the node under the cursor in place;
+- hovering a node lights exactly its direct neighbours and the edges to them, dims the rest, and leaving clears it;
+- a cut-off title and an edge label appear as tooltips, and a title that fits has none;
+- dated graphs have a ruler, undated ones don't;
+- an idle page draws no frames, and a zoom draws again;
+- after `WEBGL_lose_context` loses and restores the context, the graph is drawn again;
+- `?debug` shows the frame readout.
+
+The app reads the hash only on load until M6's router, so `openGraph()` goes through `about:blank` to open each graph in a fresh load.
 
 **CI.** [publishing](publishing.md)'s workflow runs unit tests, `cg check`, and e2e before every deploy.
 
@@ -80,6 +102,7 @@ The tests click on coordinates from these, and check the results through them an
 | Key | File | Default | Effect |
 | --- | --- | --- | --- |
 | `test-hooks` | `crates/app/Cargo.toml` | off | Exposes `window.__cgTest`. Never enabled in the deployed build. |
+| port | `e2e/playwright.config.ts` | 4173 | Where `serve.mjs` serves the e2e build |
 
 ## Tests
 
@@ -87,6 +110,7 @@ This doc describes the tests.
 
 ## Changes
 
+- 2026-12-08: e2e harness: Playwright (Chromium + SwiftShader) against a static release build with `test-hooks`, `window.__cgTest`, 12 scenarios; runs in `pages.yml` before the deploy. Locally 12/12 pass, and 36/36 with `--repeat-each 3` ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: `_feature-test` filled in (every item on the checklist) and `_feature-test-undated` written; both bundle with only their intended warnings ([M1](../roadmap.md)).
 - 2026-12-08: `_feature-test` stub: an overview with a thesis, root, categories and a wiki link; a dated major node with a position, a strong edge and a source; a minor node with a year date and no body ([M0](../roadmap.md)).
 - 2026-12-08: Planned. Folders are stubs. Content in [M1](../roadmap.md), e2e harness in [M2](../todo/renderer-m2-draw-graph.md).
@@ -94,4 +118,6 @@ This doc describes the tests.
 ## Gotchas
 
 - e2e is the only JavaScript or TypeScript in the repo. Keep app logic out of it.
+- The release build runs `wasm-opt`, which Trunk downloads on first use; a first local `npm run e2e` takes a few minutes.
+- Going from `#/a` to `#/b` with `page.goto` doesn't reload the page, and the app reads the hash only on load (until M6); use `openGraph()`.
 - Animation and feel can't be tested automatically, so contributors say what they checked by hand.

@@ -47,7 +47,6 @@ cargo install trunk        # or: brew install trunk
 
 cargo test --workspace     # all unit tests
 cargo run -p cg -- --help  # the cg command
-cd crates/app && trunk serve   # dev server on http://localhost:8080
 ```
 
 The content commands, in the order CI runs them ([cli](docs/features/cli.md)); `apply-layout` comes in [M3](docs/todo/layout-m3-timeline-and-drag.md):
@@ -56,6 +55,14 @@ The content commands, in the order CI runs them ([cli](docs/features/cli.md)); `
 cargo run -p cg -- stress --out content/_stress         # generate the 200-node stress graph
 cargo run -p cg -- check content/*                      # lint every graph (--format github in CI)
 cargo run -p cg -- bundle content --out crates/app/graphs --include-tests
+```
+
+The app needs the bundle above. Then run it, or the end-to-end tests (Node.js needed once, for Playwright; see [testing](docs/features/testing.md)):
+
+```sh
+cd crates/app && trunk serve   # dev server on http://localhost:8080; open #/_feature-test, add ?debug for fps
+cd e2e && npm ci && npx playwright install chromium   # once
+cd e2e && npm run e2e          # release build with test hooks, then Playwright
 ```
 
 ## Workflow

@@ -40,8 +40,10 @@ Paths are repo-relative. **(planned)** marks paths that don't exist yet. Remove 
 | testing | `content/_feature-test/` | Graph that uses every feature |
 | testing | `content/_feature-test-undated/` | The same features with no dates (free mode) |
 | testing | `content/_stress/` (generated, not tracked) | 200-node performance graph from `cg stress` |
-| testing | `e2e/` (stub) | Playwright suite and its config |
-| testing | `crates/app/src/test_hooks.rs` (planned) | `window.__cgTest`, only with the `test-hooks` feature |
+| testing | `e2e/package.json`, `e2e/package-lock.json`, `e2e/playwright.config.ts`, `e2e/serve.mjs` | Playwright setup and the static server for the e2e build |
+| testing | `e2e/tests/` | The e2e scenarios and `window.__cgTest` helpers |
+| testing | `crates/app/dist-e2e/` (generated, not tracked) | The release build with `test-hooks` that e2e runs against |
+| testing | `crates/app/src/test_hooks.rs` | `window.__cgTest`, only with the `test-hooks` feature |
 | publishing | `content/assignment/` (stub) | The assignment graph |
 | publishing | `content/README.md` | What each graph folder is |
 

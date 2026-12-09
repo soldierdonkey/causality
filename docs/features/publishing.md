@@ -4,7 +4,7 @@ How a graph gets from Markdown to a public link without the author installing an
 
 ## Files
 
-- `.github/workflows/pages.yml`: test → stress → check → bundle → build → deploy. The e2e step is an `echo` placeholder until M2.
+- `.github/workflows/pages.yml`: test → stress → check → bundle → e2e → build → deploy.
 - `.github/workflows/release.yml` (planned, M8): prebuilt app and `cg` releases.
 - `content/assignment/`: the assignment graph. Until M6 it holds only a placeholder `overview.md`, so that `cg check content/*` passes (it warns that the graph has no nodes); see [testing](testing.md).
 - `content/README.md`: what each graph folder is.
@@ -17,7 +17,7 @@ How a graph gets from Markdown to a public link without the author installing an
 3. `cg stress --out content/_stress`. Each `cg` step is `cargo run -q -p cg -- …`, which reuses the binary built for the tests.
 4. `cg check --format github content/*`. Problems appear as annotations on the files and as a plain-English table on the run page ([cli](cli.md)). Any error fails the run here; warnings don't.
 5. `cg bundle content --out crates/app/graphs --include-tests` (test graphs are bundled, but hidden).
-6. Run the e2e suite against `trunk serve` ([testing](testing.md)).
+6. The e2e suite ([testing](testing.md)): `actions/setup-node` (Node 24, npm cache from `e2e/package-lock.json`), `npm ci` and `npx playwright install --with-deps chromium` in `e2e/`, then `npm run e2e`, which builds `crates/app/dist-e2e/` (release, `test-hooks`) and runs Playwright against it. On failure, `e2e/test-results/` (traces) is uploaded as an artifact for 7 days.
 7. `trunk build --release --public-url /<repo-name>/` in `crates/app/` (the repo name comes from `github.event.repository.name`).
 8. `actions/configure-pages`, `actions/upload-pages-artifact` with `crates/app/dist`, then `actions/deploy-pages` in a separate `deploy` job (environment `github-pages`).
 
@@ -45,6 +45,7 @@ If any step fails, nothing is deployed, and the last good version stays online.
 
 ## Changes
 
+- 2026-12-08: The e2e step runs the Playwright suite against a release build with test hooks, and keeps traces of a failed run ([M2](../todo/renderer-m2-draw-graph.md)).
 - 2026-12-08: The stress, check and bundle steps run `cg` for real; `content/assignment/` gets a placeholder `overview.md` so that the check passes ([M1](../roadmap.md)).
 - 2026-12-08: `pages.yml` runs unit tests, builds with Trunk and deploys to Pages; the steps for `cg stress`, `cg check`, `cg bundle` and e2e are placeholders until M1 and M2. The first run (push of M0) deployed in about 3 minutes, and the live page draws the box ([M0](../roadmap.md)).
 - 2026-12-08: Planned. Not yet built ([M0](../roadmap.md); template repo in [M8](../todo/publishing-m8-author-template.md)).

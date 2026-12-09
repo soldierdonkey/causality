@@ -30,18 +30,18 @@ const WHEEL_ZOOM: f32 = 0.0015;
 /// Pinch zoom speed (trackpads send pinches as wheel events with `ctrlKey`).
 const PINCH_ZOOM: f32 = 0.01;
 
-type Shared = Rc<RefCell<CanvasState>>;
+pub(crate) type Shared = Rc<RefCell<CanvasState>>;
 
-struct CanvasState {
+pub(crate) struct CanvasState {
     canvas: HtmlCanvasElement,
     /// `None` while the WebGL context is lost.
-    renderer: Option<Renderer>,
-    graph: Graph,
+    pub(crate) renderer: Option<Renderer>,
+    pub(crate) graph: Graph,
     layout: LayoutState,
-    scene: Scene,
-    picker: Picker,
+    pub(crate) scene: Scene,
+    pub(crate) picker: Picker,
     /// What the pointer is over.
-    hovered: Option<Hit>,
+    pub(crate) hovered: Option<Hit>,
     /// The pointer over the canvas, in CSS pixels.
     pointer: Option<[f32; 2]>,
     tooltip: RwSignal<Option<Tip>>,
@@ -50,13 +50,15 @@ struct CanvasState {
     hover_generation: u32,
     /// Where the camera may go: the graph, so it never scrolls away.
     bounds: Rect,
-    camera: Camera,
+    pub(crate) camera: Camera,
     /// The pointer that is panning, and its last position in CSS pixels.
     pan: Option<(i32, [f32; 2])>,
     /// A frame is already scheduled with `requestAnimationFrame`.
     frame_pending: bool,
     /// Frame timing for the `?debug` readout.
     stats: Option<FrameStats>,
+    /// Frames drawn so far.
+    pub(crate) frames: u64,
 }
 
 /// Frame timing for the `?debug` readout: frames per second while frames
@@ -103,7 +105,7 @@ fn push_bounded(q: &mut std::collections::VecDeque<f64>, v: f64) {
 
 impl CanvasState {
     /// The canvas size in CSS pixels.
-    fn viewport(&self) -> [f32; 2] {
+    pub(crate) fn viewport(&self) -> [f32; 2] {
         [self.canvas.client_width() as f32, self.canvas.client_height() as f32]
     }
 }
@@ -150,9 +152,12 @@ pub async fn start(canvas: HtmlCanvasElement, graph: Graph, overlays: Overlays) 
             work: Default::default(),
             last_shown: 0.0,
         }),
+        frames: 0,
     }));
     listen_pointer(&canvas, &state)?;
     listen_context_loss(&canvas, &state)?;
+    #[cfg(feature = "test-hooks")]
+    crate::test_hooks::install(&state);
 
     let on_resize = {
         let state = state.clone();
@@ -404,6 +409,7 @@ fn request_redraw(state: &Shared) {
         let CanvasState { renderer, camera, .. } = &mut *s;
         let Some(renderer) = renderer else { return };
         renderer.render(camera, &gridlines);
+        s.frames += 1;
         let work = now() - started;
         if let Some(stats) = &mut s.stats {
             stats.record(timestamp, work);

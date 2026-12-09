@@ -5,7 +5,7 @@ The `cg-app` crate's frame. It mounts the Leptos app and holds the app state. It
 ## Files
 
 - `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`: the workspace (edition 2024, shared `[workspace.dependencies]`, a size-optimized release profile), and the stable toolchain with the `wasm32-unknown-unknown` target.
-- `crates/app/Cargo.toml`: leptos 0.8 (`csr`), `cg-content-model`, `cg-layout`, `cg-renderer`, wgpu (for `SurfaceTarget::Canvas`), web-sys, wasm-bindgen, serde_json. pulldown-cmark and zip arrive with their features.
+- `crates/app/Cargo.toml`: leptos 0.8 (`csr`), `cg-content-model`, `cg-layout`, `cg-renderer`, wgpu (for `SurfaceTarget::Canvas`), web-sys, js-sys, wasm-bindgen, serde_json; the `test-hooks` feature ([testing](testing.md)). pulldown-cmark and zip arrive with their features.
 - `crates/app/index.html`: the Trunk entry point (`data-wasm-opt="z"` in release builds). `<link data-trunk rel="copy-dir" href="graphs">` copies the bundle into `dist/`; Trunk fails if the folder is missing, so run `cg bundle` first.
 - `crates/app/style.css`: `@font-face` for Source Sans 3, page layout (full-window `.graph-canvas`, `.canvas-error`); later overlay and sidebar styles, transitions.
 - `crates/app/fonts/`: Source Sans 3 regular and bold (`.otf.woff2`), copied to `dist/fonts/` by `<link data-trunk rel="copy-dir" href="fonts">`. License: `THIRD_PARTY_NOTICES.md`.
@@ -96,8 +96,8 @@ The DOM layers (sidebar, overlay) sit above the canvas and receive their own eve
 
 - Unit (ruler): decade steps zoomed out, month steps zoomed in, BCE ticks on round historian years, screen x matching the camera.
 - Unit: the `?debug` flag, `apply_hover` for a node and an edge, `edge_tooltip` with and without a label; graph choice from the hash.
-- e2e ([testing](testing.md)): the graph loads; the node count matches the bundle; pan and zoom change the camera; `?debug` lists the test graphs.
-- By hand: no CPU use when idle (check the browser's performance panel).
+- e2e ([testing](testing.md)): the graph loads and the node and edge counts match the bundle; the default graph and an unknown graph; pan and cursor-anchored zoom; hover lighting; tooltips; the ruler only in timeline mode; no frames while idle; recovery from a lost WebGL context; the `?debug` readout. Later: `?debug` lists the test graphs on the landing page.
+- By hand: no CPU use when idle (check the browser's performance panel). e2e checks that no frames are drawn while idle.
 
 ## Changes
 

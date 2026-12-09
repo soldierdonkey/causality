@@ -4,6 +4,8 @@ mod canvas;
 mod load;
 mod ruler;
 mod scene;
+#[cfg(feature = "test-hooks")]
+mod test_hooks;
 mod tooltip;
 
 use leptos::html::Canvas;

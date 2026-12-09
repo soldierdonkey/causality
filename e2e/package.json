@@ -1,0 +1,14 @@
+{
+  "name": "cg-e2e",
+  "private": true,
+  "description": "End-to-end tests for the Causal History Graph app (docs/features/testing.md)",
+  "type": "module",
+  "scripts": {
+    "build": "cd ../crates/app && trunk build --release --features test-hooks --dist dist-e2e",
+    "e2e": "npm run build && playwright test",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}

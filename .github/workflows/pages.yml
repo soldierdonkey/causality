@@ -53,8 +53,30 @@ jobs:
       - name: Bundle graphs
         run: cargo run -q -p cg -- bundle content --out crates/app/graphs --include-tests
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Install the e2e suite
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      # Builds crates/app/dist-e2e (release, test-hooks) and runs Playwright against it.
       - name: End-to-end tests
-        run: echo "Placeholder until M2 - Playwright against trunk serve"
+        working-directory: e2e
+        run: npm run e2e
+
+      - name: Keep the e2e traces of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-test-results
+          path: e2e/test-results/
+          retention-days: 7
 
       - name: Build the app
         working-directory: crates/app
