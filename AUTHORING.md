@@ -22,7 +22,7 @@ Each event is a small text file, and each arrow is a line in that file. When you
 1. Open <https://github.com/soldierdonkey/causality-template> and click **Use this template** → **Create a new repository**.
 2. Choose a name (it becomes part of your website's address), choose **Public**, and click **Create repository**.
 3. In your new repository, open **Settings** → **Pages**. Under **Build and deployment**, set **Source** to **GitHub Actions**. You only do this once.
-4. Open the **Actions** tab, click **Publish** in the list on the left, then **Run workflow** → **Run workflow**. Wait until the run has a green tick (about two minutes).
+4. Open the **Actions** tab. A run called **Initial commit** may already be going, and it may have a red cross if it started before step 3 was finished. In that case, or if there is no run, click **Publish** in the list on the left, then **Run workflow** → **Run workflow**. Wait until the newest run has a green tick (about one minute).
 5. Your site is at `https://<your-username>.github.io/<repository-name>/`. The address is also on the run's page, under the **deploy** step.
 
 You will see an example graph about the printing press. Change it into your own as described below.
