@@ -35,6 +35,7 @@ One row per feature. Name = doc filename = CHANGELOG and commit prefix. Paths an
 
 | Feature | Doc | Main path |
 | --- | --- | --- |
+| real assignment | [features/assignment.md](features/assignment.md) | `content/assignment` |
 | content-model | [features/content-model.md](features/content-model.md) | `crates/content-model/` |
 | cli | [features/cli.md](features/cli.md) | `crates/cli/` |
 | layout | [features/layout.md](features/layout.md) | `crates/layout/` |
