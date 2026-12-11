@@ -95,7 +95,7 @@ These are constants in `crates/layout/src/lib.rs`, chosen during M3. The feel of
 
 ## Tests
 
-- Dragging (unit): the grab point is kept; a drop snaps to a cell; the dropped node wins and the overlapped neighbour moves; others spring back; a dated node moves only vertically; dragging back changes nothing; stray and non-finite calls are ignored; a restored layout is at rest at once, takes precedence, and keeps dated nodes on their date; reset glides back.
+- Dragging (unit): the grab point is kept; a drop snaps to a cell; the dropped node wins and the overlapped neighbour moves; others spring back; a dated node moves only vertically; dragging back changes nothing; stray and non-finite calls are ignored; a restored layout is at rest at once, takes precedence, and keeps dated nodes on their date; reset glides back; `settle_now` skips the glide and does nothing while a node is held.
 - Simulation (unit): starts at rest; springs bring bodies home; bodies pass each other when nothing is held; a held node pushes others away; the push's shape (rising, then falling to a floor); a held node dragged straight through another comes out the far side with both back home after release; a node parked deep inside another doesn't leave it resting inside; dated nodes are pushed only vertically; a long pause isn't a huge step.
 - Grid (unit): cell round trips, touching vs. overlapping, breadth-first order, a locked x kept exactly.
 - Timeline (unit): 1–2–5 steps, the busiest window setting the scale, the clamped total width, spans of one day and of millennia.
@@ -111,6 +111,7 @@ These are constants in `crates/layout/src/lib.rs`, chosen during M3. The feel of
 
 ## Changes
 
+- 2026-12-11: `LayoutState::settle_now()` puts every node on its anchor at once and sleeps. The app calls it after a drop and after Reset layout when the reader prefers reduced motion (`CanvasState::settle_for_reduced_motion`), so nodes don't glide home. While a node is held, others still get pushed aside, since that follows the pointer. Checked: unit (`settle_now_skips_the_glide`); e2e (`accessibility.spec.ts`: asleep the moment the button comes up, on the grid, no overlaps; Reset layout) ([M7](../roadmap.md)).
 - 2026-12-09: `LayoutState::with_time_scale` lets the reader compact the timeline's horizontal scale. Unit test: positions scale by the factor and nodes that now share an x are on different rows.
 - 2026-12-08: The collision push peaks at a shallow overlap and falls to a floor deeper in (`PUSH_K` 7500, `PUSH_PEAK_DEPTH`, `PUSH_FLOOR`), so a held node can be dragged through others, but nothing rests inside another. Checked in screenshots of `_feature-test` with "First event" dragged down through the stack. **60 fps not re-confirmed:** the re-run on `_stress` read a flat 30 fps with 2–5 ms of render per frame, on battery at 17% with other processes busy (the machine looks capped to 30 Hz); the 59–60 fps figure below is from before this change, and the random-graph property tests take the same time as before. Re-measure on mains power ([M3](../roadmap.md)).
 

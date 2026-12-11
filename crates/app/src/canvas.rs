@@ -253,13 +253,7 @@ impl CanvasState {
         let seconds = self.last_step.map_or(FIRST_STEP_S, |last| ((timestamp - last) / 1000.0) as f32);
         if self.layout.step(seconds) {
             self.last_step = Some(timestamp);
-            for (node, &center) in self.scene.nodes.iter_mut().zip(self.layout.positions()) {
-                node.center = center;
-            }
-            if let Some(renderer) = &mut self.renderer {
-                renderer.set_scene(&self.scene);
-            }
-            self.picker_stale = true;
+            self.sync_scene();
         }
         if self.layout.is_asleep() {
             self.last_step = None;
@@ -268,6 +262,26 @@ impl CanvasState {
                 // Nodes may have been dragged beyond the old edges.
                 self.bounds = self.scene.bounds().unwrap_or(self.bounds);
             }
+        }
+    }
+
+    /// Copies the layout's positions into the scene and hands it to the renderer.
+    fn sync_scene(&mut self) {
+        for (node, &center) in self.scene.nodes.iter_mut().zip(self.layout.positions()) {
+            node.center = center;
+        }
+        if let Some(renderer) = &mut self.renderer {
+            renderer.set_scene(&self.scene);
+        }
+        self.picker_stale = true;
+    }
+
+    /// With reduced motion, puts every node where the layout is going at
+    /// once instead of letting it glide ([`LayoutState::settle_now`]).
+    fn settle_for_reduced_motion(&mut self) {
+        if prefers_reduced_motion() && !self.layout.is_asleep() {
+            self.layout.settle_now();
+            self.sync_scene();
         }
     }
 
@@ -440,6 +454,7 @@ pub(crate) fn reset_layout(state: &Shared) {
         persistence::clear(&s.graph);
         s.press = None;
         s.layout.reset();
+        s.settle_for_reduced_motion();
         s.saved.set(false);
     }
     request_redraw(state);
@@ -604,6 +619,7 @@ fn listen_pointer(canvas: &HtmlCanvasElement, state: &Shared) -> Result<(), Stri
                     s.press = None;
                     if press.dragging {
                         s.layout.drag_end();
+                        s.settle_for_reduced_motion();
                         persistence::save(&s.graph, &s.layout.changed_anchors());
                         s.saved.set(true);
                         s.set_cursor("pointer");

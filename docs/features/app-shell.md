@@ -72,7 +72,7 @@ The wheel and trackpad pinch (a wheel event with `ctrlKey`) zoom at the cursor; 
 **Accessibility.**
 - The canvas is `aria-hidden`. The sidebar's [index](sidebar.md) is the accessible version of the graph: every node is a real button, reachable from the keyboard.
 - Color is never the only signal: categories are named in the legend and the overlay, and kinds differ in fill and font weight.
-- `prefers-reduced-motion` is checked by each animation when it starts (the overlay reads it every time a node opens). Animations become a 150 ms crossfade.
+- `prefers-reduced-motion` is checked by each animation when it starts (the overlay reads it every time a node opens). The overlay's dive and hop become a 150 ms crossfade; the fly-to, the reveal pan (`pan_to`) and the settling after a drop or Reset layout (`settle_for_reduced_motion`) become instant jumps. Nothing else animates: the sidebar's collapse and the camera shift it causes are instant, and so are hover lighting, filters and the time scale. The one motion that stays is other nodes being pushed aside while a node is held, because it follows the pointer.
 
 ## Config / tunables
 
@@ -95,6 +95,7 @@ The wheel and trackpad pinch (a wheel event with `ctrlKey`) zoom at the cursor; 
 
 ## Changes
 
+- 2026-12-11: Reduced-motion audit of every animation: overlay, fly-to, reveal pan, sidebar camera shift and drag physics. Only the settling after a drop and after Reset layout still glided; it now jumps (`settle_for_reduced_motion`). Checked: e2e (`accessibility.spec.ts`); by hand with the system setting: not done ([M7](../roadmap.md)).
 - 2026-12-08: The page is a sidebar beside a canvas area, the app starts from the URL (landing page, graph, or a node open), and the canvas follows the sidebar's width ([M6](../roadmap.md)). Checked: unit and e2e; screenshots of `_feature-test` and `assignment` with the sidebar open and collapsed.
 - 2026-12-08: A click on an arrow frames and pins it, the camera can fly (`fly_to`), the first view is centered on the root, and the canvas gained `nav.rs` and the pinned label ([M5](../roadmap.md), [navigation](navigation.md)).
 

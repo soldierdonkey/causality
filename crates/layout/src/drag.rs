@@ -95,6 +95,20 @@ impl LayoutState {
         self.wake();
     }
 
+    /// Puts every node on its anchor at once and goes to sleep, instead of
+    /// letting the springs glide them there: for readers who asked for less
+    /// motion. Call it after [`drag_end`](Self::drag_end) or
+    /// [`reset`](Self::reset). Does nothing while a node is held.
+    pub fn settle_now(&mut self) {
+        if self.held.is_some() {
+            return;
+        }
+        self.positions.clone_from(&self.anchors);
+        self.velocities.fill([0.0; 2]);
+        self.pending = 0.0;
+        self.asleep = true;
+    }
+
     /// Every node whose anchor differs from what its file says: dragged,
     /// displaced, auto-placed and settle-moved ones. Writing these into the
     /// files freezes the layout as it is now. `graph` is the one this layout
@@ -253,6 +267,26 @@ mod tests {
         let x = l.positions()[0][0];
         l.restore(&[(0, at(50, 6))]);
         assert_eq!(l.positions()[0], [x, 6.0 * CELL_H]);
+    }
+
+    #[test]
+    fn settle_now_skips_the_glide() {
+        let mut l = LayoutState::new(&free_graph());
+        l.drag_start(0, [0.0, 0.0]);
+        l.drag_move([0.0, 3.0 * CELL_H]);
+        l.step(0.2);
+        l.settle_now(); // held: nothing happens
+        assert!(!l.is_asleep());
+        l.drag_end();
+        assert!(!l.is_asleep());
+        l.settle_now();
+        assert!(l.is_asleep());
+        assert_eq!(l.positions()[0], [0.0, 3.0 * CELL_H]);
+        assert_eq!(l.positions()[1], [0.0, 5.0 * CELL_H]);
+        l.reset();
+        l.settle_now();
+        assert_eq!(l.positions()[1], [0.0, 4.0 * CELL_H]);
+        assert!(l.changed_anchors().is_empty());
     }
 
     #[test]
