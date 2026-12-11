@@ -6,7 +6,7 @@ Newest first. One line per change that a reader or author would notice, starting
 
 ### Features:
 
-- publishing: `AUTHORING.md` is the guide for authors who don't program: starting from the template, the file format, editing on GitHub, reading the checker's messages, arranging events, turning off the "Made with Causality." credit with `watermark: false`, and upgrading. Releases (`v*` tags) will carry the prebuilt app and `cg` for the template; the template isn't live yet.
+- publishing: `AUTHORING.md` is the guide for authors who don't program: starting from the template, the file format, editing on GitHub, reading the checker's messages, arranging events, turning off the "Made with Causality." credit with `watermark: false`, and upgrading. Releases (`v*` tags) carry the prebuilt app and `cg`; `v0.1.0` is out, and the template is `soldierdonkey/causality-template`.
 - app-shell: a small "Made with Causality." credit sits in the bottom right corner of every graph and links to the project. Add `watermark: false` to `overview.md` to turn it off.
 - accessibility: a few greyed and secondary texts in the sidebar (turned-off legend items, dimmed index entries, dates) are darker, so all text has at least 4.5:1 contrast.
 - layout: with reduced motion set, a dropped node and its neighbours, and Reset layout, put every node in place at once instead of gliding.
