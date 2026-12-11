@@ -33,11 +33,11 @@ None.
 
 - Unit: `contrast.rs`, the title-contrast grid in `nodes.rs`, `settle_now`.
 - e2e (`accessibility.spec.ts`): a keyboard-only walkthrough of `_feature-test` (Tab order through the sidebar with no trap and one tab stop for the list; a legend button toggled with Space and Enter; search, ArrowDown and Enter open a node; Tab reaches a connection button and Enter hops; Esc closes with focus back in the list); the index opens a node from the keyboard; text contrast of the sidebar and the overlay on `_feature-test` and `assignment`; with reduced motion, a drop and Reset layout settle at once, and an off-screen entry's focus brings it in with a jump.
-- By hand, **not done yet:** VoiceOver on macOS (Safari and Chrome) on `_feature-test` and `assignment`: the index, the overlay, the filters; and the system reduced-motion setting on a real browser.
+- By hand: VoiceOver on macOS on `_feature-test` and `assignment`, reported fine by the user on 2026-12-11 (which browsers and which parts were walked wasn't recorded). **Not checked:** the system reduced-motion setting in a real browser, and VoiceOver on iOS or Windows screen readers.
 
 ## Changes
 
-- 2026-12-11: Contrast pass: `cg check` warning, major-node titles, DOM text colors that were under 4.5:1 (`.legend-item.off` 3.7, `.index-entry.greyed` 3.0, `.index-date` 4.3 on hover) now at least 4.5. Reduced-motion audit ([app-shell](app-shell.md)). Keyboard walkthrough and the contrast checks are e2e scenarios, which fail on the old CSS and code. VoiceOver is still to do ([M7](../roadmap.md)).
+- 2026-12-11: Contrast pass: `cg check` warning, major-node titles, DOM text colors that were under 4.5:1 (`.legend-item.off` 3.7, `.index-entry.greyed` 3.0, `.index-date` 4.3 on hover) now at least 4.5. Reduced-motion audit ([app-shell](app-shell.md)). Keyboard walkthrough and the contrast checks are e2e scenarios, which fail on the old CSS and code. VoiceOver on macOS was checked by the user the same day ([M7](../roadmap.md)).
 
 ## Gotchas
 

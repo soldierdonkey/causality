@@ -62,4 +62,4 @@ None.
 
 - 2026-12-08: Two rounds of questions were resolved in chat. The single-file plan was then split into these docs. The BCE convention was added during the split: authors write the years historians use, so an ISO-style astronomical year 0 would confuse them.
 - 2026-12-08: Overlay margins: `/resolve` on the M4 todo ([roadmap](roadmap.md)) replaced "a node or arrow navigates" in the margin with plain-background margins and arrow buttons. Reason: the widest text box matters more than seeing the surroundings, and the footer lists keep the edge labels.
-- 2026-12-11: R2 and R3 resolved while resolving [general-m7-polish](todo/general-m7-polish.md). Both kept their defaults: the content has no approximate or start-anchored ranged node that needs more, and an optional field can be added later without breaking content.
+- 2026-12-11: R2 and R3 resolved while resolving general-m7-polish (finished 2026-12-11; see [accessibility](features/accessibility.md)). Both kept their defaults: the content has no approximate or start-anchored ranged node that needs more, and an optional field can be added later without breaking content.
