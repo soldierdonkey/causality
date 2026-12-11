@@ -7,7 +7,7 @@ Progress = done steps / total steps in the todo file (rough).
 | Todo | Added | Progress | File |
 | --- | --- | --- | --- |
 | Real assignment content replaces the placeholder | 2026-12-09 | 1/3 | [todo/publishing-assignment-content.md](todo/publishing-assignment-content.md) |
-| M7: accessibility, motion, visual and performance polish | 2026-12-08 | 2/5 | [todo/general-m7-polish.md](todo/general-m7-polish.md) |
+| M7: accessibility, motion, visual and performance polish | 2026-12-08 | 3/5 | [todo/general-m7-polish.md](todo/general-m7-polish.md) |
 | M8: author guide, template repo, prebuilt releases | 2026-12-08 | 0/5 | [todo/publishing-m8-author-template.md](todo/publishing-m8-author-template.md) |
 
 <!--
