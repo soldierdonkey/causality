@@ -2,6 +2,7 @@
 //!
 //! See `docs/features/content-model.md`.
 
+pub mod contrast;
 pub mod date;
 mod diagnostic;
 mod edges;

@@ -75,7 +75,7 @@ See also [[league-of-nations]].
 | `kind` | `major` \| `minor` | no | `major` | Same size, different style ([renderer](features/renderer.md)). Minor nodes may have no body. |
 | `date` | date ([Dates](#dates)) | no | none | If any node in the graph has a date, the graph is in timeline mode |
 | `category` | name from `overview.md` | no | none | Sets the color. Use either `category` or `color`. |
-| `color` | `"#rrggbb"` | no | neutral grey | A raw color, for one-off nodes |
+| `color` | `"#rrggbb"` | no | neutral grey | A raw color, for one-off nodes. `cg check` warns if it is hard to see against the page ([colors](#colors)). |
 | `position` | [Positions](#positions-and-the-grid) | no | auto-placed | In grid cells |
 | `leads_to` | list of [edges](#edges) | no | `[]` | Outgoing edges: this node is the cause |
 | `caused_by` | list of [edges](#edges) | no | `[]` | Incoming edges: this node is the effect |
@@ -118,6 +118,10 @@ Also accepted: `ca.` and `circa` for `c.`; `BC` and `B.C.` for `BCE`; `CE` and `
 Each date parses to a `HistDate` (`{ start, end, precision, approximate }`) as described in [content-model](features/content-model.md).
 - The overlay shows dates in readable form ("c. 1890", "Aug 1942 – Feb 1943").
 - On the canvas, a ranged node is centered on its range's midpoint and draws a whisker from start to end ([layout](features/layout.md)).
+
+## Colors
+
+A node's color (a category's, or its own `color`) is drawn as the box's fill (major) or its border (minor), so it has to stand out from the page background `#f7f5f0`. `cg check` warns when a color has less than 3:1 contrast against it (WCAG 2.2 AA for non-text colors), for example a pale yellow, and suggests a darker color of the same hue. The warning doesn't fail the check, and the color is drawn as written. Titles on a major node are white or near-black, whichever reads better on the fill, so any color keeps its title readable.
 
 ## Positions and the grid
 
@@ -167,7 +171,7 @@ Essay: context, argument, reading guide, bibliography. Wiki links work here too.
 | `title` | string | yes | — | Graph title: sidebar heading, browser tab, landing page |
 | `thesis` | string (a paragraph) | no | none | Shown at the top of the sidebar, in italics, set off as the graph's argument. Inline Markdown works: `*emphasis*` (shown upright), `**bold**`, links and wiki links. Write it as a `>` block as above: a plain value that starts with `*` is not valid YAML. |
 | `root` | node id | no | none | Highlighted node; the camera starts centered on it. Without it, the first view fits the whole graph. |
-| `categories` | map of name → `"#rrggbb"` | no | `{}` | Legend entries and node colors |
+| `categories` | map of name → `"#rrggbb"` | no | `{}` | Legend entries and node colors. `cg check` warns if a color is hard to see against the page ([colors](#colors)). |
 | `relation.outgoing` | string | no | `Led to` | Heading of the overlay's outgoing list. Example for a battles graph: `Followed by`. |
 | `relation.incoming` | string | no | `Caused by` | Heading of the incoming list. Example for a battles graph: `Preceded by`. |
 

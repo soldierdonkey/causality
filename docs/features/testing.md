@@ -6,7 +6,7 @@ The test graphs and the end-to-end suite. Unit tests live with each crate and ar
 
 - `content/_feature-test/`: uses every feature (24 nodes; BCE nodes in `nodes/bce/`), with `images/test-pattern.png`.
 - `content/_feature-test-undated/`: the same features with no dates, so free mode (14 nodes), with its own `images/test-pattern.png`.
-- `content/_stress/` (generated, not tracked): from `cg stress`.
+- `content/_stress/` (generated, not tracked): from `cg stress`. Its random raw colors can trigger the contrast warning; that is expected there.
 - `content/assignment/`: the assignment graph (the causes of the American Civil War), owned by [publishing](publishing.md).
 - `e2e/package.json`, `e2e/package-lock.json`: the suite's only dependency, `@playwright/test` (pinned), and the scripts `build`, `e2e` and `test`.
 - `e2e/playwright.config.ts`: Chromium with SwiftShader, `baseURL`, and the `webServer` that serves the build.
@@ -61,7 +61,7 @@ Where each item is in `_feature-test`:
 | Overlapping authored positions | `same-spot`, written on the row and date of `mutual-a` (warning; it is moved) |
 | Short ranges | `short-range-day` (`1942-08-23..1943-02-02`), `short-range-month` (`1919-01..1919-06`) |
 | Undated node in a dated graph | `undated-node` (also the `[x, y]` form) |
-| Minor nodes, with and without a body | `approximate-year`, `raw-color` (body); `second-event`, `short-range-month`, `neutral-grey`, `cycle-b`, `cycle-c` (none) |
+| Minor nodes, with and without a body | `approximate-year`, `raw-color` (body; its color is pale on purpose, for the contrast warning); `second-event`, `short-range-month`, `neutral-grey`, `cycle-b`, `cycle-c` (none) |
 | Categories, raw color, neither | four categories; `raw-color`; `neutral-grey` |
 | Same edge from both ends | `first-world-war` → `first-event` (labels agree); `first-event` → `second-event` (labels conflict: warning) |
 | Cycle; A→B and B→A | `cycle-a` → `cycle-b` → `cycle-c` → `cycle-a`; `mutual-a` ↔ `mutual-b` |
@@ -77,7 +77,7 @@ Where each item is in `_feature-test`:
 
 `_feature-test-undated` covers the same items without dates: `{ x, y }`, `[x, y]`, `{ y }` only and no position; categories, a raw color and neither; an edge written only as `caused_by`; a conflicting label (`middle`); a cycle; `mutual-a` ↔ `mutual-b`; every strength; sources, an image and wiki links; root `start-here`; a long title in `nodes/more/`; and `relation` renamed to "Followed by" / "Preceded by".
 
-**Intended warnings.** `cg check` reports these on purpose, and no errors: in `_feature-test`, a conflicting label (`second-event`), an ignored `x` (`x-ignored`), an undated node (`undated-node`) and an overlap (`same-spot`); in `_feature-test-undated`, a conflicting label (`middle`). A new warning in these graphs means something changed.
+**Intended warnings.** `cg check` reports these on purpose, and no errors: in `_feature-test`, a conflicting label (`second-event`), an ignored `x` (`x-ignored`), an undated node (`undated-node`), an overlap (`same-spot`) and a pale `color` (`raw-color`, which `cg check` says is hard to see); in `_feature-test-undated`, a conflicting label (`middle`). A new warning in these graphs means something changed.
 
 When a reader-visible feature is added, add coverage here in the same commit ([AGENTS.md](../../AGENTS.md) rule 7).
 

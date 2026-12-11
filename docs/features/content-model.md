@@ -7,6 +7,7 @@ The `cg-content-model` crate. It reads a graph's Markdown files into a validated
 - `crates/content-model/Cargo.toml`: no web dependencies ([AGENTS.md](../../AGENTS.md#conventions)). Depends on `saphyr` (YAML), `serde`, and `indexmap` (category order).
 - `crates/content-model/src/lib.rs`: `parse_graph()`, `is_test_graph()`, and the public re-exports.
 - `crates/content-model/src/graph.rs`: `Graph`, `Overview`, `Relation`, `Node`, `Kind`, `Position`, `Edge`, `Strength`; `BUNDLE_VERSION`, `NEUTRAL_GREY`. These serialize to the bundle as is. Also `GraphIndex` and `GraphIndexEntry`, the shape of the bundle's `index.json`.
+- `crates/content-model/src/contrast.rs`: `ratio()` (WCAG contrast of two `#rrggbb` colors), `low_contrast()` (the warning's message and suggestion), `darkened_to_pass()`, `PAGE_BACKGROUND`, `MIN_UI_CONTRAST`.
 - `crates/content-model/src/diagnostic.rs`: `Diagnostic` and `Level`.
 - `crates/content-model/src/frontmatter.rs`: splits the `---` block from the body, and parses the YAML into a small `Value` tree with file lines. This is the **only** module that uses the YAML crate. It also rephrases the YAML parser's messages in plain English.
 - `crates/content-model/src/read.rs`: reads one file's `Value` tree into a raw node or overview, with field-level diagnostics (types, allowed values, unknown fields).
@@ -30,7 +31,7 @@ The `cg-content-model` crate. It reads a graph's Markdown files into a validated
 2. Split each file into front matter and body. Keep the file byte for byte in three parts, which write-back needs: `source_head`, `front_matter_raw` and `source_tail` (`Node::source_text()` joins them).
 3. Parse the front matter into a `Value` tree with lines, then into a raw record (`read.rs`). The `id` defaults to the file name without `.md`; subfolders don't count. A file whose header can't be read still becomes a node with that id, so one broken file doesn't also break every edge that points to it.
 4. Drop nodes whose id an earlier file already used (an error).
-5. Resolve each node's color: `color` if given, else its `category`'s color from `overview.md`, else `NEUTRAL_GREY`.
+5. Resolve each node's color: `color` if given, else its `category`'s color from `overview.md`, else `NEUTRAL_GREY`. Warn about each category color, and each node `color`, with under 3:1 contrast against `PAGE_BACKGROUND` (`contrast.rs`). `NEUTRAL_GREY` (`#868c95`) passes.
 6. Set `timeline = true` if any node has a date. In timeline mode a dated node's `x` is dropped (with a warning).
 7. Merge edges ([data-map rules](../data-map.md#edges)). Every mention of the edge source→target is grouped, whichever file and list it is in. The first `leads_to` mention wins over the first `caused_by` one for `label` and `strength`; a value given on only one side is used. Later mentions in the same list are ignored with a warning. Edges are ordered by their first mention (files in path order). An edge to an unknown node is reported and dropped; an edge from a node to itself is ignored with a warning.
 8. Check the wiki links and images in each body, the overview's included. Code blocks and inline code are skipped. A link must open and close on one line.
@@ -73,6 +74,7 @@ Text fields are trimmed, and an empty value counts as absent. Words with a fixed
 | warning | unknown field | "`catgory` isn't a field this app knows, so it is ignored. Did you mean `category`?" |
 | warning | id isn't kebab-case | Suggests the kebab-case file name or `id:` |
 | warning | node has both `category` and `color` | "It is drawn in `color`, but still counts as its category in filters." |
+| warning | a category's `color`, or a node's own `color`, has less than 3:1 contrast against the page background | "The color of the `pale` category, `#efe027`, is hard to see against the page background (contrast 1.2:1; at least 3:1 is needed). It is still drawn as written." Suggests a darker color of the same hue. |
 | warning | graph has no nodes | "This graph has no nodes yet." |
 | warning | `.md` file outside `nodes/` | "This file isn't in the `nodes` folder, so it isn't part of the graph." |
 | warning | the same list names one target twice | "`leads_to` lists `b` more than once. Only the first one is used." |
@@ -105,6 +107,7 @@ None.
 
 ## Changes
 
+- 2026-12-11: `cg check` warns when a category color or a node `color` is hard to see against the page (under 3:1, WCAG 2.2 AA), and suggests a darker color. `NEUTRAL_GREY` moved from `#8a9099` (2.95:1) to `#868c95` (3.1:1). Checked: unit (`contrast.rs`, `low_contrast_colors_warn`); `_feature-test`'s `raw-color` is pale on purpose; the other graphs check clean ([M7](../roadmap.md)).
 - 2026-12-08: Layout write-back (`writeback.rs`). The bundle keeps each node file byte for byte (`source_head`, `source_tail`); `BUNDLE_VERSION` is 2 ([M3](../roadmap.md)).
 - 2026-12-08: `SavedLayout`, the shape of a saved layout ([M3](../roadmap.md)).
 - 2026-12-08: `date::format_year` and `date::MONTHS` are public, for the app's time ruler ([M2](../roadmap.md)).

@@ -72,6 +72,8 @@ pub(crate) struct RawOverview {
     pub thesis: Option<String>,
     pub root: Option<Located<String>>,
     pub categories: IndexMap<String, String>,
+    /// The file line of each category's entry.
+    pub category_lines: IndexMap<String, usize>,
     pub relation: Relation,
     pub body: String,
     pub body_line: usize,
@@ -469,6 +471,7 @@ pub(crate) fn read_overview(path: &str, text: &str, diags: &mut Vec<Diagnostic>)
         thesis: None,
         root: None,
         categories: IndexMap::new(),
+        category_lines: IndexMap::new(),
         relation: Relation::default(),
         body: String::new(),
         body_line: 1,
@@ -491,6 +494,7 @@ pub(crate) fn read_overview(path: &str, text: &str, diags: &mut Vec<Diagnostic>)
                     for c in cats {
                         if let Some(color) = r.color(&c.key, &c.value, c.key_line) {
                             ov.categories.insert(c.key.clone(), color);
+                            ov.category_lines.insert(c.key.clone(), c.key_line);
                         }
                     }
                 }

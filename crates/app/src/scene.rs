@@ -108,7 +108,7 @@ pub fn edge_tooltip(graph: &Graph, edge: &SceneEdge) -> String {
 
 /// `#rrggbb` (as content-model resolves every node color) → sRGB 0–1.
 fn parse_color(s: &str) -> [f32; 4] {
-    let rgb = s.strip_prefix('#').and_then(|h| u32::from_str_radix(h, 16).ok()).unwrap_or(0x8a9099);
+    let rgb = s.strip_prefix('#').and_then(|h| u32::from_str_radix(h, 16).ok()).unwrap_or(0x868c95);
     hex(rgb, 1.0)
 }
 
@@ -155,6 +155,12 @@ mod tests {
     #[test]
     fn colors() {
         assert_eq!(parse_color("#ff0000"), [1.0, 0.0, 0.0, 1.0]);
-        assert_eq!(parse_color("nonsense"), hex(0x8a9099, 1.0));
+        assert_eq!(parse_color("nonsense"), hex(0x868c95, 1.0));
+    }
+
+    #[test]
+    fn background_matches_the_contrast_check() {
+        assert_eq!(format!("#{BACKGROUND:06x}"), cg_content_model::contrast::PAGE_BACKGROUND);
+        assert_eq!(parse_color("nonsense"), parse_color(cg_content_model::NEUTRAL_GREY));
     }
 }

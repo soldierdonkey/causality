@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 
+use crate::contrast;
 use crate::diagnostic::Diagnostic;
 use crate::graph::{BUNDLE_VERSION, Graph, NEUTRAL_GREY, Node, Overview};
 use crate::read::{RawNode, RawOverview};
@@ -68,6 +69,10 @@ pub(crate) fn build(
             );
         }
 
+    for (name, color) in &overview.categories {
+        let line = overview.category_lines.get(name).copied().unwrap_or(1);
+        warn_low_contrast(OVERVIEW_PATH, line, &format!("The color of the `{name}` category"), color, diags);
+    }
     check_body(OVERVIEW_PATH, &overview.body, overview.body_line, &ids, assets, diags);
     for n in &nodes {
         check_body(&n.path, &n.body, n.body_line, &ids, assets, diags);
@@ -191,9 +196,18 @@ fn resolve_color(n: &RawNode, overview: &RawOverview, diags: &mut Vec<Diagnostic
                 "This node has both `category` and `color`. It is drawn in `color`, but still counts as its category in filters.",
             ));
         }
+        warn_low_contrast(&n.path, color.line, "This node's `color`", &color.value, diags);
         return color.value.clone();
     }
     from_category.unwrap_or_else(|| NEUTRAL_GREY.to_string())
+}
+
+/// Warns, with a darker color to try, if `color` is hard to see against the
+/// page background.
+fn warn_low_contrast(path: &str, line: usize, what: &str, color: &str, diags: &mut Vec<Diagnostic>) {
+    if let Some((message, suggestion)) = contrast::low_contrast(what, color) {
+        diags.push(Diagnostic::warning(path, line, message).with_suggestion(suggestion));
+    }
 }
 
 /// Checks the wiki links and images in one body. `body_line` is the file line

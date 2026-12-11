@@ -29,7 +29,7 @@ fn only(diags: &[Diagnostic], level: Level, file: &str, line: usize, needle: &st
 fn a_valid_graph() {
     let (g, diags) = parse(&[
         ("nodes/a.md", "---\ntitle: A\ndate: 1919-06-28\ncategory: political\nposition: { y: 4 }\nsources:\n  - \"Book, 2002.\"\n---\n\nBody of A.\n"),
-        ("nodes/sub/b.md", "---\ntitle: B\nkind: minor\ndate: 1923\ncolor: \"#AABBCC\"\n---\n"),
+        ("nodes/sub/b.md", "---\ntitle: B\nkind: minor\ndate: 1923\ncolor: \"#5577AA\"\n---\n"),
     ]);
     assert_eq!(diags, vec![]);
     let g = g.unwrap();
@@ -48,7 +48,7 @@ fn a_valid_graph() {
     assert_eq!(a.front_matter_raw, "title: A\ndate: 1919-06-28\ncategory: political\nposition: { y: 4 }\nsources:\n  - \"Book, 2002.\"\n");
     // Subfolders don't change the id, which defaults to the file name.
     let b = g.node("b").unwrap();
-    assert_eq!((b.kind, b.color.as_str(), b.source_path.as_str()), (Kind::Minor, "#aabbcc", "nodes/sub/b.md"));
+    assert_eq!((b.kind, b.color.as_str(), b.source_path.as_str()), (Kind::Minor, "#5577aa", "nodes/sub/b.md"));
 }
 
 #[test]
@@ -225,6 +225,25 @@ fn category_and_color_together() {
     let (g, diags) = parse(&[("nodes/a.md", "---\ntitle: A\ncategory: political\ncolor: \"#000000\"\n---\n")]);
     only(&diags, Level::Warning, "nodes/a.md", 4, "has both `category` and `color`");
     assert_eq!(g.unwrap().nodes[0].color, "#000000");
+}
+
+#[test]
+fn low_contrast_colors_warn() {
+    let overview = "---\ntitle: T\ncategories:\n  pale: \"#efe027\"\n  dark: \"#b03a2e\"\n---\n";
+    let (g, diags) = graph(&[
+        ("overview.md", overview),
+        ("nodes/a.md", "---\ntitle: A\ncategory: pale\n---\n"),
+        ("nodes/b.md", "---\ntitle: B\ncolor: \"#a4cfd0\"\n---\n"),
+        ("nodes/c.md", "---\ntitle: C\ncolor: \"#2e86c1\"\n---\n"),
+    ]);
+    // Warnings don't fail the check, and the color is kept as written.
+    assert_eq!(g.unwrap().nodes[1].color, "#a4cfd0");
+    assert_eq!(diags.len(), 2, "{diags:#?}");
+    assert_eq!((diags[0].level, diags[0].file.as_str(), diags[0].line), (Level::Warning, "nodes/b.md", 3));
+    assert!(diags[0].text().contains("This node's `color`, `#a4cfd0`, is hard to see against the page background (contrast 1.6:1"), "{}", diags[0]);
+    assert!(diags[0].text().contains("Use a darker color, such as"), "{}", diags[0]);
+    assert_eq!((diags[1].level, diags[1].file.as_str(), diags[1].line), (Level::Warning, "overview.md", 4));
+    assert!(diags[1].text().contains("The color of the `pale` category, `#efe027`"), "{}", diags[1]);
 }
 
 #[test]

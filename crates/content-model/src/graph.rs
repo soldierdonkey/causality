@@ -10,7 +10,7 @@ use crate::date::HistDate;
 pub const BUNDLE_VERSION: u32 = 2;
 
 /// Color of nodes with neither `category` nor `color`.
-pub const NEUTRAL_GREY: &str = "#8a9099";
+pub const NEUTRAL_GREY: &str = "#868c95";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Graph {
