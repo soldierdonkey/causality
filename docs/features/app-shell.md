@@ -62,7 +62,7 @@ The wheel and trackpad pinch (a wheel event with `ctrlKey`) zoom at the cursor; 
 
 **Page layout.** `.app` holds the [sidebar](sidebar.md) and `.canvas-area`, which starts at `--canvas-left` (the sidebar's width while it is open, else 0). The canvas fills the area; the time ruler, layout buttons, tooltips, the pinned arrow's label and the notice are positioned inside it (`position: absolute`), so they line up with the canvas's own pointer coordinates. The overlay covers the same area. When the area is resized by the sidebar, a `ResizeObserver` (the window's `resize` handler) resizes the drawing buffer and moves the camera so nodes keep their place in the window. The DOM layers receive their own events.
 
-**Watermark.** `<p class="watermark">Made with Causality.</p>` in `main.rs`, inside `.canvas-area`, bottom right (`position: absolute`, `pointer-events: none`, so the canvas under it still gets pointer input). Plain text, not a link, in `#5f636b` (over 4.5:1 on the page background). It is covered by the overlay with the rest of the canvas area, and the landing page doesn't show it. The `?debug` readout sits above it.
+**Watermark.** `<p class="watermark">` in `main.rs`, inside `.canvas-area`, bottom right, holding a link (`PROJECT_URL`, opens in a new tab with `rel="noopener noreferrer"`) with the text "Made with Causality.". It is drawn only when `overview.watermark` is true: an author turns it off with `watermark: false` in `overview.md` ([data-map](../data-map.md#overviewmd)). The `<p>` has `pointer-events: none` and only the link takes the pointer, so the canvas under the rest of the box still gets pans and drags. The link is underlined and `#5f636b` (over 4.5:1 on the page background). The overlay covers it with the rest of the canvas area, and the landing page doesn't show it. The `?debug` readout sits above it.
 
 **Time ruler** (timeline mode only):
 - A DOM strip pinned to the top of the canvas, hidden in free mode.
@@ -92,11 +92,12 @@ The wheel and trackpad pinch (a wheel event with `ctrlKey`) zoom at the cursor; 
 
 - Unit (ruler): decade steps zoomed out, month steps zoomed in, BCE ticks on round historian years, screen x matching the camera.
 - Unit: the `?debug` flag, `apply_hover` for a node and an edge, `edge_tooltip` with and without a label; the hash forms (`router.rs`); which graphs the landing page lists (`landing.rs`).
-- e2e ([testing](testing.md)): the watermark is in the bottom right and ignores the pointer; the graph loads and the node and edge counts match the bundle; `#/` goes to the only visible graph, and an unknown graph shows a message; pan and cursor-anchored zoom; hover lighting; tooltips; the ruler only in timeline mode; no frames while idle; recovery from a lost WebGL context; the `?debug` readout. `?debug` lists the test graphs on the landing page, and its links work (`routing.spec.ts`).
+- e2e ([testing](testing.md)): the watermark is in the bottom right and links to the project, and `watermark: false` removes it; the graph loads and the node and edge counts match the bundle; `#/` goes to the only visible graph, and an unknown graph shows a message; pan and cursor-anchored zoom; hover lighting; tooltips; the ruler only in timeline mode; no frames while idle; recovery from a lost WebGL context; the `?debug` readout. `?debug` lists the test graphs on the landing page, and its links work (`routing.spec.ts`).
 - By hand: no CPU use when idle (check the browser's performance panel). e2e checks that no frames are drawn while idle.
 
 ## Changes
 
+- 2026-12-11: The watermark links to the project and authors can turn it off with `watermark: false` in `overview.md`.
 - 2026-12-11: A small "Made with Causality." watermark in the canvas area's bottom right; the `?debug` readout moved up to make room. Checked: e2e (`graph.spec.ts`); by hand in `trunk serve`: see the commit message.
 - 2026-12-11: Reduced-motion audit of every animation: overlay, fly-to, reveal pan, sidebar camera shift and drag physics. Only the settling after a drop and after Reset layout still glided; it now jumps (`settle_for_reduced_motion`). Checked: e2e (`accessibility.spec.ts`); by hand with the system setting: not done ([M7](../roadmap.md)).
 - 2026-12-08: The page is a sidebar beside a canvas area, the app starts from the URL (landing page, graph, or a node open), and the canvas follows the sidebar's width ([M6](../roadmap.md)). Checked: unit and e2e; screenshots of `_feature-test` and `assignment` with the sidebar open and collapsed.

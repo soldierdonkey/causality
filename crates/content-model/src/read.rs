@@ -12,7 +12,7 @@ use crate::suggest::did_you_mean;
 
 pub(crate) const NODE_FIELDS: &[&str] =
     &["title", "id", "kind", "date", "category", "color", "position", "leads_to", "caused_by", "sources"];
-pub(crate) const OVERVIEW_FIELDS: &[&str] = &["title", "thesis", "root", "categories", "relation"];
+pub(crate) const OVERVIEW_FIELDS: &[&str] = &["title", "thesis", "root", "watermark", "categories", "relation"];
 const EDGE_FIELDS: &[&str] = &["target", "label", "strength"];
 const POSITION_FIELDS: &[&str] = &["x", "y"];
 const RELATION_FIELDS: &[&str] = &["outgoing", "incoming"];
@@ -71,6 +71,8 @@ pub(crate) struct RawOverview {
     pub title: Option<String>,
     pub thesis: Option<String>,
     pub root: Option<Located<String>>,
+    /// `watermark:`; `true` when absent.
+    pub watermark: bool,
     pub categories: IndexMap<String, String>,
     /// The file line of each category's entry.
     pub category_lines: IndexMap<String, usize>,
@@ -188,6 +190,37 @@ impl<'a> Reader<'a> {
             }
         };
         (!s.is_empty()).then_some(s)
+    }
+
+    /// `true` or `false` (also `yes` / `no`, `on` / `off`). `None` if absent or not one
+    /// of those (reported).
+    fn flag(&mut self, entry: &Entry) -> Option<bool> {
+        match &entry.value.kind {
+            ValueKind::Null => None,
+            ValueKind::Bool(b) => Some(*b),
+            ValueKind::Str(s) => match s.trim().to_lowercase().as_str() {
+                "true" | "yes" | "on" => Some(true),
+                "false" | "no" | "off" => Some(false),
+                _ => {
+                    self.flag_error(entry, s);
+                    None
+                }
+            },
+            _ => {
+                self.flag_error(entry, "");
+                None
+            }
+        }
+    }
+
+    fn flag_error(&mut self, entry: &Entry, got: &str) {
+        let key = &entry.key;
+        let message = if got.is_empty() {
+            format!("`{key}:` should be `true` or `false`.")
+        } else {
+            format!("`{key}: {got}` isn't `true` or `false`.")
+        };
+        self.error_with(entry.key_line, message, Some(format!("Write `{key}: false` to turn it off, or leave the line out.")));
     }
 
     /// One of a fixed set of words, ignoring case.
@@ -470,6 +503,7 @@ pub(crate) fn read_overview(path: &str, text: &str, diags: &mut Vec<Diagnostic>)
         title: None,
         thesis: None,
         root: None,
+        watermark: true,
         categories: IndexMap::new(),
         category_lines: IndexMap::new(),
         relation: Relation::default(),
@@ -488,6 +522,11 @@ pub(crate) fn read_overview(path: &str, text: &str, diags: &mut Vec<Diagnostic>)
             }
             "thesis" => ov.thesis = r.text(e),
             "root" => ov.root = r.text(e).map(|id| at(id, e.key_line)),
+            "watermark" => {
+                if let Some(on) = r.flag(e) {
+                    ov.watermark = on;
+                }
+            }
             "categories" => match &e.value.kind {
                 ValueKind::Null => {}
                 ValueKind::Map(cats) => {

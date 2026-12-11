@@ -32,7 +32,7 @@ The test graphs and the end-to-end suite. Unit tests live with each crate and ar
 | Graph | Purpose |
 | --- | --- |
 | `_feature-test` | **Every feature in one graph** (list below) |
-| `_feature-test-undated` | The same features with **no dates**. Checks that free mode takes over when the timeline turns off, and has a renamed `relation`. |
+| `_feature-test-undated` | The same features with **no dates**. Checks that free mode takes over when the timeline turns off, has a renamed `relation`, and sets `watermark: false`. |
 | `_stress` | `cg stress --nodes 200 --minor-ratio 0.8`, for performance and level of detail |
 | `assignment` | The real deliverable, and a realistic demo of what students and professors will see. The causes of the American Civil War: dated, causal, 15 major and 30 minor nodes, a paragraph-length thesis, and sources on every node. `sidebar.spec.ts` checks its shape. |
 
@@ -76,7 +76,7 @@ Where each item is in `_feature-test`:
 | Very long title; non-ASCII title | `very-long-title`; `unicode-title` |
 | Node in a subfolder of `nodes/` | the three BCE nodes |
 
-`_feature-test-undated` covers the same items without dates: `{ x, y }`, `[x, y]`, `{ y }` only and no position; categories, a raw color and neither; an edge written only as `caused_by`; a conflicting label (`middle`); a cycle; `mutual-a` ↔ `mutual-b`; every strength; sources, an image and wiki links; root `start-here`; a long title in `nodes/more/`; and `relation` renamed to "Followed by" / "Preceded by".
+`_feature-test-undated` covers the same items without dates: `{ x, y }`, `[x, y]`, `{ y }` only and no position; categories, a raw color and neither; an edge written only as `caused_by`; a conflicting label (`middle`); a cycle; `mutual-a` ↔ `mutual-b`; every strength; sources, an image and wiki links; root `start-here`; a long title in `nodes/more/`; `relation` renamed to "Followed by" / "Preceded by", and `watermark: false`.
 
 **Intended warnings.** `cg check` reports these on purpose, and no errors: in `_feature-test`, a conflicting label (`second-event`), an ignored `x` (`x-ignored`), an undated node (`undated-node`), an overlap (`same-spot`) and a pale `color` (`raw-color`, which `cg check` says is hard to see); in `_feature-test-undated`, a conflicting label (`middle`). A new warning in these graphs means something changed.
 

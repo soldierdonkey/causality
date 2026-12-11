@@ -38,6 +38,7 @@ fn a_valid_graph() {
     assert_eq!(g.overview.title, "Test graph");
     assert_eq!(g.overview.body_md, "Essay.");
     assert_eq!(g.overview.relation, Relation::default());
+    assert!(g.overview.watermark);
     assert_eq!(g.overview.categories.get("economic").unwrap(), "#2e86c1");
     let a = g.node("a").unwrap();
     assert_eq!((a.kind, a.color.as_str(), a.category.as_deref()), (Kind::Major, "#b03a2e", Some("political")));
@@ -255,6 +256,24 @@ fn relation_and_thesis() {
     let ov = g.unwrap().overview;
     assert_eq!(ov.thesis.as_deref(), Some("One two."));
     assert_eq!(ov.relation, Relation { outgoing: "Followed by".into(), incoming: "Preceded by".into() });
+}
+
+#[test]
+fn watermark_can_be_turned_off() {
+    let node = ("nodes/a.md", "---\ntitle: A\n---\n");
+    for (value, expected) in [("false", false), ("no", false), ("off", false), ("true", true), ("Yes", true)] {
+        let overview = format!("---\ntitle: T\nwatermark: {value}\n---\n");
+        let (g, diags) = graph(&[("overview.md", &overview), node]);
+        assert_eq!(diags, vec![], "watermark: {value}");
+        assert_eq!(g.unwrap().overview.watermark, expected, "watermark: {value}");
+    }
+}
+
+#[test]
+fn watermark_must_be_true_or_false() {
+    let (g, diags) = graph(&[("overview.md", "---\ntitle: T\nwatermark: maybe\n---\n"), ("nodes/a.md", "---\ntitle: A\n---\n")]);
+    only(&diags, Level::Error, "overview.md", 3, "`watermark: maybe` isn't `true` or `false`.");
+    assert!(g.is_none());
 }
 
 #[test]

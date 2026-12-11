@@ -127,6 +127,7 @@ pub(crate) fn build(
             title: overview.title.unwrap_or_default(),
             thesis: overview.thesis,
             root: overview.root.map(|r| r.value),
+            watermark: overview.watermark,
             categories: overview.categories,
             relation: overview.relation,
             body_md: overview.body.trim().to_string(),

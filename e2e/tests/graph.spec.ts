@@ -179,12 +179,21 @@ test('?debug shows the frame readout', async ({ page }) => {
   await expect(page.locator('.fps')).toContainText('fps');
 });
 
-test('the watermark sits in the canvas area\'s bottom right and lets the pointer through', async ({ page }) => {
+test('the watermark sits in the canvas area\'s bottom right and links to the project', async ({ page }) => {
   await openGraph(page, '_feature-test');
   const mark = page.locator('.watermark');
-  await expect(mark).toHaveText('Made with Causality.');
+  const link = mark.getByRole('link', { name: 'Made with Causality.' });
+  await expect(link).toHaveAttribute('href', 'https://github.com/soldierdonkey/causality');
+  await expect(link).toHaveAttribute('target', '_blank');
   const [m, area] = await Promise.all([mark.boundingBox(), page.locator('.canvas-area').boundingBox()]);
   expect(m!.x + m!.width).toBeGreaterThan(area!.x + area!.width - 24);
   expect(m!.y + m!.height).toBeGreaterThan(area!.y + area!.height - 24);
+  // Only the link takes the pointer; the rest of the box lets it through to the canvas.
   expect(await mark.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
+  expect(await link.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('auto');
+});
+
+test('`watermark: false` in overview.md removes the watermark', async ({ page }) => {
+  await openGraph(page, '_feature-test-undated');
+  await expect(page.locator('.watermark')).toHaveCount(0);
 });

@@ -171,6 +171,7 @@ Essay: context, argument, reading guide, bibliography. Wiki links work here too.
 | `title` | string | yes | — | Graph title: sidebar heading, browser tab, landing page |
 | `thesis` | string (a paragraph) | no | none | Shown at the top of the sidebar, in italics, set off as the graph's argument. Inline Markdown works: `*emphasis*` (shown upright), `**bold**`, links and wiki links. Write it as a `>` block as above: a plain value that starts with `*` is not valid YAML. |
 | `root` | node id | no | none | Highlighted node; the camera starts centered on it. Without it, the first view fits the whole graph. |
+| `watermark` | `true` / `false` | no | `true` | Shows the small "Made with Causality." credit, bottom right, linking to the project. `watermark: false` removes it. `yes`/`no` and `on`/`off` also work; anything else is an error. |
 | `categories` | map of name → `"#rrggbb"` | no | `{}` | Legend entries and node colors. `cg check` warns if a color is hard to see against the page ([colors](#colors)). |
 | `relation.outgoing` | string | no | `Led to` | Heading of the overlay's outgoing list. Example for a battles graph: `Followed by`. |
 | `relation.incoming` | string | no | `Caused by` | Heading of the incoming list. Example for a battles graph: `Preceded by`. |
@@ -185,7 +186,7 @@ Essay: context, argument, reading guide, bibliography. Wiki links work here too.
 {
   "bundle_version": 2,
   "id": "wwii-causes",
-  "overview": { "title": "...", "thesis": "...", "root": "...", "categories": {...}, "relation": {...}, "body_md": "..." },
+  "overview": { "title": "...", "thesis": "...", "root": "...", "watermark": true, "categories": {...}, "relation": {...}, "body_md": "..." },
   "timeline": true,                       // false = free mode
   "nodes": [
     {

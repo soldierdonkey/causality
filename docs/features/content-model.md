@@ -63,6 +63,7 @@ Text fields are trimmed, and an empty value counts as absent. Words with a fixed
 | error | invalid `color`, `kind`, or `strength` | Lists the allowed values |
 | error | `category` not defined in `overview.md` | Lists the defined categories |
 | error | `root` doesn't exist; `overview.md` missing | — |
+| error | `watermark` isn't `true` or `false` | "`watermark: maybe` isn't `true` or `false`." Suggests `watermark: false`, or leaving the line out. |
 | warning | merged edge has conflicting labels or strengths | Names both files; says the `leads_to` label wins |
 | warning | `x` given for a dated node in timeline mode | "x is ignored because the date decides where this node sits." |
 | warning | node has no date in a timeline graph (not given when a `date:` was written but couldn't be read) | "It will be placed between its causes and effects." |
@@ -107,6 +108,7 @@ None.
 
 ## Changes
 
+- 2026-12-11: `overview.md` takes an optional `watermark: true | false` (default `true`); `Overview::watermark` is `#[serde(default)]` to true, so `BUNDLE_VERSION` stays 2 and older bundles still load. Checked: unit (`watermark_can_be_turned_off`, `watermark_must_be_true_or_false`); `_feature-test-undated` sets `watermark: false`.
 - 2026-12-11: `cg check` warns when a category color or a node `color` is hard to see against the page (under 3:1, WCAG 2.2 AA), and suggests a darker color. `NEUTRAL_GREY` moved from `#8a9099` (2.95:1) to `#868c95` (3.1:1). Checked: unit (`contrast.rs`, `low_contrast_colors_warn`); `_feature-test`'s `raw-color` is pale on purpose; the other graphs check clean ([M7](../roadmap.md)).
 - 2026-12-08: Layout write-back (`writeback.rs`). The bundle keeps each node file byte for byte (`source_head`, `source_tail`); `BUNDLE_VERSION` is 2 ([M3](../roadmap.md)).
 - 2026-12-08: `SavedLayout`, the shape of a saved layout ([M3](../roadmap.md)).

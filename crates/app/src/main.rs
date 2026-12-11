@@ -29,6 +29,9 @@ use web_sys::HtmlCanvasElement;
 
 use crate::filters::Filter;
 
+/// Where the watermark links to.
+const PROJECT_URL: &str = "https://github.com/soldierdonkey/causality";
+
 fn main() {
     console_error_panic_hook::set_once();
     leptos::mount::mount_to_body(App);
@@ -112,7 +115,11 @@ fn App() -> impl IntoView {
                 <persistence::Toolbar saved=saved on_reset=on_reset on_download=on_download />
                 <tooltip::Tooltip tip=tip />
                 <tooltip::PinnedLabel tip=pinned_label />
-                <p class="watermark">"Made with Causality."</p>
+                {move || side.with(|s| s.as_ref().is_some_and(|d| d.graph.overview.watermark)).then(|| view! {
+                    <p class="watermark">
+                        <a href=PROJECT_URL target="_blank" rel="noopener noreferrer">"Made with Causality."</a>
+                    </p>
+                })}
                 {move || notice.get().map(|text| view! {
                     <div class="notice" role="status">
                         <span>{text}</span>

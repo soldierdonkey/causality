@@ -37,10 +37,18 @@ pub struct Overview {
     pub title: String,
     pub thesis: Option<String>,
     pub root: Option<String>,
+    /// Show the "Made with Causality." credit. `watermark: false` in `overview.md` turns it
+    /// off. Absent from a bundle means on.
+    #[serde(default = "default_watermark")]
+    pub watermark: bool,
     /// Category name → `#rrggbb`, in the order the author wrote them.
     pub categories: IndexMap<String, String>,
     pub relation: Relation,
     pub body_md: String,
+}
+
+fn default_watermark() -> bool {
+    true
 }
 
 /// Headings of the overlay's outgoing and incoming lists.

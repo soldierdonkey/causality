@@ -6,7 +6,7 @@ Newest first. One line per change that a reader or author would notice, starting
 
 ### Features:
 
-- app-shell: a small "Made with Causality." watermark sits in the bottom right corner of every graph.
+- app-shell: a small "Made with Causality." credit sits in the bottom right corner of every graph and links to the project. Add `watermark: false` to `overview.md` to turn it off.
 - accessibility: a few greyed and secondary texts in the sidebar (turned-off legend items, dimmed index entries, dates) are darker, so all text has at least 4.5:1 contrast.
 - layout: with reduced motion set, a dropped node and its neighbours, and Reset layout, put every node in place at once instead of gliding.
 - renderer: titles on major nodes are readable on any category color: white, or near-black where white wouldn't reach 4.5:1 contrast. Mid-tone blues and ambers now have dark titles.
