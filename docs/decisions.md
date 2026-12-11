@@ -51,15 +51,15 @@ Settled on 2026-12-08. Change them here if the plan changes, and update the feat
 | Devices | Desktop only for now |
 | Scale | 100–200 nodes, many of them minor; WebGL rendering |
 | BCE in dates | A negative year means BCE (`-44` = 44 BCE, with no year 0), as historians write it. Stored internally as astronomical years ([content-model](features/content-model.md)). |
+| Approximate dates | "c. 1890" shows "c." in the viewer's date label only. The canvas draws it like an exact date. |
+| Ranged node placement | A ranged node is centered on the **midpoint** of its range, with a whisker from start to end. There is no per-node `anchor` option; add an optional field later if real content needs it. |
 
 ## Open questions
 
-- **R2. Approximate dates on the canvas:** should "c. 1890" look different from an exact date (for example dotted whisker caps, or a soft edge on the node), or only show "c." in the viewer's date label?
-  *Default: label only.*
-- **R3. Placement of ranged nodes:** a ranged node is centered on the **midpoint** of its range. For long events where the start matters most (a war *beginning*), should authors be able to choose `anchor: start` instead?
-  *Default: midpoint always; no per-node option.*
+None.
 
 ## Notes
 
 - 2026-12-08: Two rounds of questions were resolved in chat. The single-file plan was then split into these docs. The BCE convention was added during the split: authors write the years historians use, so an ISO-style astronomical year 0 would confuse them.
 - 2026-12-08: Overlay margins: `/resolve` on the M4 todo ([roadmap](roadmap.md)) replaced "a node or arrow navigates" in the margin with plain-background margins and arrow buttons. Reason: the widest text box matters more than seeing the surroundings, and the footer lists keep the edge labels.
+- 2026-12-11: R2 and R3 resolved while resolving [general-m7-polish](todo/general-m7-polish.md). Both kept their defaults: the content has no approximate or start-anchored ranged node that needs more, and an optional field can be added later without breaking content.

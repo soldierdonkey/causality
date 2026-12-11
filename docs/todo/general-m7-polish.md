@@ -4,19 +4,39 @@ Polish after the assignment: accessibility, reduced motion, visual tuning, perfo
 
 - **Feature:** `general`
 - **Added:** 2026-12-08
-- **Progress:** 0/5 (keep in sync with the row in [../TODO.md](../TODO.md))
+- **Progress:** 1/5 (keep in sync with the row in [../TODO.md](../TODO.md))
 - **Done when:** a keyboard-only walkthrough of `_feature-test` works end to end, and `_stress` holds 60 fps with headroom.
+
+## Decisions
+
+Settled on 2026-12-11. Change them here if the plan changes.
+
+| Topic | Decision |
+| --- | --- |
+| Accessibility standard | WCAG 2.2 AA: 4.5:1 for text, 3:1 for non-text UI colors |
+| Category-color contrast | `cg check` warns when an author's category color fails 3:1 against the background, with a message that tells the author what to change. The default palette in code is fixed by hand. The renderer never recolors silently. The rule is optional and has a default, per AGENTS rule 9 (update [data-map](../data-map.md), the linter and `content/_feature-test/`). |
+| Screen-reader check | By hand with VoiceOver on macOS (Safari and Chrome), on `_feature-test` and `assignment`. Record what was and wasn't checked in the feature docs. |
+| Reduced motion | The audit covers every animation: overlay, fly-to, reveal pan, sidebar camera shift and drag physics. Under `prefers-reduced-motion` each becomes an instant jump or the existing 150 ms crossfade ([app-shell](../features/app-shell.md)). No manual toggle. |
+| Visual tuning | Tuned on `content/assignment/` (45 nodes) and checked on `content/_stress/` (200 nodes). Done when the user signs off on screenshots. |
+| Performance budget | `render()` ≤ 4 ms per frame on `_stress` (now 0.4–0.7 ms), and WASM ≤ 1.5 MB before compression after `wasm-opt -Oz` (1.8 MB at M0). Record both in the feature docs' Changes. |
+| R2: approximate dates on the canvas | Label only: "c." shows in the viewer's date label, and the canvas draws the node like an exact date. |
+| R3: placement of ranged nodes | Midpoint always; no `anchor` option. The whisker already shows the start. Add an optional field later if real content needs it. |
 
 ## Steps
 
-- [ ] Accessibility pass: keyboard-only walkthrough, screen-reader check of the index and overlay, contrast of the category colors
-- [ ] Reduced-motion audit of every animation
-- [ ] Visual tuning: edge bend, level-of-detail thresholds, whisker opacity, typography
-- [ ] Performance: profile `_stress`; reduce WASM size (`wasm-opt -Oz`)
-- [ ] Revisit Open Questions R2–R3 in [decisions](../decisions.md) with real content (`/resolve docs/decisions.md`)
+- [ ] Accessibility pass: keyboard-only walkthrough, VoiceOver check of the index and overlay, WCAG 2.2 AA contrast of the category colors with a new `cg check` warning
+- [ ] Reduced-motion audit of every animation: overlay, fly-to, reveal pan, sidebar camera shift, drag physics
+- [ ] Visual tuning on `assignment` and `_stress`: edge bend, level-of-detail thresholds, whisker opacity, typography
+- [ ] Performance: profile `_stress` (`render()` ≤ 4 ms); reduce WASM size with `wasm-opt -Oz` (≤ 1.5 MB before compression)
+- [x] Revisit Open Questions R2–R3 in [decisions](../decisions.md): resolved on 2026-12-11, no code change
 
 ## Files
 
 - `crates/app/`, `crates/renderer/`, `crates/layout/`
+- `crates/content-model/`, `crates/cli/`, `docs/data-map.md`, `content/_feature-test/` (contrast warning)
 
 ## Notes
+
+- 2026-12-11: R2: considered label only, dotted whisker caps, and a soft node edge. Chose label only, because the assignment is fully dated and it needs no renderer work.
+- 2026-12-11: R3: considered no option, a per-node `anchor: start | middle | end`, and a graph-wide setting. Chose no option, because the final node list needs no start-anchored range and an optional field can be added later without breaking content.
+- 2026-12-11: Category-color contrast: considered a linter warning, a one-time manual fix, and automatic recoloring in the renderer. Chose the linter warning, because authors are non-programmers who pick their own colors and a one-time fix would let the problem return, while silent recoloring changes what they wrote.
