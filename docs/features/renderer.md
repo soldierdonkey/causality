@@ -37,7 +37,7 @@ Hover lighting is chosen by the app (`Emphasis` on each node and edge) and drawn
 
 | Style | Look |
 | --- | --- |
-| major | Filled with the category color, border 30% darker; title bold, white or near-black by the fill's luminance |
+| major | Filled with the category color, border 30% darker; title bold, white if that has 4.5:1 contrast on the fill, else near-black (`TITLE_DARK`, which then always has it) |
 | minor | Fill 85% white, border in the category color; title in regular weight, near-black |
 | root | 3.5-unit border and a 12 px glow |
 | greyed (by a filter) | Colors 80% desaturated, 30% opacity (`GREY_OPACITY`). Still hoverable and clickable. |
@@ -122,6 +122,7 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 
 ## Changes
 
+- 2026-12-11: A major node's title is white when white has 4.5:1 contrast on the fill (WCAG 2.2 AA), else near-black; `TITLE_DARK` is darker (`#050508`, was `#1f2126`). The old rule switched at luminance 0.45, so mid-tone fills such as `#2e86c1` and `#b9770e` got 3.7–4.0:1. Checked: a unit test over a grid of fills, for major and minor nodes ([M7](../roadmap.md)).
 - 2026-12-08: `Camera::frame` and `Flight` (the van Wijk–Nuij fly-to) added, with native tests ([M5](../roadmap.md), [navigation](navigation.md)). 60 fps check: on `_stress` (1440×900 CSS px) in headless Chromium with ANGLE Metal on an Apple M3 MacBook, a fly-to ran 33 frames in 538 ms (**61 fps**) and `render` took 0.4–0.6 ms. No per-frame rendering code changed.
 
 - 2026-12-08: With dragging, the scene is uploaded again every frame the layout moves. 60 fps check in [layout](layout.md#changes): 59–60 fps on `_stress` while dragging ([M3](../roadmap.md)).

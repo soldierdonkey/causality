@@ -6,6 +6,7 @@ Newest first. One line per change that a reader or author would notice, starting
 
 ### Features:
 
+- renderer: titles on major nodes are readable on any category color: white, or near-black where white wouldn't reach 4.5:1 contrast. Mid-tone blues and ambers now have dark titles.
 - content-model: `cg check` warns when a category color (or a node's own `color`) is hard to see against the page background, under 3:1, and suggests a darker color of the same hue. The color is still drawn as you wrote it. The default grey for nodes with no color is a little darker.
 - sidebar: the thesis in `overview.md` can use `*italics*` (shown upright, since the thesis is italic), `**bold**`, links and `[[wiki links]]`.
 - app-shell: **Command-scroll** over a dated graph compresses the timeline instead of zooming (scroll the other way to stretch it back), keeping the date under the pointer in place; the sidebar's time-scale slider follows. In a graph with no dates it zooms like the wheel.

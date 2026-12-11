@@ -27,7 +27,9 @@ pub(crate) const DIM_OPACITY: f32 = 0.25;
 const GREY_DESATURATE: f32 = 0.8;
 /// Title colors: on a dark fill, and on a light one.
 const TITLE_LIGHT: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
-const TITLE_DARK: [f32; 4] = [0.12, 0.13, 0.15, 1.0];
+const TITLE_DARK: [f32; 4] = [0.02, 0.02, 0.03, 1.0];
+/// WCAG 2.2 AA contrast for text.
+const MIN_TEXT_CONTRAST: f32 = 4.5;
 
 /// One node box. Colors are non-premultiplied sRGB, 0–1, as in CSS.
 /// The field order and sizes must match `NodeInstance::ATTRIBUTES` and the shader.
@@ -124,9 +126,17 @@ pub(crate) fn instance(node: &SceneNode) -> NodeInstance {
     }
 }
 
-/// White text on dark fills, near-black on light ones (by relative luminance).
+/// White text on a fill that gives it [`MIN_TEXT_CONTRAST`], else near-black,
+/// which then always has it: where white falls just short, `TITLE_DARK` gets
+/// at least 4.5:1.
 fn contrasting(c: [f32; 4]) -> [f32; 4] {
-    if luminance(c) > 0.45 { TITLE_DARK } else { TITLE_LIGHT }
+    if contrast(TITLE_LIGHT, c) >= MIN_TEXT_CONTRAST { TITLE_LIGHT } else { TITLE_DARK }
+}
+
+/// WCAG contrast ratio of two opaque colors.
+pub(crate) fn contrast(a: [f32; 4], b: [f32; 4]) -> f32 {
+    let (la, lb) = (luminance(a), luminance(b));
+    (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
 }
 
 /// WCAG relative luminance of an sRGB color.
@@ -184,6 +194,13 @@ mod tests {
         assert_eq!(minor.border, hex(0xb03a2e, 1.0));
         assert!(luminance(minor.fill) > 0.7);
         assert_eq!(minor.title, TITLE_DARK);
+        // Every title is readable on its fill (WCAG 2.2 AA, 4.5:1), whatever the color.
+        for rgb in (0..=0xff_u32).flat_map(|r| (0..=0xff_u32).step_by(15).map(move |g| (r << 16) | (g << 8) | (r ^ g) & 0xff)) {
+            let n = style(&SceneNode { color: hex(rgb, 1.0), ..node(NodeKind::Major) });
+            assert!(contrast(n.title, n.fill) >= MIN_TEXT_CONTRAST, "{rgb:06x}");
+            let m = style(&SceneNode { color: hex(rgb, 1.0), ..node(NodeKind::Minor) });
+            assert!(contrast(m.title, m.fill) >= MIN_TEXT_CONTRAST, "{rgb:06x} minor");
+        }
         // A pale category color gets dark text on a major node.
         let pale = style(&SceneNode { color: hex(0xf4d03f, 1.0), ..node(NodeKind::Major) });
         assert_eq!(pale.title, TITLE_DARK);
