@@ -178,3 +178,13 @@ test('?debug shows the frame readout', async ({ page }) => {
   for (let i = 0; i < 10; i++) await page.mouse.wheel(0, 20);
   await expect(page.locator('.fps')).toContainText('fps');
 });
+
+test('the watermark sits in the canvas area\'s bottom right and lets the pointer through', async ({ page }) => {
+  await openGraph(page, '_feature-test');
+  const mark = page.locator('.watermark');
+  await expect(mark).toHaveText('Made with Causality.');
+  const [m, area] = await Promise.all([mark.boundingBox(), page.locator('.canvas-area').boundingBox()]);
+  expect(m!.x + m!.width).toBeGreaterThan(area!.x + area!.width - 24);
+  expect(m!.y + m!.height).toBeGreaterThan(area!.y + area!.height - 24);
+  expect(await mark.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
+});

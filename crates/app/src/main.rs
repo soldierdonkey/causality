@@ -112,6 +112,7 @@ fn App() -> impl IntoView {
                 <persistence::Toolbar saved=saved on_reset=on_reset on_download=on_download />
                 <tooltip::Tooltip tip=tip />
                 <tooltip::PinnedLabel tip=pinned_label />
+                <p class="watermark">"Made with Causality."</p>
                 {move || notice.get().map(|text| view! {
                     <div class="notice" role="status">
                         <span>{text}</span>

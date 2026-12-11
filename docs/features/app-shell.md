@@ -7,7 +7,7 @@ The `cg-app` crate's frame. It mounts the Leptos app and holds the app state. It
 - `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`: the workspace (edition 2024, shared `[workspace.dependencies]`, a size-optimized release profile), and the stable toolchain with the `wasm32-unknown-unknown` target.
 - `crates/app/Cargo.toml`: leptos 0.8 (`csr`), `cg-content-model`, `cg-layout`, `cg-renderer`, wgpu (for `SurfaceTarget::Canvas`), web-sys, js-sys, wasm-bindgen, serde_json; the `test-hooks` feature ([testing](testing.md)). zip and flate2 are for the layout download ([persistence](persistence.md)); pulldown-cmark is for the [viewer](viewer.md)'s Markdown.
 - `crates/app/index.html`: the Trunk entry point (`data-wasm-opt="z"` in release builds). `<link data-trunk rel="copy-dir" href="graphs">` copies the bundle into `dist/`; Trunk fails if the folder is missing, so run `cg bundle` first.
-- `crates/app/style.css`: `@font-face` for Source Sans 3, page layout (`.app`, `.canvas-area` beside the sidebar, `.graph-canvas`, `.canvas-error`, `.notice`, `.landing*`), and the overlay, sidebar and ruler styles.
+- `crates/app/style.css`: `@font-face` for Source Sans 3, page layout (`.app`, `.canvas-area` beside the sidebar, `.graph-canvas`, `.canvas-error`, `.notice`, `.watermark`, `.landing*`), and the overlay, sidebar and ruler styles.
 - `crates/app/fonts/`: Source Sans 3 regular and bold (`.otf.woff2`), copied to `dist/fonts/` by `<link data-trunk rel="copy-dir" href="fonts">`. License: `THIRD_PARTY_NOTICES.md`.
 - `crates/app/src/main.rs`: mounts the app (`App`) and starts the page (`boot`): the landing page, or the graph the URL names with its sidebar, canvas and router; shows a message if loading or the renderer fails.
 - `crates/app/src/load.rs`: `load_index` fetches `graphs/index.json`; `load_graph` fetches `<graph>.json` and checks `bundle_version`; `debug()` reads `?debug`.
@@ -62,6 +62,8 @@ The wheel and trackpad pinch (a wheel event with `ctrlKey`) zoom at the cursor; 
 
 **Page layout.** `.app` holds the [sidebar](sidebar.md) and `.canvas-area`, which starts at `--canvas-left` (the sidebar's width while it is open, else 0). The canvas fills the area; the time ruler, layout buttons, tooltips, the pinned arrow's label and the notice are positioned inside it (`position: absolute`), so they line up with the canvas's own pointer coordinates. The overlay covers the same area. When the area is resized by the sidebar, a `ResizeObserver` (the window's `resize` handler) resizes the drawing buffer and moves the camera so nodes keep their place in the window. The DOM layers receive their own events.
 
+**Watermark.** `<p class="watermark">Made with Causality.</p>` in `main.rs`, inside `.canvas-area`, bottom right (`position: absolute`, `pointer-events: none`, so the canvas under it still gets pointer input). Plain text, not a link, in `#5f636b` (over 4.5:1 on the page background). It is covered by the overlay with the rest of the canvas area, and the landing page doesn't show it. The `?debug` readout sits above it.
+
 **Time ruler** (timeline mode only):
 - A DOM strip pinned to the top of the canvas, hidden in free mode.
 - Every drawn frame, `ruler::ticks` turns the visible x range into dates through `LayoutState::timeline()`, and picks the smallest step that keeps ticks `MIN_TICK_SPACING_PX` (90) apart: 1–5000 years, or 1, 3 or 6 months once a year is wide enough. Year ticks fall on round years as historians count them (1900, 100 BCE; never "1 BCE" for a step above 1). Labels use content-model's `format_year` and `MONTHS`; in month mode, January ticks show the year in bold.
@@ -90,11 +92,12 @@ The wheel and trackpad pinch (a wheel event with `ctrlKey`) zoom at the cursor; 
 
 - Unit (ruler): decade steps zoomed out, month steps zoomed in, BCE ticks on round historian years, screen x matching the camera.
 - Unit: the `?debug` flag, `apply_hover` for a node and an edge, `edge_tooltip` with and without a label; the hash forms (`router.rs`); which graphs the landing page lists (`landing.rs`).
-- e2e ([testing](testing.md)): the graph loads and the node and edge counts match the bundle; `#/` goes to the only visible graph, and an unknown graph shows a message; pan and cursor-anchored zoom; hover lighting; tooltips; the ruler only in timeline mode; no frames while idle; recovery from a lost WebGL context; the `?debug` readout. `?debug` lists the test graphs on the landing page, and its links work (`routing.spec.ts`).
+- e2e ([testing](testing.md)): the watermark is in the bottom right and ignores the pointer; the graph loads and the node and edge counts match the bundle; `#/` goes to the only visible graph, and an unknown graph shows a message; pan and cursor-anchored zoom; hover lighting; tooltips; the ruler only in timeline mode; no frames while idle; recovery from a lost WebGL context; the `?debug` readout. `?debug` lists the test graphs on the landing page, and its links work (`routing.spec.ts`).
 - By hand: no CPU use when idle (check the browser's performance panel). e2e checks that no frames are drawn while idle.
 
 ## Changes
 
+- 2026-12-11: A small "Made with Causality." watermark in the canvas area's bottom right; the `?debug` readout moved up to make room. Checked: e2e (`graph.spec.ts`); by hand in `trunk serve`: see the commit message.
 - 2026-12-11: Reduced-motion audit of every animation: overlay, fly-to, reveal pan, sidebar camera shift and drag physics. Only the settling after a drop and after Reset layout still glided; it now jumps (`settle_for_reduced_motion`). Checked: e2e (`accessibility.spec.ts`); by hand with the system setting: not done ([M7](../roadmap.md)).
 - 2026-12-08: The page is a sidebar beside a canvas area, the app starts from the URL (landing page, graph, or a node open), and the canvas follows the sidebar's width ([M6](../roadmap.md)). Checked: unit and e2e; screenshots of `_feature-test` and `assignment` with the sidebar open and collapsed.
 - 2026-12-08: A click on an arrow frames and pins it, the camera can fly (`fly_to`), the first view is centered on the root, and the canvas gained `nav.rs` and the pinned label ([M5](../roadmap.md), [navigation](navigation.md)).
