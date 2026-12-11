@@ -34,9 +34,7 @@ These are not tracked (see [.gitignore](.gitignore)): build output (`target/`, `
 
 ### Authors (writing a graph)
 
-The author guide (`AUTHORING.md`) arrives in [M8](docs/todo/publishing-m8-author-template.md). Until then:
-- The file format is in [docs/data-map.md](docs/data-map.md).
-- Edit the `.md` files on GitHub (or in any editor) and push. GitHub Actions checks them and publishes the site ([publishing](docs/features/publishing.md)).
+Read **[AUTHORING.md](AUTHORING.md)**. It starts from the template repository, `soldierdonkey/causality-template`, and covers the file format, editing on GitHub, reading the checker's messages, and upgrading. The exact format spec is [docs/data-map.md](docs/data-map.md); how a push becomes a site is in [publishing](docs/features/publishing.md).
 
 ### Developers
 

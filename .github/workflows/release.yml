@@ -1,0 +1,113 @@
+# Build the prebuilt app and `cg` for the author template, and attach them to a
+# GitHub release. Runs when a `v*` tag is pushed (v0.1.0, v0.2.0, …).
+# See docs/features/publishing.md.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  TRUNK_VERSION: "0.22.2"
+  CARGO_TERM_COLOR: always
+
+jobs:
+  app:
+    name: App (dist.tar.gz)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust (from rust-toolchain.toml)
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install Trunk
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -sSfL "https://github.com/trunk-rs/trunk/releases/download/v${TRUNK_VERSION}/trunk-x86_64-unknown-linux-gnu.tar.gz" \
+            | tar -xz -C "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Unit tests
+        run: cargo test --workspace
+
+      # The app's index.html copies `graphs/` and the build fails without it. The
+      # real graphs are the author's, so build with an empty list and drop it after.
+      - name: Build the app (relative paths, so it works under any /<repo>/)
+        working-directory: crates/app
+        run: |
+          mkdir -p graphs
+          echo '{"graphs":[]}' > graphs/index.json
+          trunk build --release --public-url ./
+          rm -rf dist/graphs
+
+      - name: Pack dist.tar.gz
+        run: tar -czf dist.tar.gz -C crates/app/dist .
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist.tar.gz
+          retention-days: 1
+
+  cg:
+    name: cg (${{ matrix.asset }})
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: ubuntu-latest
+            asset: cg-linux-x86_64
+            file: cg
+          - os: macos-latest
+            asset: cg-macos-aarch64
+            file: cg
+          - os: windows-latest
+            asset: cg-windows-x86_64.exe
+            file: cg.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust (from rust-toolchain.toml)
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build cg
+        run: cargo build --release -p cg
+
+      - name: Name the binary
+        shell: bash
+        run: cp "target/release/${{ matrix.file }}" "${{ matrix.asset }}"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+          retention-days: 1
+
+  publish:
+    name: Publish the release
+    needs: [app, cg]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: assets
+          merge-multiple: true
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l assets
+          gh release create "${{ github.ref_name }}" assets/* \
+            --repo "${{ github.repository }}" \
+            --title "${{ github.ref_name }}" \
+            --generate-notes

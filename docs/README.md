@@ -1,6 +1,6 @@
 # Contributor docs
 
-Docs for contributors and agents: how the app works and why. These are not the author guide, which is `AUTHORING.md`, planned for [M8](todo/publishing-m8-author-template.md). Rules: [AGENTS.md](../AGENTS.md). New feature docs start from [_template.md](_template.md).
+Docs for contributors and agents: how the app works and why. These are not the author guide, which is [AUTHORING.md](../AUTHORING.md). Rules: [AGENTS.md](../AGENTS.md). New feature docs start from [_template.md](_template.md).
 
 - **[vision.md](vision.md):** who this is for, what success looks like, and non-goals. Read this first.
 - **[architecture.md](architecture.md):** technology choices, the crates, and how data flows from Markdown to the screen.

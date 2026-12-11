@@ -1,6 +1,6 @@
 # Data map
 
-What each kind of data **contains** and what **format** it is in. For *where* the code that reads it lives, see [feature-map.md](feature-map.md); this page doesn't repeat that. The author guide (M8) will explain the author-facing parts in plain language. This page is the exact spec.
+What each kind of data **contains** and what **format** it is in. For *where* the code that reads it lives, see [feature-map.md](feature-map.md); this page doesn't repeat that. The author guide ([AUTHORING.md](../AUTHORING.md)) explains the author-facing parts in plain language; update it when a field changes. This page is the exact spec.
 
 ---
 

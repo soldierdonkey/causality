@@ -53,7 +53,8 @@ Paths are repo-relative. **(planned)** marks paths that don't exist yet. Remove 
 | Feature | Path | What it does |
 | --- | --- | --- |
 | publishing | `.github/workflows/pages.yml` | Test → check → bundle → build → deploy to GitHub Pages |
-| publishing | `.github/workflows/release.yml` (planned, M8) | Prebuilt app and `cg` releases for the author template |
+| publishing | `.github/workflows/release.yml` | On a `v*` tag: builds `dist.tar.gz` and the three `cg-*` binaries and attaches them to a release |
+| publishing | `AUTHORING.md` | The author guide, for non-programmers |
 | agent-commands | `AGENTS.md`, `CLAUDE.md`, `.claude/commands/resolve.md` | Contributor rules and the `/resolve` slash command |
 | (repo-wide) | `README.md`, `CHANGELOG.md`, `.gitignore` | Project overview, changes, ignore rules |
 | (repo-wide) | `docs/` | These docs: [README.md](README.md) is the index |
