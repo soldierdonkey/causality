@@ -4,7 +4,7 @@ Polish after the assignment: accessibility, reduced motion, visual tuning, perfo
 
 - **Feature:** `general`
 - **Added:** 2026-12-08
-- **Progress:** 1/5 (keep in sync with the row in [../TODO.md](../TODO.md))
+- **Progress:** 2/5 (keep in sync with the row in [../TODO.md](../TODO.md))
 - **Done when:** a keyboard-only walkthrough of `_feature-test` works end to end, and `_stress` holds 60 fps with headroom.
 
 ## Decisions
@@ -25,7 +25,7 @@ Settled on 2026-12-11. Change them here if the plan changes.
 ## Steps
 
 - [ ] Accessibility pass: keyboard-only walkthrough, VoiceOver check of the index and overlay, WCAG 2.2 AA contrast of the category colors with a new `cg check` warning
-- [ ] Reduced-motion audit of every animation: overlay, fly-to, reveal pan, sidebar camera shift, drag physics
+- [x] Reduced-motion audit of every animation: overlay, fly-to, reveal pan, sidebar camera shift, drag physics (only the settle after a drop and Reset layout needed a change; by-hand check with the system setting still to do)
 - [ ] Visual tuning on `assignment` and `_stress`: edge bend, level-of-detail thresholds, whisker opacity, typography
 - [ ] Performance: profile `_stress` (`render()` ≤ 4 ms); reduce WASM size with `wasm-opt -Oz` (≤ 1.5 MB before compression)
 - [x] Revisit Open Questions R2–R3 in [decisions](../decisions.md): resolved on 2026-12-11, no code change
@@ -37,6 +37,9 @@ Settled on 2026-12-11. Change them here if the plan changes.
 
 ## Notes
 
+- 2026-12-11: Accessibility pass, done: the `cg check` warning, title contrast, DOM text contrast, and a keyboard-only e2e walkthrough ([accessibility](../features/accessibility.md)). Left: VoiceOver by hand (Safari and Chrome, `_feature-test` and `assignment`), so the step stays open.
+- 2026-12-11: Performance: `render()` is 2.2 ms on `_stress`, inside the 4 ms budget. WASM is 2.5 MB against a 1.5 MB budget: `naga`, `wgpu_core` and `wgpu_hal` are about 1 MB of it, which `wgpu` on WebGL2 needs to compile WGSL at run time. `panic = "abort"` saves nothing. Reaching 1.5 MB means replacing `wgpu` with raw WebGL2 and GLSL, a rewrite of `renderer`, or raising the budget (it is 1.0 MB gzipped). Decision needed, so the step stays open.
+- 2026-12-11: Visual tuning: screenshots of `assignment` (fit and zoomed) and `_stress` look sound, with no change made. The step needs the user's sign-off on screenshots, so it stays open.
 - 2026-12-11: R2: considered label only, dotted whisker caps, and a soft node edge. Chose label only, because the assignment is fully dated and it needs no renderer work.
 - 2026-12-11: R3: considered no option, a per-node `anchor: start | middle | end`, and a graph-wide setting. Chose no option, because the final node list needs no start-anchored range and an optional field can be added later without breaking content.
 - 2026-12-11: Category-color contrast: considered a linter warning, a one-time manual fix, and automatic recoloring in the renderer. Chose the linter warning, because authors are non-programmers who pick their own colors and a one-time fix would let the problem return, while silent recoloring changes what they wrote.

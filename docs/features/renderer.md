@@ -122,6 +122,7 @@ Titles wrap to two lines and end with "…" if longer. The full title is in a DO
 
 ## Changes
 
+- 2026-12-11: Measured for [M7](../roadmap.md): `render()` on `_stress` (200 nodes) averages 2.2 ms with the whole graph in view (scale 0.5) and 0.3 ms zoomed in, from the `?debug` readout while panning, in headless Chromium on SwiftShader (software GL, so the 25 fps it reads is the rasterizer, not the app); the budget is 4 ms. 60 fps on a real GPU is **not** confirmed. The release WASM is 2.5 MB after `wasm-opt -Oz` (1.0 MB gzipped), over the 1.5 MB budget: `naga` 0.58 MB, `wgpu_core` 0.35 MB, `wgpu_hal` 0.07 MB, `core` 0.28 MB, `tachys`/`reactive_graph` (leptos) 0.18 MB, `pulldown_cmark` 0.07 MB, measured with `twiggy` on the unoptimized build. `panic = "abort"` saved nothing (2,528,513 → 2,528,299 bytes), so it was not kept.
 - 2026-12-11: A major node's title is white when white has 4.5:1 contrast on the fill (WCAG 2.2 AA), else near-black; `TITLE_DARK` is darker (`#050508`, was `#1f2126`). The old rule switched at luminance 0.45, so mid-tone fills such as `#2e86c1` and `#b9770e` got 3.7–4.0:1. Checked: a unit test over a grid of fills, for major and minor nodes ([M7](../roadmap.md)).
 - 2026-12-08: `Camera::frame` and `Flight` (the van Wijk–Nuij fly-to) added, with native tests ([M5](../roadmap.md), [navigation](navigation.md)). 60 fps check: on `_stress` (1440×900 CSS px) in headless Chromium with ANGLE Metal on an Apple M3 MacBook, a fly-to ran 33 frames in 538 ms (**61 fps**) and `render` took 0.4–0.6 ms. No per-frame rendering code changed.
 
