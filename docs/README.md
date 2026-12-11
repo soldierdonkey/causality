@@ -47,6 +47,7 @@ One row per feature. Name = doc filename = CHANGELOG and commit prefix. Paths an
 | filters | [features/filters.md](features/filters.md) | `crates/app/src/filters.rs` |
 | persistence | [features/persistence.md](features/persistence.md) | `crates/app/src/persistence.rs` |
 | publishing | [features/publishing.md](features/publishing.md) | `.github/workflows/` |
+| accessibility | [features/accessibility.md](features/accessibility.md) | `e2e/tests/accessibility.spec.ts` (and the contrast and reduced-motion work in other features) |
 | testing | [features/testing.md](features/testing.md) | `content/_feature-test*/`, `e2e/` |
 | agent-commands | [features/agent-commands.md](features/agent-commands.md) | `AGENTS.md`, `.claude/commands/` |
 

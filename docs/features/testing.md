@@ -18,6 +18,7 @@ The test graphs and the end-to-end suite. Unit tests live with each crate and ar
 - `e2e/tests/overlay.spec.ts`: the node overlay ([viewer](viewer.md#tests)).
 - `e2e/tests/navigation.spec.ts`: arrow clicks, arrow buttons, links, fly-to ([navigation](navigation.md#tests)).
 - `e2e/tests/sidebar.spec.ts`, `e2e/tests/index.spec.ts`: the sidebar and its index ([sidebar](sidebar.md#tests)).
+- `e2e/tests/accessibility.spec.ts`: keyboard walkthrough, text contrast, reduced motion ([accessibility](accessibility.md#tests)).
 - `e2e/tests/filters.spec.ts`: filters and greying ([filters](filters.md#tests)).
 - `e2e/tests/routing.spec.ts`: deep links, Back and Forward, the landing page ([navigation](navigation.md#tests)).
 - `e2e/tests/zip.ts`: reads the downloaded zip with `node:zlib`, so the suite needs no zip library.
@@ -108,7 +109,8 @@ Scenarios (`tests/graph.spec.ts`; each feature doc's Tests section lists its own
 - `?debug` shows the frame readout;
 - dragging, the saved layout and the download (`drag.spec.ts`, `persistence.spec.ts`; see [layout](layout.md#tests) and [persistence](persistence.md#tests));
 - the node overlay: opening, closing, the Markdown rules, short panels, reduced motion, focus (`overlay.spec.ts`; see [viewer](viewer.md#tests));
-- the sidebar, filters, index and routing (`sidebar.spec.ts`, `filters.spec.ts`, `index.spec.ts`, `routing.spec.ts`).
+- the sidebar, filters, index and routing (`sidebar.spec.ts`, `filters.spec.ts`, `index.spec.ts`, `routing.spec.ts`);
+- keyboard-only use, text contrast and reduced motion (`accessibility.spec.ts`; see [accessibility](accessibility.md#tests)).
 
 `openGraph()` goes through `about:blank` to open each graph in a fresh load, and sets the sidebar's collapse state in localStorage first.
 

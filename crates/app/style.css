@@ -756,7 +756,7 @@ body {
 }
 
 .legend-item.off {
-  color: #7a7e86;
+  color: #656a72;
   text-decoration: line-through;
 }
 
@@ -979,7 +979,7 @@ body {
 }
 
 .index-entry.greyed {
-  color: #8a8e96;
+  color: #656a72;
 }
 
 .index-entry.greyed .index-dot {
@@ -1004,7 +1004,7 @@ body {
 
 .index-date {
   flex: none;
-  color: #6a6e76;
+  color: #5f636b;
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
 }
